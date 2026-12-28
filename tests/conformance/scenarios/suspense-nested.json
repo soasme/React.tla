@@ -1,0 +1,187 @@
+{
+ "name": "suspense-nested",
+ "about": "The nearest boundary catches; a boundary mounted by an update shows its fallback.",
+ "root": "App",
+ "components": {
+  "App": {
+   "state": {
+    "o": 0,
+    "v": 0
+   },
+   "events": [
+    [
+     "open",
+     [
+      [
+       "set",
+       "o",
+       1
+      ],
+      [
+       "task",
+       "x"
+      ]
+     ]
+    ],
+    [
+     "next",
+     [
+      [
+       "set",
+       "v",
+       1
+      ],
+      [
+       "task",
+       "y"
+      ]
+     ]
+    ]
+   ],
+   "by": "o",
+   "children": [
+    {
+     "suspense": [
+      {
+       "type": "Outer"
+      }
+     ],
+     "fallback": [
+      {
+       "type": "Spin"
+      }
+     ]
+    }
+   ],
+   "alt": [
+    {
+     "suspense": [
+      {
+       "type": "Outer"
+      },
+      {
+       "suspense": [
+        {
+         "type": "Inner",
+         "props": [
+          [
+           "v",
+           "o"
+          ]
+         ]
+        }
+       ],
+       "fallback": [
+        {
+         "type": "Small"
+        }
+       ]
+      }
+     ],
+     "fallback": [
+      {
+       "type": "Spin"
+      }
+     ]
+    }
+   ]
+  },
+  "Outer": {
+   "state": {
+    "n": 0
+   },
+   "events": [
+    [
+     "inc",
+     [
+      [
+       "add",
+       "n",
+       1
+      ]
+     ]
+    ]
+   ],
+   "effects": [
+    {
+     "id": "l",
+     "kind": "layout",
+     "deps": []
+    },
+    {
+     "id": "p",
+     "kind": "passive",
+     "deps": []
+    }
+   ]
+  },
+  "Inner": {
+   "suspends": {
+    "resource": "x",
+    "when": [
+     "v",
+     1
+    ]
+   },
+   "effects": [
+    {
+     "id": "l",
+     "kind": "layout",
+     "deps": []
+    },
+    {
+     "id": "p",
+     "kind": "passive",
+     "deps": []
+    }
+   ]
+  },
+  "Spin": {
+   "effects": [
+    {
+     "id": "l",
+     "kind": "layout",
+     "deps": []
+    },
+    {
+     "id": "p",
+     "kind": "passive",
+     "deps": []
+    }
+   ]
+  },
+  "Small": {
+   "effects": [
+    {
+     "id": "l",
+     "kind": "layout",
+     "deps": []
+    },
+    {
+     "id": "p",
+     "kind": "passive",
+     "deps": []
+    }
+   ]
+  }
+ },
+ "steps": [
+  {
+   "event": [
+    "Outer",
+    "",
+    "inc"
+   ]
+  },
+  {
+   "event": [
+    "App",
+    "",
+    "open"
+   ]
+  },
+  {
+   "task": true
+  }
+ ]
+}

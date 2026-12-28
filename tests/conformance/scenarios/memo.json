@@ -1,0 +1,131 @@
+{
+ "name": "memo",
+ "about": "A parent's render renders its children again, except memo children whose props are equal.",
+ "root": "App",
+ "components": {
+  "App": {
+   "state": {
+    "n": 0,
+    "m": 0
+   },
+   "events": [
+    [
+     "n",
+     [
+      [
+       "add",
+       "n",
+       1
+      ]
+     ]
+    ],
+    [
+     "m",
+     [
+      [
+       "add",
+       "m",
+       1
+      ]
+     ]
+    ]
+   ],
+   "children": [
+    {
+     "type": "Plain"
+    },
+    {
+     "type": "Cheap",
+     "memo": true,
+     "props": [
+      [
+       "v",
+       "m"
+      ]
+     ]
+    }
+   ]
+  },
+  "Plain": {
+   "effects": [
+    {
+     "id": "l",
+     "kind": "layout"
+    },
+    {
+     "id": "p",
+     "kind": "passive"
+    }
+   ]
+  },
+  "Cheap": {
+   "state": {
+    "own": 0
+   },
+   "memo": true,
+   "effects": [
+    {
+     "id": "l",
+     "kind": "layout",
+     "deps": [
+      "v"
+     ]
+    },
+    {
+     "id": "p",
+     "kind": "passive",
+     "deps": [
+      "v"
+     ]
+    }
+   ],
+   "events": [
+    [
+     "own",
+     [
+      [
+       "add",
+       "own",
+       1
+      ]
+     ]
+    ]
+   ],
+   "children": [
+    {
+     "type": "Plain"
+    }
+   ]
+  }
+ },
+ "steps": [
+  {
+   "event": [
+    "App",
+    "",
+    "n"
+   ]
+  },
+  {
+   "event": [
+    "App",
+    "",
+    "m"
+   ]
+  },
+  {
+   "event": [
+    "Cheap",
+    "",
+    "own"
+   ]
+  },
+  {
+   "event": [
+    "App",
+    "",
+    "n"
+   ]
+  }
+ ]
+}

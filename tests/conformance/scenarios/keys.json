@@ -1,0 +1,164 @@
+{
+ "name": "keys",
+ "about": "State follows the key across a reorder; a removed key loses it.",
+ "root": "List",
+ "components": {
+  "List": {
+   "state": {
+    "order": 0
+   },
+   "events": [
+    [
+     "flip",
+     [
+      [
+       "set",
+       "order",
+       1
+      ]
+     ]
+    ],
+    [
+     "back",
+     [
+      [
+       "set",
+       "order",
+       0
+      ]
+     ]
+    ]
+   ],
+   "by": "order",
+   "children": [
+    {
+     "type": "Item",
+     "key": "a"
+    },
+    {
+     "type": "Item",
+     "key": "b"
+    },
+    {
+     "type": "Plain"
+    }
+   ],
+   "alt": [
+    {
+     "type": "Item",
+     "key": "b"
+    },
+    {
+     "type": "Item",
+     "key": "a"
+    },
+    {
+     "type": "Item",
+     "key": "c"
+    }
+   ]
+  },
+  "Item": {
+   "state": {
+    "n": 0
+   },
+   "events": [
+    [
+     "inc",
+     [
+      [
+       "add",
+       "n",
+       1
+      ]
+     ]
+    ]
+   ],
+   "effects": [
+    {
+     "id": "l",
+     "kind": "layout",
+     "deps": []
+    },
+    {
+     "id": "p",
+     "kind": "passive",
+     "deps": []
+    }
+   ]
+  },
+  "Plain": {
+   "state": {
+    "n": 0
+   },
+   "events": [
+    [
+     "inc",
+     [
+      [
+       "add",
+       "n",
+       1
+      ]
+     ]
+    ]
+   ],
+   "effects": [
+    {
+     "id": "l",
+     "kind": "layout",
+     "deps": []
+    },
+    {
+     "id": "p",
+     "kind": "passive",
+     "deps": []
+    }
+   ]
+  }
+ },
+ "steps": [
+  {
+   "event": [
+    "Item",
+    "a",
+    "inc"
+   ]
+  },
+  {
+   "event": [
+    "Plain",
+    "",
+    "inc"
+   ]
+  },
+  {
+   "event": [
+    "List",
+    "",
+    "flip"
+   ]
+  },
+  {
+   "event": [
+    "Item",
+    "c",
+    "inc"
+   ]
+  },
+  {
+   "event": [
+    "List",
+    "",
+    "back"
+   ]
+  },
+  {
+   "event": [
+    "List",
+    "",
+    "flip"
+   ]
+  }
+ ]
+}

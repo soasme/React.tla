@@ -1,0 +1,25 @@
+{
+  "about": "Effects with dependencies; functional updates against updates from a stale closure.",
+  "root": "App",
+  "components": {
+    "App": {
+      "state": {"n": 0},
+      "effects": [
+        {"id": "title", "kind": "passive", "deps": ["n"]},
+        {"id": "measure", "kind": "layout", "deps": []}
+      ],
+      "events": [
+        ["twice", [["add", "n", 1], ["add", "n", 1]]],
+        ["stale", [["from", "n", 1], ["from", "n", 1]]],
+        ["same", [["from", "n", 0]]]
+      ]
+    }
+  },
+  "steps": [
+    {"event": ["App", "", "twice"]},
+    {"event": ["App", "", "stale"]},
+    {"event": ["App", "", "same"]},
+    {"event": ["App", "", "same"]},
+    {"unmount": true}
+  ]
+}

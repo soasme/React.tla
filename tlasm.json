@@ -1,0 +1,34 @@
+{
+  "tlasm": 1,
+  "name": "React",
+  "version": "0.1.0",
+  "modules": [
+    "modules/React.tla",
+    "modules/ReactCommit.tla",
+    "modules/ReactElements.tla",
+    "modules/ReactQueue.tla",
+    "modules/ReactRender.tla"
+  ],
+  "models": [
+    {
+      "spec": "tests/models/ReactQueueTest.tla"
+    },
+    {
+      "spec": "tests/models/Toggle.tla"
+    },
+    {
+      "spec": "examples/StaleSearch.tla",
+      "result": "safety failure"
+    },
+    {
+      "spec": "examples/StaleSearchFixed.tla"
+    },
+    {
+      "spec": "examples/MissedUpdate.tla",
+      "result": "safety failure"
+    },
+    {
+      "spec": "examples/MissedUpdateFixed.tla"
+    }
+  ]
+}

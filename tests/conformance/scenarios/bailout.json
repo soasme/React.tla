@@ -1,0 +1,119 @@
+{
+ "name": "bailout",
+ "about": "Setting the value a hook already has: dropped at once, or rendered once and stopped.",
+ "root": "App",
+ "components": {
+  "App": {
+   "state": {
+    "n": 0
+   },
+   "events": [
+    [
+     "zero",
+     [
+      [
+       "set",
+       "n",
+       0
+      ]
+     ]
+    ],
+    [
+     "one",
+     [
+      [
+       "set",
+       "n",
+       1
+      ]
+     ]
+    ]
+   ],
+   "effects": [
+    {
+     "id": "l",
+     "kind": "layout"
+    },
+    {
+     "id": "p",
+     "kind": "passive"
+    }
+   ],
+   "children": [
+    {
+     "type": "Child"
+    }
+   ]
+  },
+  "Child": {
+   "effects": [
+    {
+     "id": "l",
+     "kind": "layout"
+    },
+    {
+     "id": "p",
+     "kind": "passive"
+    }
+   ]
+  }
+ },
+ "steps": [
+  {
+   "event": [
+    "App",
+    "",
+    "zero"
+   ]
+  },
+  {
+   "event": [
+    "App",
+    "",
+    "zero"
+   ]
+  },
+  {
+   "event": [
+    "App",
+    "",
+    "one"
+   ]
+  },
+  {
+   "event": [
+    "App",
+    "",
+    "one"
+   ]
+  },
+  {
+   "event": [
+    "App",
+    "",
+    "one"
+   ]
+  },
+  {
+   "event": [
+    "App",
+    "",
+    "one"
+   ]
+  },
+  {
+   "event": [
+    "App",
+    "",
+    "zero"
+   ]
+  },
+  {
+   "event": [
+    "App",
+    "",
+    "zero"
+   ]
+  }
+ ]
+}

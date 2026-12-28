@@ -1,0 +1,194 @@
+// Runs one scenario on real React, once for every order its tasks can finish
+// in, and prints the logs as JSON.
+//   node react.mjs SCENARIO.json REACT_DIR strict|plain
+import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { resolve, join } from 'node:path';
+
+const [file, dir, mode] = process.argv.slice(2);  // mode: strict, plain or prod
+const scenario = JSON.parse(readFileSync(file, 'utf8'));
+const load = createRequire(join(resolve(dir), 'package.json'));
+const { JSDOM } = load('jsdom');
+const { window } = new JSDOM('');
+globalThis.window = window;
+globalThis.document = window.document;
+const React = load('react');
+const { createRoot } = load('react-dom/client');
+const h = React.createElement;
+
+// A run is quiescent once nothing was logged for this long. Suspense holds a
+// retry back for up to 300 ms.
+const SETTLE_MS = 400;
+let log, tasks, resources, activity;
+
+const note = (entry) => { log.push(entry); activity = Date.now(); };
+const settle = async () => {
+  activity = Date.now();
+  while (Date.now() - activity < SETTLE_MS) await new Promise((r) => setTimeout(r, 20));
+};
+
+function resource(name) {
+  if (!resources.has(name)) {
+    let done;
+    const promise = new Promise((r) => { done = r; });
+    resources.set(name, { promise, done, ready: false });
+  }
+  return resources.get(name);
+}
+
+const value = (props, state, name) => (name in state ? state[name] : props[name]);
+
+function act(actions, ctx, lane) {
+  for (const [kind, hook, n] of actions) {
+    if (kind === 'set') ctx.set[hook](n);
+    else if (kind === 'add') ctx.set[hook]((old) => old + n);
+    else if (kind === 'mul') ctx.set[hook]((old) => old * n);
+    else if (kind === 'from') ctx.set[hook](value(ctx.props, ctx.state, hook) + n);
+    else if (kind === 'transition') React.startTransition(() => act(hook, ctx, 'transition'));
+    else if (kind === 'task') startTask(hook, ctx);
+    else throw new Error(`unknown action ${kind}`);
+  }
+}
+
+function startTask(name, ctx) {
+  tasks.push(() => {
+    const r = resource(name);
+    act((ctx.component.tasks ?? []).find(([n]) => n === name)?.[1] ?? [], ctx);
+    r.ready = true;
+    r.done();
+  });
+}
+
+const types = new Map();
+function typeOf(name, memo) {
+  const id = `${name}:${memo}`;
+  if (!types.has(id)) {
+    const plain = component(name);
+    types.set(id, memo ? React.memo(plain) : plain);
+  }
+  return types.get(id);
+}
+
+function toElement(d, props, state, position) {
+  if (d.if && value(props, state, d.if[0]) !== d.if[1]) return false;
+  if (d.suspense) {
+    const list = (ds) => ds.map((c, i) => toElement(c, props, state, i));
+    return h(React.Suspense, { key: d.key, fallback: h(React.Fragment, null, ...list(d.fallback)) },
+      ...list(d.suspense));
+  }
+  const given = Object.fromEntries((d.props ?? []).map(([n, from]) => [n, value(props, state, from)]));
+  // A memo component compares its props; __key only labels the log.
+  return h(typeOf(d.type, !!d.memo), { ...given, key: d.key, __key: d.key ?? '' });
+}
+
+function component(name) {
+  const c = scenario.components[name];
+  return function Component({ __key = '', ...props }) {
+    const state = {}, set = {};
+    for (const [hook, initial] of Object.entries(c.state ?? {})) {
+      [state[hook], set[hook]] = React.useState(initial);
+    }
+    note({ e: 'render', c: name, k: __key });
+    const ctx = { component: c, props, state, set };
+    if (c.suspends && value(props, state, c.suspends.when[0]) === c.suspends.when[1]) {
+      const r = resource(c.suspends.resource);
+      if (!r.ready) throw r.promise;
+    }
+    for (const effect of c.effects ?? []) {
+      const use = effect.kind === 'layout' ? React.useLayoutEffect : React.useEffect;
+      const deps = effect.deps?.map((n) => value(props, state, n));
+      use(() => {
+        const d = deps ?? [];
+        const phase = effect.kind === 'layout' ? 'L' : 'P';
+        note({ e: `${phase}+`, c: name, k: __key, id: effect.id, d });
+        act(effect.setup ?? [], ctx);
+        return () => {
+          note({ e: `${phase}-`, c: name, k: __key, id: effect.id, d });
+          act(effect.cleanup ?? [], ctx);
+        };
+      }, deps);
+    }
+    const list = c.by && value(props, state, c.by) === 1 ? c.alt : c.children ?? [];
+    return h('x-c', { 'data-c': name, 'data-k': __key, 'data-s': JSON.stringify(state) },
+      ...(c.events ?? []).map(([event, actions]) =>
+        h('x-on', { key: `on:${event}`, 'data-ev': event, onClick: () => act(actions, ctx) })),
+      h(React.Fragment, { key: 'children' }, ...list.map((d, i) => toElement(d, props, state, i))));
+  };
+}
+
+const visible = (el) => {
+  for (; el; el = el.parentElement) if (el.style?.display === 'none') return false;
+  return true;
+};
+
+// What is on the screen.
+const shown = (container) =>
+  [...container.querySelectorAll('x-c')].filter(visible).map((el) => ({
+    c: el.dataset.c,
+    k: el.dataset.k,
+    s: JSON.parse(el.dataset.s),
+  }));
+
+// Replays the script, taking the task choices in `choices` and then the first;
+// returns how many there were at each choice.
+async function run(choices) {
+  log = [];
+  tasks = [];
+  resources = new Map();
+  const widths = [];
+  const container = document.body.appendChild(document.createElement('div'));
+  const root = createRoot(container);
+  const app = h(typeOf(scenario.root, false), { __key: '' });
+  root.render(mode === 'strict' ? h(React.StrictMode, null, app) : app);
+  await settle();
+  // Takes one action; false if the screen or the tasks do not allow it.
+  const perform = ({ event, task, unmount }) => {
+    if (event) {
+      const [c, k, name] = event;
+      const target = [...container.querySelectorAll(`x-c[data-c="${c}"][data-k="${k}"]`)]
+        .filter(visible)[0];
+      const button = target?.querySelector(`:scope > x-on[data-ev="${name}"]`);
+      if (!button) return false;
+      button.dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
+    } else if (task) {
+      if (!tasks.length) return false;
+      const n = choices[widths.length] ?? 0;
+      widths.push(tasks.length);
+      tasks.splice(n, 1)[0]();
+    } else if (unmount) {
+      root.unmount();
+    }
+    return true;
+  };
+  const screens = [];
+  for (const step of scenario.steps) {
+    screens.push(shown(container));
+    // Each step is one macrotask.
+    const possible = await new Promise((done) =>
+      setTimeout(() => done((step.now ?? [step]).every(perform)), 0));
+    if (!possible) return null;
+    await settle();
+  }
+  screens.push(shown(container));
+  const result = [...log, { e: 'ui', screens }];
+  root.unmount();
+  await settle();
+  container.remove();
+  return { log: result, widths };
+}
+
+const logs = [];
+const pending = [[]];
+while (pending.length) {
+  const choices = pending.pop();
+  const result = await run(choices);
+  if (!result) throw new Error(`${scenario.name}: a step of the script cannot happen`);
+  logs.push(result.log);
+  for (let i = choices.length; i < result.widths.length; i++) {
+    for (let n = 1; n < result.widths[i]; n++) {
+      pending.push([...choices, ...Array(i - choices.length).fill(0), n]);
+    }
+  }
+}
+process.stdout.write(JSON.stringify(logs));
+process.exit(0);

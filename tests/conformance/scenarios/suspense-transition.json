@@ -1,0 +1,139 @@
+{
+ "name": "suspense-transition",
+ "about": "A transition that suspends keeps what is on the screen until it can show the new content.",
+ "root": "App",
+ "components": {
+  "App": {
+   "state": {
+    "v": 0,
+    "u": 0
+   },
+   "events": [
+    [
+     "next",
+     [
+      [
+       "transition",
+       [
+        [
+         "set",
+         "v",
+         1
+        ]
+       ]
+      ],
+      [
+       "task",
+       "data"
+      ]
+     ]
+    ],
+    [
+     "poke",
+     [
+      [
+       "add",
+       "u",
+       1
+      ]
+     ]
+    ]
+   ],
+   "children": [
+    {
+     "suspense": [
+      {
+       "type": "Side"
+      },
+      {
+       "type": "Data",
+       "props": [
+        [
+         "v",
+         "v"
+        ]
+       ]
+      }
+     ],
+     "fallback": [
+      {
+       "type": "Spinner"
+      }
+     ]
+    }
+   ]
+  },
+  "Side": {
+   "effects": [
+    {
+     "id": "l",
+     "kind": "layout",
+     "deps": []
+    },
+    {
+     "id": "p",
+     "kind": "passive",
+     "deps": []
+    }
+   ]
+  },
+  "Spinner": {
+   "effects": [
+    {
+     "id": "l",
+     "kind": "layout",
+     "deps": []
+    },
+    {
+     "id": "p",
+     "kind": "passive",
+     "deps": []
+    }
+   ]
+  },
+  "Data": {
+   "suspends": {
+    "resource": "data",
+    "when": [
+     "v",
+     1
+    ]
+   },
+   "effects": [
+    {
+     "id": "l",
+     "kind": "layout",
+     "deps": [
+      "v"
+     ]
+    },
+    {
+     "id": "p",
+     "kind": "passive",
+     "deps": [
+      "v"
+     ]
+    }
+   ]
+  }
+ },
+ "steps": [
+  {
+   "event": [
+    "App",
+    "",
+    "next"
+   ]
+  },
+  {
+   "event": [
+    "App",
+    "",
+    "poke"
+   ]
+  },
+  {
+   "task": true
+  }
+ ]
+}
