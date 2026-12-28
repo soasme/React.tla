@@ -1,0 +1,237 @@
+------------------------------- MODULE React -------------------------------
+(***************************************************************************)
+(* React: render, commit, effects, batching, keys, StrictMode, transitions *)
+(* and Suspense, for a component tree that you describe with constants.    *)
+(*                                                                         *)
+(* Extend this module, define your components, and check Spec. README.md   *)
+(* has a worked example.                                                   *)
+(*                                                                         *)
+(* A render with its commit and layout effects is one step, as nothing     *)
+(* can run in between. Passive effects are a step of their own, since      *)
+(* events and finished tasks can come first.                               *)
+(***************************************************************************)
+EXTENDS ReactElements
+
+CONSTANTS
+    ReactMajor,      \* 18 or 19
+    StrictMode,      \* TRUE: a development build under <StrictMode>
+    Trace,           \* TRUE: record what runs in `log`; FALSE to check faster
+    RootElement,     \* the element given to root.render()
+    InitialWorld,    \* everything outside React: servers, stores, the DOM
+    Render(_, _, _, _),  \* Render(type, props, state, world): Output or Suspend
+    InitState(_, _),     \* InitState(type, props): a record, a field per hook
+    Do(_, _, _, _),      \* Do(type, action, ctx, world): Result
+    Apply(_, _, _),      \* Apply(fn, value, arg): the functional updaters
+    Env(_)               \* Env(world): the Results the outside can produce
+
+ASSUME ReactMajor \in {18, 19}
+ASSUME StrictMode \in BOOLEAN /\ Trace \in BOOLEAN
+
+VARIABLES
+    tree,      \* the committed instances, a function from path
+    gens,      \* per path, how many instances were mounted there
+    world,
+    tasks,     \* asynchronous work in flight
+    passive,   \* passive effects (and what follows them) not yet run
+    flushNow,  \* they run before anything else: the render was synchronous
+    blocked,   \* the pending transition waits for something that suspended
+    status,    \* "new", "mounted" or "unmounted"
+    log
+
+vars == <<tree, gens, world, tasks, passive, flushNow, blocked, status, log>>
+
+LOCAL Renderer == INSTANCE ReactRender
+LOCAL Committer == INSTANCE ReactCommit
+
+LOCAL EmptyTree == [x \in {} |-> 0]
+\* The path of the root element.
+RootPath == <<[k |-> "", i |-> 1]>>
+LOCAL Log(entries) == IF Trace THEN log \o entries ELSE log
+LOCAL State(t, w, ts, l) == [tree |-> t, world |-> w, tasks |-> ts, log |-> l]
+
+----------------------------------------------------------------------------
+(* Steps *)
+
+PendingLane(t, lane) ==
+    \E p \in DOMAIN t : ~t[p].hidden /\ \E n \in DOMAIN t[p].q : t[p].q[n].lane = lane
+
+\* Commit the walk `walk` of a render of `lanes`.
+Commit(walk, lanes) ==
+    LET new == walk.nodes
+        ops(kind) == (IF status = "new" THEN <<>> ELSE Committer!Cleanups(tree, new, RootPath, kind))
+        layout == ops("layout") \o Committer!Setups(new, RootPath, "layout")
+        later == ops("passive") \o Committer!Setups(new, RootPath, "passive")
+                 \o (IF StrictMode THEN Committer!StrictOps(tree, new) ELSE <<>>)
+                 \o (IF walk.pre = <<>> THEN <<>>
+                     ELSE <<[run |-> "renders", log |-> walk.pre]>>)
+        s == Committer!RunOps(State(new, world, tasks, Log(walk.log)), layout, "sync")
+    IN /\ tree' = s.tree
+       /\ world' = s.world
+       /\ tasks' = s.tasks
+       /\ log' = s.log
+       /\ gens' = walk.gens
+       /\ passive' = later
+       /\ flushNow' = ("sync" \in lanes)
+       /\ blocked' = IF "transition" \in lanes THEN FALSE ELSE blocked
+       /\ status' = "mounted"
+
+DoRender(lanes) ==
+    LET walk == Renderer!RenderTree(RootElement, lanes)
+    IN IF walk.abort
+       THEN /\ blocked' = TRUE
+            /\ log' = Log(walk.log)
+            /\ UNCHANGED <<tree, gens, world, tasks, passive, flushNow, status>>
+       ELSE Commit(walk, lanes)
+
+FlushPassive ==
+    /\ passive # <<>>
+    /\ LET s == Committer!RunOps(State(tree, world, tasks, log),
+                       passive, "default")
+       IN /\ tree' = s.tree
+          /\ world' = s.world
+          /\ tasks' = s.tasks
+          /\ log' = s.log
+    /\ passive' = <<>>
+    /\ flushNow' = FALSE
+    /\ UNCHANGED <<gens, blocked, status>>
+
+Mount ==
+    /\ status = "new"
+    /\ DoRender({"default"})
+
+\* The highest priority with work, rendered once no effects are pending.
+RenderPending ==
+    /\ status = "mounted"
+    /\ passive = <<>>
+    /\ \/ PendingLane(tree, "sync") /\ DoRender({"sync"})
+       \/ /\ ~PendingLane(tree, "sync")
+          /\ PendingLane(tree, "default")
+          /\ DoRender({"default"})
+       \/ /\ ~PendingLane(tree, "sync")
+          /\ ~PendingLane(tree, "default")
+          /\ PendingLane(tree, "transition")
+          /\ ~blocked
+          /\ DoRender({"transition"})
+
+\* Suspense retries when what its content waited for is there.
+CanRetry ==
+    /\ status = "mounted"
+    /\ passive = <<>>
+    /\ \E p \in DOMAIN tree :
+          /\ tree[p].showing = "fallback"
+          /\ ~tree[p].hidden
+          /\ Renderer!RenderTree(RootElement, {}).nodes[p].showing = "content"
+
+Retry == CanRetry /\ DoRender({})
+
+Urgent == status = "mounted" /\ (PendingLane(tree, "sync") \/ (passive # <<>> /\ flushNow))
+
+\* What React does by itself.
+Internal ==
+    \/ Mount
+    \/ IF passive # <<>> /\ (flushNow \/ PendingLane(tree, "sync"))
+       THEN FlushPassive
+       ELSE FlushPassive \/ RenderPending \/ Retry
+
+----------------------------------------------------------------------------
+(* What happens outside React: it waits while React has synchronous work.  *)
+
+\* The handler `event` of the instance at `path`: a discrete event.
+Dispatch(path, event) ==
+    /\ status = "mounted"
+    /\ ~Urgent
+    /\ path \in DOMAIN tree
+    /\ ~tree[path].hidden
+    /\ event \in tree[path].events
+    /\ LET node == tree[path]
+           ctx == [self |-> [path |-> path, gen |-> node.gen],
+                   props |-> node.el.props, state |-> node.state]
+           result == Do(node.type, <<"event", event>>, ctx, world)
+           s == Committer!Absorb(State(tree, world, tasks, log),
+                       result, node.type, ctx, "sync")
+       IN /\ tree' = s.tree
+          /\ world' = s.world
+          /\ tasks' = s.tasks
+    /\ UNCHANGED <<gens, passive, flushNow, blocked, status, log>>
+
+\* The n-th task finishes.
+FinishTask(n) ==
+    /\ status # "new"
+    /\ ~Urgent
+    /\ n \in DOMAIN tasks
+    /\ LET task == tasks[n]
+           result == Do(task.type, <<"task", task.name, task.arg>>, task.ctx, world)
+           rest == SubSeq(tasks, 1, n - 1) \o SubSeq(tasks, n + 1, Len(tasks))
+           s == Committer!Absorb(State(tree, world, rest, log),
+                       result, task.type, task.ctx, "default")
+       IN /\ tree' = s.tree
+          /\ world' = s.world
+          /\ tasks' = s.tasks
+    /\ blocked' = FALSE
+    /\ UNCHANGED <<gens, passive, flushNow, status, log>>
+
+\* The world changes by itself; Env's updates are those of its subscribers.
+External ==
+    /\ status = "mounted"
+    /\ ~Urgent
+    /\ \E result \in Env(world) :
+          /\ world' = result.world
+          /\ tree' = Committer!EnqueueAll(tree, result.updates, "default")
+    /\ blocked' = FALSE
+    /\ UNCHANGED <<gens, tasks, passive, flushNow, status, log>>
+
+\* root.unmount()
+Unmount ==
+    /\ status = "mounted"
+    /\ ~Urgent
+    /\ passive = <<>>
+    /\ LET layout == Committer!Drop(tree, RootPath, "layout")
+           s == Committer!RunOps(State(EmptyTree, world, tasks, log),
+                       layout, "sync")
+       IN /\ tree' = EmptyTree
+          /\ world' = s.world
+          /\ tasks' = s.tasks
+          /\ log' = s.log
+    /\ passive' = Committer!Drop(tree, RootPath, "passive")
+    /\ flushNow' = TRUE
+    /\ status' = "unmounted"
+    /\ UNCHANGED <<gens, blocked>>
+
+----------------------------------------------------------------------------
+Init ==
+    /\ tree = EmptyTree
+    /\ gens = EmptyTree
+    /\ world = InitialWorld
+    /\ tasks = <<>>
+    /\ passive = <<>>
+    /\ flushNow = FALSE
+    /\ blocked = FALSE
+    /\ status = "new"
+    /\ log = <<>>
+
+Next ==
+    \/ Internal
+    \/ \E p \in DOMAIN tree : \E e \in tree[p].events : Dispatch(p, e)
+    \/ \E n \in DOMAIN tasks : FinishTask(n)
+    \/ External
+
+Spec == Init /\ [][Next]_vars /\ WF_vars(Internal)
+
+----------------------------------------------------------------------------
+(* For properties *)
+
+\* React has nothing left to do by itself.
+Quiescent ==
+    /\ status # "new"
+    /\ passive = <<>>
+    /\ status = "mounted" =>
+          /\ ~PendingLane(tree, "sync")
+          /\ ~PendingLane(tree, "default")
+          /\ PendingLane(tree, "transition") => blocked
+          /\ ~CanRetry
+
+\* The visible instances of a component.
+Instances(type) == {p \in DOMAIN tree : tree[p].type = type /\ ~tree[p].hidden}
+StateOf(p) == tree[p].state
+PropsOf(p) == tree[p].el.props
+=============================================================================

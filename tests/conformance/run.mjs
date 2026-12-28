@@ -1,0 +1,128 @@
+// Compares the models with real React: for every scenario, React version and
+// mode, the set of logs Manyan's model allows must equal the set real React
+// produces.   node run.mjs [--tlc TLA2TOOLS.jar] [SCENARIO...]
+import { execFile } from 'node:child_process';
+import { mkdirSync, readFileSync, readdirSync, writeFileSync, copyFileSync } from 'node:fs';
+import { availableParallelism } from 'node:os';
+import { dirname, join, basename, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const here = dirname(fileURLToPath(import.meta.url));
+const modules = join(here, '../../modules');
+const build = join(here, '../../build/conformance');
+const versions = JSON.parse(readFileSync(join(here, 'versions.json'), 'utf8'));
+const manyan = process.env.MANYAN ?? 'manyan';
+
+const args = process.argv.slice(2);
+const tlc = args[0] === '--tlc' ? resolve(args.splice(0, 2)[1]) : null;
+const names = args.length ? args
+  : readdirSync(join(here, 'scenarios')).map((f) => basename(f, '.json')).sort();
+
+const sh = (cmd, argv, options = {}) => new Promise((done) => {
+  execFile(cmd, argv, { maxBuffer: 1 << 26, timeout: 600_000, ...options },
+    (error, stdout, stderr) => done({ error, stdout, stderr }));
+});
+
+// A JSON value as a TLA+ expression.
+function tla(v) {
+  if (Array.isArray(v)) return `<<${v.map(tla).join(', ')}>>`;
+  if (typeof v === 'object') {
+    const fields = Object.entries(v);
+    return fields.length ? `[${fields.map(([k, x]) => `${k} |-> ${tla(x)}`).join(', ')}]` : '[none |-> 0]';
+  }
+  if (typeof v === 'boolean') return v ? 'TRUE' : 'FALSE';
+  return JSON.stringify(v);
+}
+
+// Key order and the placeholder for "no hooks" differ between the two sides.
+const canonical = (v) => {
+  if (Array.isArray(v)) return v.map(canonical);
+  if (v && typeof v === 'object') {
+    return Object.fromEntries(Object.keys(v).filter((k) => k !== 'none').sort()
+      .map((k) => [k, canonical(v[k])]));
+  }
+  return v;
+};
+const key = (log) => JSON.stringify(canonical(log));
+
+async function model(name, scenario, major, strict, checker) {
+  const dir = join(build, checker, `${name}-${major}-${strict ? 'strict' : 'plain'}`);
+  mkdirSync(dir, { recursive: true });
+  for (const f of readdirSync(modules)) copyFileSync(join(modules, f), join(dir, f));
+  copyFileSync(join(here, 'Scenario.tla'), join(dir, 'Scenario.tla'));
+  writeFileSync(join(dir, 'MC.tla'),
+    `---- MODULE MC ----\nEXTENDS Scenario\nMCS == ${tla({ steps: [], ...scenario })}\n====\n`);
+  writeFileSync(join(dir, 'MC.cfg'), `INIT ScnInit
+NEXT ScnNext
+INVARIANT Report
+CONSTANTS
+  ReactMajor = ${major}
+  StrictMode = ${strict ? 'TRUE' : 'FALSE'}
+  Trace = TRUE
+  S <- MCS
+  RootElement <- ScnRoot
+  InitialWorld <- ScnWorld
+  Render <- ScnRender
+  InitState <- ScnInitState
+  Do <- ScnDo
+  Apply <- ScnApply
+  Env <- NoEnv
+`);
+  const { error, stdout, stderr } = checker === 'tlc'
+    ? await sh('java', ['-cp', tlc, 'tlc2.TLC', '-deadlock', '-workers', '1', 'MC'], { cwd: dir })
+    : await sh(manyan, ['-deadlock', '-workers', '1', 'MC.tla'], { cwd: dir });
+  if (error) throw new Error(`${checker} failed in ${dir}:\n${stdout}${stderr}`);
+  const logs = [...stdout.matchAll(/^<<"LOG", (".*")>>$/gm)].map((m) => JSON.parse(JSON.parse(m[1])));
+  return new Set(logs.map(key));
+}
+
+async function real(name, version, mode) {
+  const env = { ...process.env, NODE_ENV: 'development' };
+  const { error, stdout, stderr } = await sh(process.execPath,
+    [join(here, 'react.mjs'), join(here, 'scenarios', `${name}.json`), join(here, `react-${version}`), mode], { env });
+  if (error) throw new Error(`React ${version} failed on ${name}:\n${stderr}`);
+  return new Set(JSON.parse(stdout).map(key));
+}
+
+const show = (log) => JSON.parse(log).map((x) => x.e === 'ui'
+  ? `ui ${x.tree.map((n) => `${n.c}${n.k}${JSON.stringify(n.s)}`).join(' ')}`
+  : [x.e, x.c + x.k, x.id, x.d && JSON.stringify(x.d)].filter(Boolean).join(' ')).join('; ');
+
+async function check(name, version, strict) {
+  const scenario = JSON.parse(readFileSync(join(here, 'scenarios', `${name}.json`), 'utf8'));
+  delete scenario.about;
+  const major = Number(version.split('.')[0]);
+  const mode = strict ? 'strict' : 'plain';
+  const label = `${name} on React ${version} ${mode}`;
+  const [observed, ...allowed] = await Promise.all([
+    real(name, version, mode),
+    model(name, scenario, major, strict, 'manyan'),
+    ...(tlc ? [model(name, scenario, major, strict, 'tlc')] : []),
+  ]);
+  const problems = [];
+  allowed.forEach((logs, i) => {
+    const checker = ['Manyan', 'TLC'][i];
+    for (const log of observed) {
+      if (!logs.has(log)) problems.push(`React did what ${checker}'s model does not allow:\n    ${show(log)}`);
+    }
+    for (const log of logs) {
+      if (!observed.has(log)) problems.push(`${checker}'s model allows what React never did:\n    ${show(log)}`);
+    }
+  });
+  console.log(`${problems.length ? 'FAIL' : 'ok  '} ${label} (${observed.size} runs)`);
+  for (const p of problems.slice(0, 4)) console.log(`  ${p}`);
+  return problems.length === 0;
+}
+
+const jobs = names.flatMap((n) => versions.react.flatMap((v) => [false, true].map((s) => [n, v, s])));
+const results = [];
+let next = 0;
+await Promise.all(Array.from({ length: Math.max(1, availableParallelism() >> 1) }, async () => {
+  while (next < jobs.length) {
+    const job = jobs[next++];
+    results.push(await check(...job).catch((e) => (console.log(e.message), false)));
+  }
+}));
+const failed = results.filter((ok) => !ok).length;
+console.log(`${results.length - failed} of ${results.length} conformance checks passed`);
+process.exit(failed ? 1 : 0);

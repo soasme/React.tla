@@ -1,0 +1,80 @@
+---------------------------- MODULE ReactElements ----------------------------
+(***************************************************************************)
+(* What a component is written with: elements, hooks' updates, effects and *)
+(* the result of an effect or a handler.                                   *)
+(***************************************************************************)
+EXTENDS Integers, Sequences
+
+----------------------------------------------------------------------------
+(* Elements: what Render returns as children. *)
+
+\* A key of "" is no key: the element is matched by its position.
+NoKey == ""
+NoProps == [none |-> TRUE]
+
+KeyedElement(type, key, props) ==
+    [type |-> type, key |-> key, props |-> props, memo |-> FALSE,
+     fallback |-> <<>>, children |-> <<>>]
+
+Element(type, props) == KeyedElement(type, NoKey, props)
+
+\* The element of a component wrapped in React.memo.
+Memo(element) == [element EXCEPT !.memo = TRUE]
+
+\* `false` in JSX: nothing, but it keeps its position among its siblings.
+Hole == Element("$hole", NoProps)
+
+\* <Suspense key={key} fallback={fallback}>{children}</Suspense>
+Suspense(key, fallback, children) ==
+    [KeyedElement("$suspense", key, NoProps) EXCEPT
+        !.fallback = fallback, !.children = children]
+
+----------------------------------------------------------------------------
+(* What Render returns. *)
+
+\* events: the names of the handlers this render attaches.
+Output(children, effects, events) ==
+    [suspend |-> FALSE, children |-> children, effects |-> effects,
+     events |-> events]
+
+\* The component reads something that is not ready (use(), React.lazy).
+Suspend == [suspend |-> TRUE, children |-> <<>>, effects |-> <<>>, events |-> {}]
+
+(* Effects. deps is the dependency array as a sequence: <<>> runs on mount *)
+(* only. The order in the sequence is the order of the hooks.              *)
+LayoutEffect(id, deps) == [kind |-> "layout", id |-> id, deps |-> deps, always |-> FALSE]
+PassiveEffect(id, deps) == [kind |-> "passive", id |-> id, deps |-> deps, always |-> FALSE]
+\* An effect with no dependency array runs after every render.
+EveryRender(effect) == [effect EXCEPT !.always = TRUE]
+
+----------------------------------------------------------------------------
+(* State updates. self is ctx.self, the instance that owns the hook. *)
+
+\* setHook(value)
+Set(self, hook, value) ==
+    [to |-> self, hook |-> hook, fn |-> "set", arg |-> value, trans |-> FALSE]
+
+\* setHook(old => Apply(fn, old, arg))
+Update(self, hook, fn, arg) ==
+    [to |-> self, hook |-> hook, fn |-> fn, arg |-> arg, trans |-> FALSE]
+
+\* The same update made inside startTransition.
+Transition(update) == [update EXCEPT !.trans = TRUE]
+
+----------------------------------------------------------------------------
+(* What an effect, a cleanup or a handler does, returned by Do. *)
+
+Result(world, updates, tasks) == [world |-> world, updates |-> updates, tasks |-> tasks]
+Nothing(world) == Result(world, <<>>, <<>>)
+
+\* Asynchronous work (a fetch, a timer) that finishes later, in any order.
+\* When it does, Do gets <<"task", name, arg>> with the ctx that started it,
+\* so it sees the props and state of that render: a JavaScript closure.
+Task(name, arg) == [name |-> name, arg |-> arg]
+
+----------------------------------------------------------------------------
+(* Defaults for constants a component does not use: Apply <- NoUpdaters,   *)
+(* Env <- NoEnv.                                                           *)
+NoUpdaters(fn, value, arg) == value
+NoEnv(world) == {}
+=============================================================================

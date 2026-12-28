@@ -1,0 +1,142 @@
+------------------------------ MODULE Scenario ------------------------------
+(***************************************************************************)
+(* Components and a script of events given as data (S), so that one JSON   *)
+(* file describes both a model and the real React components that the     *)
+(* harness runs (react.mjs). It prints the log of every finished run.      *)
+(***************************************************************************)
+EXTENDS React, Json, TLC
+
+CONSTANT S
+
+VARIABLE step
+
+Has(r, f) == f \in DOMAIN r
+Opt(r, f, default) == IF Has(r, f) THEN r[f] ELSE default
+Type(c) == S.components[c]
+NoState == [none |-> 0]
+
+\* A name in the scenario is a hook of the component or else a prop.
+Value(props, state, name) == IF Has(state, name) THEN state[name] ELSE props[name]
+
+ScnRoot == Element(S.root, NoProps)
+ScnWorld == [ready |-> {}]
+ScnInitState(c, props) == Opt(Type(c), "state", NoState)
+
+RECURSIVE ToElement(_, _, _)
+ToElements(seq, props, state) == [i \in 1..Len(seq) |-> ToElement(seq[i], props, state)]
+
+ToElement(d, props, state) ==
+    IF Has(d, "if") /\ Value(props, state, d["if"][1]) # d["if"][2] THEN Hole
+    ELSE IF Has(d, "suspense") THEN
+        Suspense(Opt(d, "key", NoKey), ToElements(d.fallback, props, state),
+                 ToElements(d.suspense, props, state))
+    ELSE LET given == Opt(d, "props", <<>>)
+             mine == IF given = <<>> THEN NoProps
+                     ELSE [n \in {given[i][1] : i \in 1..Len(given)} |->
+                              LET i == CHOOSE i \in 1..Len(given) : given[i][1] = n
+                              IN Value(props, state, given[i][2])]
+             e == KeyedElement(d.type, Opt(d, "key", NoKey), mine)
+         IN IF Opt(d, "memo", FALSE) THEN Memo(e) ELSE e
+
+\* keys: ordered alternatives, chosen by the value of a hook or prop.
+Children(c, props, state) ==
+    LET d == Type(c)
+        list == IF Has(d, "by") /\ Value(props, state, d.by) = 1 THEN d.alt
+                ELSE Opt(d, "children", <<>>)
+    IN ToElements(list, props, state)
+
+Deps(names, props, state) == [i \in 1..Len(names) |-> Value(props, state, names[i])]
+
+ToEffect(e, props, state) ==
+    LET deps == IF Has(e, "deps") THEN Deps(e.deps, props, state) ELSE <<>>
+        fx == IF e.kind = "layout" THEN LayoutEffect(e.id, deps)
+              ELSE PassiveEffect(e.id, deps)
+    IN IF Has(e, "deps") THEN fx ELSE EveryRender(fx)
+
+Suspends(c, props, state, w) ==
+    LET d == Type(c)
+    IN /\ Has(d, "suspends")
+       /\ Value(props, state, d.suspends.when[1]) = d.suspends.when[2]
+       /\ d.suspends.resource \notin w.ready
+
+ScnRender(c, props, state, w) ==
+    IF Suspends(c, props, state, w) THEN Suspend
+    ELSE LET d == Type(c)
+             fx == Opt(d, "effects", <<>>)
+             events == Opt(d, "events", <<>>)
+         IN Output(Children(c, props, state),
+                   [i \in 1..Len(fx) |-> ToEffect(fx[i], props, state)],
+                   {events[i][1] : i \in 1..Len(events)})
+
+Named(pairs, name) ==
+    IF \E i \in 1..Len(pairs) : pairs[i][1] = name
+    THEN pairs[CHOOSE i \in 1..Len(pairs) : pairs[i][1] = name][2]
+    ELSE <<>>
+
+RECURSIVE Act(_, _, _, _)
+Act(result, actions, ctx, trans) ==
+    IF actions = <<>> THEN result
+    ELSE LET a == Head(actions)
+             add(u) == [result EXCEPT !.updates =
+                            Append(@, IF trans THEN Transition(u) ELSE u)]
+             next ==
+                CASE a[1] = "set" -> add(Set(ctx.self, a[2], a[3]))
+                  [] a[1] = "add" -> add(Update(ctx.self, a[2], "add", a[3]))
+                  [] a[1] = "mul" -> add(Update(ctx.self, a[2], "mul", a[3]))
+                  \* setN(n + d) with the n of the render that made the closure
+                  [] a[1] = "from" -> add(Set(ctx.self, a[2],
+                                              Value(ctx.props, ctx.state, a[2]) + a[3]))
+                  [] a[1] = "task" -> [result EXCEPT !.tasks = Append(@, Task(a[2], 0))]
+                  [] a[1] = "transition" -> Act(result, a[2], ctx, TRUE)
+         IN Act(next, Tail(actions), ctx, trans)
+
+ScnDo(c, action, ctx, w) ==
+    LET d == Type(c)
+        effect(id) == LET fx == d.effects
+                      IN fx[CHOOSE i \in 1..Len(fx) : fx[i].id = id]
+        actions ==
+            CASE action[1] \in {"setup", "cleanup"} -> Opt(effect(action[2]), action[1], <<>>)
+              [] action[1] = "event" -> Named(d.events, action[2])
+              [] action[1] = "task" -> Named(Opt(d, "tasks", <<>>), action[2])
+        seen == IF action[1] = "task" THEN [w EXCEPT !.ready = @ \cup {action[2]}] ELSE w
+    IN Act(Nothing(seen), actions, ctx, FALSE)
+
+ScnApply(fn, value, arg) ==
+    CASE fn = "add" -> value + arg
+      [] fn = "mul" -> value * arg
+
+----------------------------------------------------------------------------
+(* The script: each step happens when React is quiescent. *)
+
+RECURSIVE Concat(_)
+Concat(ss) == IF ss = <<>> THEN <<>> ELSE Head(ss) \o Concat(Tail(ss))
+
+RECURSIVE Visible(_)
+Visible(p) ==
+    IF tree[p].hidden THEN <<>>
+    ELSE (IF tree[p].type = "$suspense" THEN <<>>
+          ELSE <<[c |-> tree[p].type, k |-> tree[p].key, s |-> tree[p].state]>>)
+         \o Concat([i \in 1..Len(tree[p].kids) |-> Visible(tree[p].kids[i])])
+
+Shown == [e |-> "ui", tree |-> IF status = "unmounted" THEN <<>> ELSE Visible(RootPath)]
+
+Script ==
+    /\ Quiescent
+    /\ step < Len(S.steps)
+    /\ step' = step + 1
+    /\ LET s == S.steps[step + 1]
+       IN \/ /\ Has(s, "event")
+             /\ \E p \in Instances(s.event[1]) :
+                    /\ tree[p].key = s.event[2]
+                    /\ Dispatch(p, s.event[3])
+          \/ /\ Has(s, "task")
+             /\ \E n \in DOMAIN tasks : FinishTask(n)
+          \/ /\ Has(s, "unmount")
+             /\ Unmount
+
+ScnInit == Init /\ step = 0
+ScnNext == (Internal /\ step' = step) \/ Script
+
+Report ==
+    Quiescent /\ step = Len(S.steps) => PrintT(<<"LOG", ToJson(Append(log, Shown))>>)
+=============================================================================
