@@ -1,0 +1,101 @@
+{
+ "name": "suspense-mount",
+ "about": "The fallback shows until the content can render. React 19 pre-renders the siblings after showing it.",
+ "root": "App",
+ "components": {
+  "App": {
+   "effects": [
+    {
+     "id": "start",
+     "kind": "passive",
+     "deps": [],
+     "setup": [
+      [
+       "task",
+       "data"
+      ]
+     ]
+    }
+   ],
+   "children": [
+    {
+     "suspense": [
+      {
+       "type": "Leaf",
+       "key": "before"
+      },
+      {
+       "type": "Data"
+      },
+      {
+       "type": "Leaf",
+       "key": "after"
+      }
+     ],
+     "fallback": [
+      {
+       "type": "Spinner"
+      }
+     ]
+    }
+   ]
+  },
+  "Leaf": {
+   "effects": [
+    {
+     "id": "l",
+     "kind": "layout",
+     "deps": []
+    },
+    {
+     "id": "p",
+     "kind": "passive",
+     "deps": []
+    }
+   ]
+  },
+  "Spinner": {
+   "effects": [
+    {
+     "id": "l",
+     "kind": "layout",
+     "deps": []
+    },
+    {
+     "id": "p",
+     "kind": "passive",
+     "deps": []
+    }
+   ]
+  },
+  "Data": {
+   "state": {
+    "x": 0
+   },
+   "suspends": {
+    "resource": "data",
+    "when": [
+     "x",
+     0
+    ]
+   },
+   "effects": [
+    {
+     "id": "l",
+     "kind": "layout",
+     "deps": []
+    },
+    {
+     "id": "p",
+     "kind": "passive",
+     "deps": []
+    }
+   ]
+  }
+ },
+ "steps": [
+  {
+   "task": true
+  }
+ ]
+}

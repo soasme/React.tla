@@ -21,7 +21,7 @@ Concat(ss) == IF ss = <<>> THEN <<>> ELSE Head(ss) \o Concat(Tail(ss))
 
 Trail(s, entry) == IF Trace THEN Append(s, entry) ELSE s
 
-Root == <<[k |-> NoKey, i |-> 1]>>
+RootPath == <<[k |-> NoKey, i |-> 1]>>
 
 ----------------------------------------------------------------------------
 (* Commit: from the committed tree and the rendered one, the effects to    *)
@@ -54,17 +54,19 @@ Cleanups(old, new, path, kind) ==
         gone == IF ~known THEN <<>>
                 ELSE SelectSeq(old[path].kids, LAMBDA c : ~Survives(old, new, c))
         deleted == Concat([n \in 1..Len(gone) |-> Drop(old, gone[n], kind)])
+        \* Content that Suspense now hides loses its layout effects, parent first.
+        hides == SelectSeq(node.kids, LAMBDA c :
+                    /\ kind = "layout" /\ ~node.hidden /\ new[c].hidden
+                    /\ c \in DOMAIN old /\ old[c].gen = new[c].gen /\ ~old[c].hidden)
+        hidden == Concat([n \in 1..Len(hides) |-> Drop(old, hides[n], kind)])
         below == Concat([n \in 1..Len(node.kids) |->
                             Cleanups(old, new, node.kids[n], kind)])
-        hides == node.hidden /\ known /\ ~old[path].hidden /\ kind = "layout"
-        mine == IF hides
-                THEN FxOps(path, old[path], kind, "cleanup", LAMBDA f : TRUE,
-                           LAMBDA f : f.ctx, LAMBDA f : f.deps)
-                \* A reattached layout effect was cleaned up when it was hidden.
+        \* A reattached layout effect was cleaned up when it was hidden.
+        mine == IF node.hidden THEN <<>>
                 ELSE FxOps(path, node, kind, "cleanup",
                            LAMBDA f : known /\ f.go /\ ~(node.reattach /\ kind = "layout"),
                            LAMBDA f : f.old, LAMBDA f : f.oldDeps)
-    IN deleted \o below \o mine
+    IN deleted \o hidden \o below \o mine
 
 RECURSIVE Setups(_, _, _)
 Setups(new, path, kind) ==
@@ -77,14 +79,22 @@ Setups(new, path, kind) ==
     IN below \o mine
 
 (* StrictMode mounts, unmounts and mounts again the effects of every new   *)
-(* instance. React 18 unmounts them children first, React 19 parent first. *)
-RECURSIVE New(_, _, _, _)
-New(old, new, path, parentFirst) ==
+(* instance, and in React 19 also of one that Suspense shows again.        *)
+(* React 18 unmounts them children first, React 19 parent first. React 19 *)
+(* also leaves alone the fallback of a boundary whose parent was there     *)
+(* already (held), even when the boundary itself is new.                   *)
+RECURSIVE Replayed(_, _, _, _, _)
+Replayed(old, new, path, parentFirst, held) ==
     LET node == new[path]
-        isNew == ~(path \in DOMAIN old /\ old[path].gen = node.gen) /\ ~node.hidden
+        known == path \in DOMAIN old /\ old[path].gen = node.gen
+        replay == /\ ~node.hidden
+                  /\ ~known \/ (ReactMajor >= 19 /\ old[path].hidden)
+        skipped(c) == /\ ReactMajor >= 19 /\ held
+                      /\ \E m \in DOMAIN node.fallback : node.fallback[m] = c
         below == Concat([n \in 1..Len(node.kids) |->
-                            New(old, new, node.kids[n], parentFirst)])
-        mine == IF isNew THEN <<path>> ELSE <<>>
+                            IF skipped(node.kids[n]) THEN <<>>
+                            ELSE Replayed(old, new, node.kids[n], parentFirst, known)])
+        mine == IF replay THEN <<path>> ELSE <<>>
     IN IF parentFirst THEN mine \o below ELSE below \o mine
 
 StrictOps(old, new) ==
@@ -92,8 +102,8 @@ StrictOps(old, new) ==
             Concat([n \in 1..Len(paths) |->
                 FxOps(paths[n], new[paths[n]], kind, run, LAMBDA f : TRUE,
                       LAMBDA f : f.ctx, LAMBDA f : f.deps)])
-        down == New(old, new, Root, ReactMajor >= 19)
-        up == New(old, new, Root, FALSE)
+        down == Replayed(old, new, RootPath, ReactMajor >= 19, FALSE)
+        up == Replayed(old, new, RootPath, FALSE, FALSE)
     IN Ops(down, "layout", "cleanup") \o Ops(down, "passive", "cleanup")
        \o Ops(up, "layout", "setup") \o Ops(up, "passive", "setup")
 
@@ -142,4 +152,12 @@ RunOp(s, op, lane) ==
          IN Absorb([s EXCEPT !.log = Trail(@, entry)], result, op.type, op.ctx, lane)
 
 RunOps(s, ops, lane) == FoldSeq(LAMBDA a, op : RunOp(a, op, lane), s, ops)
+
+\* Forget what only this commit needed, so equal trees are equal states.
+Settle(t) ==
+    [p \in DOMAIN t |->
+        [t[p] EXCEPT !.reattach = FALSE, !.fresh = FALSE,
+            !.fx = [n \in DOMAIN t[p].fx |->
+                       LET f == t[p].fx[n]
+                       IN [f EXCEPT !.go = FALSE, !.old = f.ctx, !.oldDeps = f.deps]]]]
 =============================================================================

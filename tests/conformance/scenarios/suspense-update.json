@@ -1,0 +1,150 @@
+{
+ "name": "suspense-update",
+ "about": "An urgent update that suspends hides the content: layout effects are cleaned up and run again, passive ones stay.",
+ "root": "App",
+ "components": {
+  "App": {
+   "state": {
+    "v": 0
+   },
+   "events": [
+    [
+     "next",
+     [
+      [
+       "set",
+       "v",
+       1
+      ],
+      [
+       "task",
+       "data"
+      ]
+     ]
+    ]
+   ],
+   "effects": [
+    {
+     "id": "l",
+     "kind": "layout",
+     "deps": []
+    },
+    {
+     "id": "p",
+     "kind": "passive",
+     "deps": []
+    }
+   ],
+   "children": [
+    {
+     "suspense": [
+      {
+       "type": "Side"
+      },
+      {
+       "type": "Data",
+       "props": [
+        [
+         "v",
+         "v"
+        ]
+       ]
+      }
+     ],
+     "fallback": [
+      {
+       "type": "Spinner"
+      }
+     ]
+    }
+   ]
+  },
+  "Side": {
+   "effects": [
+    {
+     "id": "l",
+     "kind": "layout"
+    },
+    {
+     "id": "p",
+     "kind": "passive"
+    }
+   ],
+   "children": [
+    {
+     "type": "Deep"
+    }
+   ]
+  },
+  "Deep": {
+   "effects": [
+    {
+     "id": "l",
+     "kind": "layout",
+     "deps": []
+    },
+    {
+     "id": "p",
+     "kind": "passive",
+     "deps": []
+    }
+   ]
+  },
+  "Spinner": {
+   "effects": [
+    {
+     "id": "l",
+     "kind": "layout",
+     "deps": []
+    },
+    {
+     "id": "p",
+     "kind": "passive",
+     "deps": []
+    }
+   ]
+  },
+  "Data": {
+   "suspends": {
+    "resource": "data",
+    "when": [
+     "v",
+     1
+    ]
+   },
+   "effects": [
+    {
+     "id": "l",
+     "kind": "layout",
+     "deps": [
+      "v"
+     ]
+    },
+    {
+     "id": "p",
+     "kind": "passive",
+     "deps": [
+      "v"
+     ]
+    }
+   ],
+   "children": [
+    {
+     "type": "Deep"
+    }
+   ]
+  }
+ },
+ "steps": [
+  {
+   "event": [
+    "App",
+    "",
+    "next"
+   ]
+  },
+  {
+   "task": true
+  }
+ ]
+}

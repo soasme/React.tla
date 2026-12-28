@@ -1,0 +1,245 @@
+{
+ "name": "effects-tree",
+ "about": "Order of effects in a tree: children first, deletions before updates, deleted subtrees parent first.",
+ "root": "App",
+ "components": {
+  "App": {
+   "state": {
+    "n": 0
+   },
+   "effects": [
+    {
+     "id": "l",
+     "kind": "layout",
+     "deps": [
+      "n"
+     ]
+    },
+    {
+     "id": "p",
+     "kind": "passive",
+     "deps": [
+      "n"
+     ]
+    }
+   ],
+   "events": [
+    [
+     "next",
+     [
+      [
+       "add",
+       "n",
+       1
+      ]
+     ]
+    ]
+   ],
+   "children": [
+    {
+     "type": "A",
+     "props": [
+      [
+       "v",
+       "n"
+      ]
+     ]
+    },
+    {
+     "type": "X",
+     "if": [
+      "n",
+      0
+     ],
+     "props": [
+      [
+       "v",
+       "n"
+      ]
+     ]
+    },
+    {
+     "type": "D",
+     "props": [
+      [
+       "v",
+       "n"
+      ]
+     ]
+    },
+    {
+     "type": "Z",
+     "if": [
+      "n",
+      1
+     ],
+     "props": [
+      [
+       "v",
+       "n"
+      ]
+     ]
+    }
+   ]
+  },
+  "A": {
+   "effects": [
+    {
+     "id": "l",
+     "kind": "layout",
+     "deps": [
+      "v"
+     ]
+    },
+    {
+     "id": "p",
+     "kind": "passive",
+     "deps": [
+      "v"
+     ]
+    }
+   ],
+   "children": [
+    {
+     "type": "B",
+     "props": [
+      [
+       "v",
+       "v"
+      ]
+     ]
+    }
+   ]
+  },
+  "B": {
+   "effects": [
+    {
+     "id": "l",
+     "kind": "layout",
+     "deps": [
+      "v"
+     ]
+    },
+    {
+     "id": "p",
+     "kind": "passive",
+     "deps": [
+      "v"
+     ]
+    }
+   ]
+  },
+  "X": {
+   "effects": [
+    {
+     "id": "l",
+     "kind": "layout",
+     "deps": [
+      "v"
+     ]
+    },
+    {
+     "id": "p",
+     "kind": "passive",
+     "deps": [
+      "v"
+     ]
+    }
+   ],
+   "children": [
+    {
+     "type": "Y",
+     "props": [
+      [
+       "v",
+       "v"
+      ]
+     ]
+    }
+   ]
+  },
+  "Y": {
+   "effects": [
+    {
+     "id": "l",
+     "kind": "layout"
+    },
+    {
+     "id": "p",
+     "kind": "passive"
+    }
+   ]
+  },
+  "D": {
+   "effects": [
+    {
+     "id": "l",
+     "kind": "layout",
+     "deps": []
+    },
+    {
+     "id": "p",
+     "kind": "passive",
+     "deps": []
+    }
+   ]
+  },
+  "Z": {
+   "effects": [
+    {
+     "id": "l",
+     "kind": "layout",
+     "deps": [
+      "v"
+     ]
+    },
+    {
+     "id": "p",
+     "kind": "passive",
+     "deps": [
+      "v"
+     ]
+    }
+   ],
+   "children": [
+    {
+     "type": "B",
+     "props": [
+      [
+       "v",
+       "v"
+      ]
+     ]
+    },
+    {
+     "type": "Y",
+     "props": [
+      [
+       "v",
+       "v"
+      ]
+     ]
+    }
+   ]
+  }
+ },
+ "steps": [
+  {
+   "event": [
+    "App",
+    "",
+    "next"
+   ]
+  },
+  {
+   "event": [
+    "App",
+    "",
+    "next"
+   ]
+  },
+  {
+   "unmount": true
+  }
+ ]
+}

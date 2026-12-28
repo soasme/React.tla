@@ -6,9 +6,11 @@
 (* Extend this module, define your components, and check Spec. README.md   *)
 (* has a worked example.                                                   *)
 (*                                                                         *)
-(* A render with its commit and layout effects is one step, as nothing     *)
-(* can run in between. Passive effects are a step of their own, since      *)
-(* events and finished tasks can come first.                               *)
+(* A render with its commit and layout effects is one step. Passive        *)
+(* effects are a step of their own, since events and finished tasks can    *)
+(* come first. A transition's render is also one step, taken at any time   *)
+(* after urgent work: React may start it, yield and start again, which     *)
+(* runs Render more often and changes nothing else for a pure Render.      *)
 (***************************************************************************)
 EXTENDS ReactElements
 
@@ -52,11 +54,11 @@ LOCAL State(t, w, ts, l) == [tree |-> t, world |-> w, tasks |-> ts, log |-> l]
 ----------------------------------------------------------------------------
 (* Steps *)
 
-PendingLane(t, lane) ==
+LOCAL PendingLane(t, lane) ==
     \E p \in DOMAIN t : ~t[p].hidden /\ \E n \in DOMAIN t[p].q : t[p].q[n].lane = lane
 
 \* Commit the walk `walk` of a render of `lanes`.
-Commit(walk, lanes) ==
+LOCAL Commit(walk, lanes) ==
     LET new == walk.nodes
         ops(kind) == (IF status = "new" THEN <<>> ELSE Committer!Cleanups(tree, new, RootPath, kind))
         layout == ops("layout") \o Committer!Setups(new, RootPath, "layout")
@@ -65,17 +67,18 @@ Commit(walk, lanes) ==
                  \o (IF walk.pre = <<>> THEN <<>>
                      ELSE <<[run |-> "renders", log |-> walk.pre]>>)
         s == Committer!RunOps(State(new, world, tasks, Log(walk.log)), layout, "sync")
-    IN /\ tree' = s.tree
+    IN /\ tree' = Committer!Settle(s.tree)
        /\ world' = s.world
        /\ tasks' = s.tasks
        /\ log' = s.log
        /\ gens' = walk.gens
        /\ passive' = later
        /\ flushNow' = ("sync" \in lanes)
-       /\ blocked' = IF "transition" \in lanes THEN FALSE ELSE blocked
+       \* A commit is a reason to try a waiting transition again.
+       /\ blocked' = FALSE
        /\ status' = "mounted"
 
-DoRender(lanes) ==
+LOCAL DoRender(lanes) ==
     LET walk == Renderer!RenderTree(RootElement, lanes)
     IN IF walk.abort
        THEN /\ blocked' = TRUE
@@ -83,7 +86,7 @@ DoRender(lanes) ==
             /\ UNCHANGED <<tree, gens, world, tasks, passive, flushNow, status>>
        ELSE Commit(walk, lanes)
 
-FlushPassive ==
+LOCAL FlushPassive ==
     /\ passive # <<>>
     /\ LET s == Committer!RunOps(State(tree, world, tasks, log),
                        passive, "default")
@@ -95,15 +98,17 @@ FlushPassive ==
     /\ flushNow' = FALSE
     /\ UNCHANGED <<gens, blocked, status>>
 
-Mount ==
+LOCAL Mount ==
     /\ status = "new"
     /\ DoRender({"default"})
 
 \* The highest priority with work, rendered once no effects are pending.
-RenderPending ==
+LOCAL RenderPending ==
     /\ status = "mounted"
     /\ passive = <<>>
-    /\ \/ PendingLane(tree, "sync") /\ DoRender({"sync"})
+    \* React 19 renders pending default updates along with the sync ones.
+    /\ \/ /\ PendingLane(tree, "sync")
+          /\ DoRender(IF ReactMajor = 18 THEN {"sync"} ELSE {"sync", "default"})
        \/ /\ ~PendingLane(tree, "sync")
           /\ PendingLane(tree, "default")
           /\ DoRender({"default"})
@@ -114,7 +119,7 @@ RenderPending ==
           /\ DoRender({"transition"})
 
 \* Suspense retries when what its content waited for is there.
-CanRetry ==
+LOCAL CanRetry ==
     /\ status = "mounted"
     /\ passive = <<>>
     /\ \E p \in DOMAIN tree :
@@ -122,9 +127,9 @@ CanRetry ==
           /\ ~tree[p].hidden
           /\ Renderer!RenderTree(RootElement, {}).nodes[p].showing = "content"
 
-Retry == CanRetry /\ DoRender({})
+LOCAL Retry == CanRetry /\ DoRender({})
 
-Urgent == status = "mounted" /\ (PendingLane(tree, "sync") \/ (passive # <<>> /\ flushNow))
+LOCAL Urgent == status = "mounted" /\ (PendingLane(tree, "sync") \/ (passive # <<>> /\ flushNow))
 
 \* What React does by itself.
 Internal ==
@@ -229,6 +234,12 @@ Quiescent ==
           /\ ~PendingLane(tree, "default")
           /\ PendingLane(tree, "transition") => blocked
           /\ ~CanRetry
+
+\* Every mount and every task in flight makes a new state, so a component that
+\* remounts or refetches forever needs this as a CONSTRAINT.
+Bounded(maxMounts, maxTasks) ==
+    /\ \A p \in DOMAIN gens : gens[p] <= maxMounts
+    /\ Len(tasks) <= maxTasks
 
 \* The visible instances of a component.
 Instances(type) == {p \in DOMAIN tree : tree[p].type = type /\ ~tree[p].hidden}

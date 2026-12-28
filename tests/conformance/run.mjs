@@ -45,8 +45,9 @@ const canonical = (v) => {
 };
 const key = (log) => JSON.stringify(canonical(log));
 
-async function model(name, scenario, major, strict, checker) {
-  const dir = join(build, checker, `${name}-${major}-${strict ? 'strict' : 'plain'}`);
+async function model(name, scenario, major, mode, checker) {
+  const strict = mode === 'strict';
+  const dir = join(build, checker, `${name}-${major}-${mode}`);
   mkdirSync(dir, { recursive: true });
   for (const f of readdirSync(modules)) copyFileSync(join(modules, f), join(dir, f));
   copyFileSync(join(here, 'Scenario.tla'), join(dir, 'Scenario.tla'));
@@ -77,27 +78,28 @@ CONSTANTS
 }
 
 async function real(name, version, mode) {
-  const env = { ...process.env, NODE_ENV: 'development' };
+  const env = { ...process.env, NODE_ENV: mode === 'prod' ? 'production' : 'development' };
   const { error, stdout, stderr } = await sh(process.execPath,
     [join(here, 'react.mjs'), join(here, 'scenarios', `${name}.json`), join(here, `react-${version}`), mode], { env });
   if (error) throw new Error(`React ${version} failed on ${name}:\n${stderr}`);
   return new Set(JSON.parse(stdout).map(key));
 }
 
+const screen = (tree) => tree.map((n) => `${n.c}${n.k}${JSON.stringify(n.s)}`).join(' ');
 const show = (log) => JSON.parse(log).map((x) => x.e === 'ui'
-  ? `ui ${x.tree.map((n) => `${n.c}${n.k}${JSON.stringify(n.s)}`).join(' ')}`
+  ? `ui ${x.screens.map(screen).join(' | ')}`
   : [x.e, x.c + x.k, x.id, x.d && JSON.stringify(x.d)].filter(Boolean).join(' ')).join('; ');
 
-async function check(name, version, strict) {
+// A production build behaves as the model without StrictMode.
+async function check(name, version, mode) {
   const scenario = JSON.parse(readFileSync(join(here, 'scenarios', `${name}.json`), 'utf8'));
   delete scenario.about;
   const major = Number(version.split('.')[0]);
-  const mode = strict ? 'strict' : 'plain';
   const label = `${name} on React ${version} ${mode}`;
   const [observed, ...allowed] = await Promise.all([
     real(name, version, mode),
-    model(name, scenario, major, strict, 'manyan'),
-    ...(tlc ? [model(name, scenario, major, strict, 'tlc')] : []),
+    model(name, scenario, major, mode, 'manyan'),
+    ...(tlc ? [model(name, scenario, major, mode, 'tlc')] : []),
   ]);
   const problems = [];
   allowed.forEach((logs, i) => {
@@ -114,7 +116,7 @@ async function check(name, version, strict) {
   return problems.length === 0;
 }
 
-const jobs = names.flatMap((n) => versions.react.flatMap((v) => [false, true].map((s) => [n, v, s])));
+const jobs = names.flatMap((n) => versions.react.flatMap((v) => ['plain', 'strict', 'prod'].map((m) => [n, v, m])));
 const results = [];
 let next = 0;
 await Promise.all(Array.from({ length: Math.max(1, availableParallelism() >> 1) }, async () => {

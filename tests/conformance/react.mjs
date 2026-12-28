@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { resolve, join } from 'node:path';
 
-const [file, dir, mode] = process.argv.slice(2);
+const [file, dir, mode] = process.argv.slice(2);  // mode: strict, plain or prod
 const scenario = JSON.parse(readFileSync(file, 'utf8'));
 const load = createRequire(join(resolve(dir), 'package.json'));
 const { JSDOM } = load('jsdom');
@@ -121,14 +121,13 @@ const visible = (el) => {
   return true;
 };
 
-const shown = (container) => ({
-  e: 'ui',
-  tree: [...container.querySelectorAll('x-c')].filter(visible).map((el) => ({
+// What is on the screen.
+const shown = (container) =>
+  [...container.querySelectorAll('x-c')].filter(visible).map((el) => ({
     c: el.dataset.c,
     k: el.dataset.k,
     s: JSON.parse(el.dataset.s),
-  })),
-});
+  }));
 
 // Replays the script, taking the task choices in `choices` and then the first;
 // returns how many there were at each choice.
@@ -142,25 +141,36 @@ async function run(choices) {
   const app = h(typeOf(scenario.root, false), { __key: '' });
   root.render(mode === 'strict' ? h(React.StrictMode, null, app) : app);
   await settle();
-  for (const step of scenario.steps) {
-    if (step.event) {
-      const [c, k, event] = step.event;
+  // Takes one action; false if the screen or the tasks do not allow it.
+  const perform = ({ event, task, unmount }) => {
+    if (event) {
+      const [c, k, name] = event;
       const target = [...container.querySelectorAll(`x-c[data-c="${c}"][data-k="${k}"]`)]
         .filter(visible)[0];
-      const button = target?.querySelector(`:scope > x-on[data-ev="${event}"]`);
-      if (!button) return null;
+      const button = target?.querySelector(`:scope > x-on[data-ev="${name}"]`);
+      if (!button) return false;
       button.dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
-    } else if (step.task) {
-      if (!tasks.length) return null;
+    } else if (task) {
+      if (!tasks.length) return false;
       const n = choices[widths.length] ?? 0;
       widths.push(tasks.length);
-      setTimeout(tasks.splice(n, 1)[0], 0);
-    } else if (step.unmount) {
+      tasks.splice(n, 1)[0]();
+    } else if (unmount) {
       root.unmount();
     }
+    return true;
+  };
+  const screens = [];
+  for (const step of scenario.steps) {
+    screens.push(shown(container));
+    // Each step is one macrotask.
+    const possible = await new Promise((done) =>
+      setTimeout(() => done((step.now ?? [step]).every(perform)), 0));
+    if (!possible) return null;
     await settle();
   }
-  const result = [...log, shown(container)];
+  screens.push(shown(container));
+  const result = [...log, { e: 'ui', screens }];
   root.unmount();
   await settle();
   container.remove();

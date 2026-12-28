@@ -1,0 +1,111 @@
+{
+ "name": "transition",
+ "about": "An urgent update renders before a transition made earlier, and both apply in the order they were made.",
+ "root": "App",
+ "components": {
+  "App": {
+   "state": {
+    "n": 1,
+    "p": 0
+   },
+   "effects": [
+    {
+     "id": "l",
+     "kind": "layout",
+     "deps": [
+      "n",
+      "p"
+     ]
+    },
+    {
+     "id": "p",
+     "kind": "passive",
+     "deps": [
+      "n",
+      "p"
+     ]
+    }
+   ],
+   "events": [
+    [
+     "both",
+     [
+      [
+       "transition",
+       [
+        [
+         "mul",
+         "n",
+         2
+        ]
+       ]
+      ],
+      [
+       "add",
+       "n",
+       1
+      ]
+     ]
+    ],
+    [
+     "slow",
+     [
+      [
+       "set",
+       "p",
+       1
+      ],
+      [
+       "transition",
+       [
+        [
+         "set",
+         "p",
+         0
+        ],
+        [
+         "add",
+         "n",
+         1
+        ]
+       ]
+      ]
+     ]
+    ],
+    [
+     "urgent",
+     [
+      [
+       "add",
+       "n",
+       1
+      ]
+     ]
+    ]
+   ]
+  }
+ },
+ "steps": [
+  {
+   "event": [
+    "App",
+    "",
+    "both"
+   ]
+  },
+  {
+   "event": [
+    "App",
+    "",
+    "slow"
+   ]
+  },
+  {
+   "event": [
+    "App",
+    "",
+    "urgent"
+   ]
+  }
+ ]
+}

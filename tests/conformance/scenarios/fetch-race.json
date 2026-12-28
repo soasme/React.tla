@@ -1,0 +1,79 @@
+{
+ "name": "fetch-race",
+ "about": "Two requests can finish in either order.",
+ "root": "App",
+ "components": {
+  "App": {
+   "state": {
+    "q": 0,
+    "shown": 0
+   },
+   "events": [
+    [
+     "next",
+     [
+      [
+       "add",
+       "q",
+       1
+      ]
+     ]
+    ]
+   ],
+   "effects": [
+    {
+     "id": "fetch1",
+     "kind": "passive",
+     "deps": [
+      "q"
+     ],
+     "setup": [
+      [
+       "task",
+       "load"
+      ]
+     ]
+    },
+    {
+     "id": "note",
+     "kind": "layout",
+     "deps": [
+      "shown"
+     ]
+    }
+   ],
+   "tasks": [
+    [
+     "load",
+     [
+      [
+       "from",
+       "q",
+       1
+      ],
+      [
+       "add",
+       "shown",
+       1
+      ]
+     ]
+    ]
+   ]
+  }
+ },
+ "steps": [
+  {
+   "event": [
+    "App",
+    "",
+    "next"
+   ]
+  },
+  {
+   "task": true
+  },
+  {
+   "task": true
+  }
+ ]
+}

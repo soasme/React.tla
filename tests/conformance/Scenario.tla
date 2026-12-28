@@ -8,7 +8,7 @@ EXTENDS React, Json, TLC
 
 CONSTANT S
 
-VARIABLE step
+VARIABLES step, screens
 
 Has(r, f) == f \in DOMAIN r
 Opt(r, f, default) == IF Has(r, f) THEN r[f] ELSE default
@@ -118,25 +118,38 @@ Visible(p) ==
           ELSE <<[c |-> tree[p].type, k |-> tree[p].key, s |-> tree[p].state]>>)
          \o Concat([i \in 1..Len(tree[p].kids) |-> Visible(tree[p].kids[i])])
 
-Shown == [e |-> "ui", tree |-> IF status = "unmounted" THEN <<>> ELSE Visible(RootPath)]
+\* What is on the screen.
+Shown == IF status = "unmounted" THEN <<>> ELSE Visible(RootPath)
 
+(* A step is one action, or `now`: several in one macrotask, with no chance  *)
+(* for React to render in between.                                           *)
+Actions(s) == IF Has(s, "now") THEN s.now ELSE <<s>>
+
+Perform(a) ==
+    \/ /\ Has(a, "event")
+       /\ \E p \in Instances(a.event[1]) :
+              /\ tree[p].key = a.event[2]
+              /\ Dispatch(p, a.event[3])
+    \/ /\ Has(a, "task")
+       /\ \E n \in DOMAIN tasks : FinishTask(n)
+    \/ /\ Has(a, "unmount")
+       /\ Unmount
+
+(* step = <<the step being taken, its actions taken so far>>. screens has    *)
+(* what was shown as each step started.                                      *)
 Script ==
-    /\ Quiescent
-    /\ step < Len(S.steps)
-    /\ step' = step + 1
-    /\ LET s == S.steps[step + 1]
-       IN \/ /\ Has(s, "event")
-             /\ \E p \in Instances(s.event[1]) :
-                    /\ tree[p].key = s.event[2]
-                    /\ Dispatch(p, s.event[3])
-          \/ /\ Has(s, "task")
-             /\ \E n \in DOMAIN tasks : FinishTask(n)
-          \/ /\ Has(s, "unmount")
-             /\ Unmount
+    /\ step[2] = 0 => Quiescent /\ step[1] < Len(S.steps)
+    /\ LET i == IF step[2] = 0 THEN step[1] + 1 ELSE step[1]
+           n == step[2] + 1
+       IN /\ Perform(Actions(S.steps[i])[n])
+          /\ step' = <<i, IF n = Len(Actions(S.steps[i])) THEN 0 ELSE n>>
+    /\ screens' = IF step[2] = 0 THEN Append(screens, Shown) ELSE screens
 
-ScnInit == Init /\ step = 0
-ScnNext == (Internal /\ step' = step) \/ Script
+ScnInit == Init /\ step = <<0, 0>> /\ screens = <<>>
+ScnNext == \/ step[2] = 0 /\ Internal /\ UNCHANGED <<step, screens>>
+           \/ Script
 
 Report ==
-    Quiescent /\ step = Len(S.steps) => PrintT(<<"LOG", ToJson(Append(log, Shown))>>)
+    Quiescent /\ step = <<Len(S.steps), 0>> => PrintT(<<"LOG",
+        ToJson(Append(log, [e |-> "ui", screens |-> Append(screens, Shown)]))>>)
 =============================================================================

@@ -1,0 +1,93 @@
+{
+ "name": "batching",
+ "about": "Updates made in one task render once. React 19 also renders a pending one with a click's.",
+ "root": "App",
+ "components": {
+  "App": {
+   "state": {
+    "n": 1
+   },
+   "effects": [
+    {
+     "id": "start",
+     "kind": "passive",
+     "deps": [],
+     "setup": [
+      [
+       "task",
+       "a"
+      ],
+      [
+       "task",
+       "b"
+      ]
+     ]
+    },
+    {
+     "id": "p",
+     "kind": "passive",
+     "deps": [
+      "n"
+     ]
+    }
+   ],
+   "events": [
+    [
+     "times",
+     [
+      [
+       "mul",
+       "n",
+       10
+      ]
+     ]
+    ]
+   ],
+   "tasks": [
+    [
+     "a",
+     [
+      [
+       "add",
+       "n",
+       1
+      ]
+     ]
+    ],
+    [
+     "b",
+     [
+      [
+       "add",
+       "n",
+       2
+      ]
+     ]
+    ]
+   ]
+  }
+ },
+ "steps": [
+  {
+   "now": [
+    {
+     "task": true
+    },
+    {
+     "event": [
+      "App",
+      "",
+      "times"
+     ]
+    }
+   ]
+  },
+  {
+   "now": [
+    {
+     "task": true
+    }
+   ]
+  }
+ ]
+}

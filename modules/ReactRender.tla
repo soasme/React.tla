@@ -47,10 +47,11 @@ NewNode(element, gen) ==
 EmptyWalk == [nodes |-> EmptyFn, gens |-> gens, log |-> <<>>, pre |-> <<>>,
               susp |-> FALSE, abort |-> FALSE]
 
+Rendered(element) == [e |-> "render", c |-> element.type, k |-> element.key]
+
 RenderLog(acc, element) ==
-    LET entry == [e |-> "render", c |-> element.type, k |-> element.key]
-    IN [acc EXCEPT !.log = IF StrictMode THEN Trail(Trail(@, entry), entry)
-                           ELSE Trail(@, entry)]
+    [acc EXCEPT !.log = IF StrictMode THEN Trail(Trail(@, Rendered(element)), Rendered(element))
+                        ELSE Trail(@, Rendered(element))]
 
 \* The effects of a render: go marks those that commit has to run.
 Effects(old, effects, ctx) ==
@@ -116,7 +117,8 @@ Component(acc, path, element, forced, lanes, stop) ==
                             !.reattach = reshown]
         started == IF mount THEN [acc EXCEPT !.gens = Put(@, path, gen)] ELSE acc
     IN IF need THEN
-           IF out.suspend THEN [RenderLog(started, element) EXCEPT !.susp = TRUE]
+           \* A render that suspends never gets to StrictMode's second call.
+           IF out.suspend THEN [started EXCEPT !.log = Trail(@, Rendered(element)), !.susp = TRUE]
            ELSE LET below == Children(RenderLog(started, element), path, out.children,
                                       TRUE, lanes, 1, stop)
                     done == [node EXCEPT

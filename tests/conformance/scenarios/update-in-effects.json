@@ -1,0 +1,115 @@
+{
+ "name": "update-in-effects",
+ "about": "An update in a layout effect renders before anything else; one in a passive effect renders later.",
+ "root": "App",
+ "components": {
+  "App": {
+   "state": {
+    "a": 0,
+    "b": 0
+   },
+   "events": [
+    [
+     "go",
+     [
+      [
+       "set",
+       "a",
+       1
+      ]
+     ]
+    ]
+   ],
+   "effects": [
+    {
+     "id": "sync",
+     "kind": "layout",
+     "deps": [
+      "a"
+     ],
+     "setup": [
+      [
+       "set",
+       "b",
+       1
+      ]
+     ]
+    },
+    {
+     "id": "seen",
+     "kind": "passive",
+     "deps": [
+      "b"
+     ]
+    },
+    {
+     "id": "after",
+     "kind": "passive",
+     "deps": [
+      "a"
+     ],
+     "setup": [
+      [
+       "from",
+       "a",
+       0
+      ],
+      [
+       "add",
+       "b",
+       1
+      ]
+     ],
+     "cleanup": [
+      [
+       "add",
+       "b",
+       10
+      ]
+     ]
+    }
+   ],
+   "children": [
+    {
+     "type": "Child",
+     "props": [
+      [
+       "v",
+       "b"
+      ]
+     ]
+    }
+   ]
+  },
+  "Child": {
+   "effects": [
+    {
+     "id": "l",
+     "kind": "layout",
+     "deps": [
+      "v"
+     ]
+    },
+    {
+     "id": "p",
+     "kind": "passive",
+     "deps": [
+      "v"
+     ]
+    }
+   ]
+  }
+ },
+ "steps": [
+  {
+   "event": [
+    "App",
+    "",
+    "go"
+   ]
+  },
+  {
+   "unmount": true
+  }
+ ]
+}
