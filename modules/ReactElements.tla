@@ -64,8 +64,13 @@ Transition(update) == [update EXCEPT !.trans = TRUE]
 ----------------------------------------------------------------------------
 (* What an effect, a cleanup or a handler does, returned by Do. *)
 
-Result(world, updates, tasks) == [world |-> world, updates |-> updates, tasks |-> tasks]
+Result(world, updates, tasks) ==
+    [world |-> world, updates |-> updates, tasks |-> tasks, cancel |-> {}]
 Nothing(world) == Result(world, <<>>, <<>>)
+
+\* Also give up this instance's tasks in flight that are in `tasks`: what an
+\* AbortController or a `let ignore` flag does in a cleanup.
+Cancel(result, tasks) == [result EXCEPT !.cancel = tasks]
 
 \* Asynchronous work (a fetch, a timer) that finishes later, in any order.
 \* When it does, Do gets <<"task", name, arg>> with the ctx that started it,

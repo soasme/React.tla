@@ -136,7 +136,10 @@ Tasks(ctx, type, started) ==
 Absorb(s, result, type, ctx, lane) ==
     [s EXCEPT !.world = result.world,
               !.tree = EnqueueAll(@, result.updates, lane),
-              !.tasks = @ \o Tasks(ctx, type, result.tasks)]
+              !.tasks = SelectSeq(@, LAMBDA t :
+                            ~(/\ t.ctx.self = ctx.self
+                              /\ Task(t.name, t.arg) \in result.cancel))
+                        \o Tasks(ctx, type, result.tasks)]
 
 Phase(op) ==
     CASE op.kind = "layout" /\ op.run = "setup" -> "L+"
