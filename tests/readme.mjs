@@ -49,7 +49,10 @@ run(manyan, ['-add', url]);
 assert.deepEqual(file('tlasm.json'), JSON.parse(block('tlasm.json').replace(github, url)));
 const locked = file('tlasm.lock').packages.React;
 assert.equal(locked.tag, tag);
-assert.equal(locked.commit, git('-C', root, 'rev-parse', 'HEAD'));
+const commit = release
+  ? git('ls-remote', github, `refs/tags/${tag}`).split('\t')[0]
+  : git('-C', root, 'rev-parse', 'HEAD');
+assert.equal(locked.commit, commit);
 run(manyan, ['-sync', '-locked']);
 console.log(`ok   tlasm installed React ${tag} from ${release ? 'GitHub' : 'a local clone'}`);
 
