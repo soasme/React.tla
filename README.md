@@ -1,11 +1,11 @@
 # React.tla
 
-TLA+ modules that model how React renders, commits and runs effects, so that
-you can model check your own components for bugs that depend on timing: stale
-responses, missed store updates, effects that are not cleaned up, updates lost
-to an old closure.
+TLA+ modules that model how React renders, commits and runs effects. Use them
+to model check your own components for bugs that depend on timing, such as
+stale responses, missed store updates, effects that are not cleaned up and
+updates lost to an old closure.
 
-The models are checked against real React. React.tla is pre-1.0 and its API
+A test suite compares the models with real React. React.tla is pre-1.0 and its API
 can change.
 
 ## Supported React versions
@@ -19,7 +19,7 @@ Other patch and minor releases of 18 and 19 are not tested.
 
 ## Install
 
-You need [Manyan](https://github.com/soasme/manyan/releases) 0.37 and `git`.
+You need [Manyan](https://github.com/soasme/manyan/releases) 0.37.6 and `git`.
 Manyan has a TLA+ package manager,
 [tlasm](https://github.com/soasme/manyan/blob/main/docs/tlasm.md). Run this in
 your project's directory:
@@ -196,9 +196,9 @@ CONSTANTS
   Fixed = FALSE
 ```
 
-`manyan Search.tla` reports that `ShowsCurrentQuery` is violated: the user
-clicks, the response for the new query arrives, then a response for the old one
-replaces it. `log` in the trace lists each render and effect on the way.
+`manyan Search.tla` reports that `ShowsCurrentQuery` is violated. The user
+clicks, the response for the new query arrives, and then a response for the old
+query replaces it. `log` in the trace lists each render and effect on the way.
 
 The fix is a cleanup that gives up the old request. Replace the effect with
 this one, `Fix.jsx`:
@@ -235,8 +235,9 @@ Extend `React` and give a value to each constant in the `.cfg` file.
 
 `Do` gets an `action` that is `<<"setup", id>>`, `<<"cleanup", id>>`,
 `<<"event", name>>` or `<<"task", name, arg>>`, and the `ctx` of the render
-that made the closure: `ctx.self`, `ctx.props`, `ctx.state`. So a handler or a
-task sees old state exactly when your JavaScript would. It returns:
+that made the closure, with `ctx.self`, `ctx.props` and `ctx.state`. So a
+handler or a task sees old state exactly when your JavaScript would. `Do`
+returns one of these:
 
 | | |
 |---|---|
@@ -286,8 +287,9 @@ while React is part-way through a render (tearing) is not covered.
 ## How the models are checked
 
 `tests/conformance/scenarios/` describes small component trees and scripts of
-events as JSON. The same file makes real React components (`react.mjs`, on
-`react-dom` with jsdom) and a model (`Scenario.tla`). For each React version,
+events as JSON. `react.mjs` makes real React components from each file and runs
+them on `react-dom` with jsdom. `Scenario.tla` makes a model from the same
+file. For each React version,
 in development, under StrictMode and in production, the set of logs real React
 produces (renders, effects, screens) must equal the set the model allows, under
 Manyan and under TLC. CI runs this on every pull request.
@@ -300,9 +302,8 @@ npm ci --prefix tests/readme
 node tests/readme.mjs                               # tlasm install, README examples
 ```
 
-A passing suite says the models agree with React on these scenarios, not on
-every program. If your component behaves differently in React, that is a bug
-here: please open an issue with the component.
+The suite covers these scenarios and not every program. If your component
+behaves differently in React, please open an issue with the component.
 
 ## License
 
