@@ -18,7 +18,6 @@ CONSTANT Fixed
 App == Element("Price", NoProps)
 World == [value |-> 1, listeners |-> {}]
 
-\* "none" until the first render has read the store.
 View(type, props, state, w) ==
     Output(<<>>, <<PassiveEffect("subscribe", <<>>)>>, {})
 

@@ -2,3 +2,5 @@
 tlasm_modules/
 node_modules/
 build/
+*_TTrace_*
+states/

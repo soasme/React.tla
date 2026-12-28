@@ -3,6 +3,7 @@ on:
   pull_request:
   push:
     branches: [main]
+    tags: ['v*']
 permissions:
   contents: read
 env:
@@ -38,6 +39,7 @@ jobs:
           for v in $(node -p 'require("./tests/conformance/versions.json").react.join(" ")'); do
             npm ci --prefix tests/conformance/react-$v
           done
+          npm ci --prefix tests/readme
       - name: Models under Manyan
         run: node tests/models.mjs
       - name: Models under TLC
@@ -46,5 +48,8 @@ jobs:
         run: node tests/conformance/run.mjs --tlc "$TLC_JAR"
       - name: The suite tells React 18 from 19
         run: node tests/conformance/run.mjs --swap batching suspense-mount
-      - name: Install with tlasm
-        run: tests/install.sh
+      - name: Install with tlasm and run the README's examples
+        run: node tests/readme.mjs
+      - name: Install the released tag from GitHub
+        if: github.ref_type == 'tag'
+        run: node tests/readme.mjs --release "$GITHUB_REF_NAME"
