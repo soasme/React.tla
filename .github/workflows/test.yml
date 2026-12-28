@@ -4,17 +4,23 @@ on:
   push:
     branches: [main]
     tags: ['v*']
+  # A daily run also tests the latest Manyan release, which pull requests do not.
+  schedule:
+    - cron: '17 6 * * *'
+  workflow_dispatch:
 permissions:
   contents: read
 env:
-  MANYAN_VERSION: 0.37.6
-  MANYAN_SHA256: e35b7a1fa0ab16ca7a3573bda0fa7988d50dc4f2bfc80b8171c2aea2323245a5
   TLC_VERSION: 1.8.0
   TLC_SHA256: 660e7b331afbf57249801377f8352d12d953c838bf94e1dedd6b4c42bc6766c8
 jobs:
   test:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        manyan: ${{ fromJSON((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '["0.37.6", "latest"]' || '["0.37.6"]') }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -25,8 +31,20 @@ jobs:
           distribution: temurin
           java-version: 21
       - name: Get Manyan and TLC
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MANYAN_VERSION: ${{ matrix.manyan }}
+          # Of 0.37.6. The latest release is checked against its own SHA256SUMS.
+          MANYAN_SHA256: e35b7a1fa0ab16ca7a3573bda0fa7988d50dc4f2bfc80b8171c2aea2323245a5
         run: |
           cd "$RUNNER_TEMP"
+          if [ "$MANYAN_VERSION" = latest ]; then
+            tag=$(gh release view -R soasme/manyan --json tagName -q .tagName)
+            MANYAN_VERSION=${tag#v}
+            curl -sSfLO https://github.com/soasme/manyan/releases/download/$tag/SHA256SUMS
+            MANYAN_SHA256=$(awk -v f="manyan-$MANYAN_VERSION-linux-x86_64.tar.gz" '$2 == f {print $1}' SHA256SUMS)
+          fi
+          echo "Manyan $MANYAN_VERSION"
           archive=manyan-$MANYAN_VERSION-linux-x86_64.tar.gz
           curl -sSfLO https://github.com/soasme/manyan/releases/download/v$MANYAN_VERSION/$archive
           curl -sSfLO https://github.com/tlaplus/tlaplus/releases/download/v$TLC_VERSION/tla2tools.jar
@@ -51,5 +69,10 @@ jobs:
       - name: Install with tlasm and run the README's examples
         run: node tests/readme.mjs
       - name: Install the released tag from GitHub
-        if: github.ref_type == 'tag'
-        run: node tests/readme.mjs --release "$GITHUB_REF_NAME"
+        if: github.ref_type == 'tag' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag=$GITHUB_REF_NAME
+          [ "$GITHUB_REF_TYPE" = tag ] || tag=$(gh release view --json tagName -q .tagName)
+          node tests/readme.mjs --release "$tag"
