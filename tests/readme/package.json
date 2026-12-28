@@ -1,0 +1,7 @@
+{
+  "name": "react-tla-readme-test",
+  "private": true,
+  "dependencies": {
+    "esbuild": "0.28.2"
+  }
+}

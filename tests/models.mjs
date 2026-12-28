@@ -15,8 +15,8 @@ const exitStatus = { success: 0, 'assumption failure': 10, 'safety failure': 12 
 let failed = 0;
 for (const { spec, result = 'success' } of JSON.parse(readFileSync(join(root, 'tlasm.json'))).models) {
   const [cmd, args] = tlc
-    ? ['java', [library, '-cp', tlc, 'tlc2.TLC', '-workers', '1', '-metadir', join(root, 'build/states', basename(spec))]]
-    : [process.env.MANYAN ?? 'manyan', [library]];
+    ? ['java', [library, '-cp', tlc, 'tlc2.TLC', '-workers', '1', '-noGenerateSpecTE', '-metadir', join(root, 'build/states', basename(spec))]]
+    : [process.env.MANYAN ?? 'manyan', [library, '-noGenerateSpecTE']];
   const run = spawnSync(cmd, [...args, basename(spec)], { cwd: join(root, dirname(spec)), encoding: 'utf8', maxBuffer: 1 << 26 });
   const ok = run.status === exitStatus[result];
   console.log(`${ok ? 'ok  ' : 'FAIL'} ${spec} (${result})`);

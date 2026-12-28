@@ -19,9 +19,10 @@ Other patch and minor releases of 18 and 19 are not tested.
 
 ## Install
 
-With [tlasm](https://github.com/soasme/manyan/blob/main/docs/tlasm.md), the
-TLA+ package manager in [Manyan](https://github.com/soasme/manyan), in your
-project's directory:
+You need [Manyan](https://github.com/soasme/manyan/releases) 0.37 and `git`.
+Manyan has a TLA+ package manager,
+[tlasm](https://github.com/soasme/manyan/blob/main/docs/tlasm.md). Run this in
+your project's directory:
 
 ```sh
 manyan -add https://github.com/soasme/React.tla
@@ -41,12 +42,92 @@ This writes the dependency to `tlasm.json`:
 }
 ```
 
-and puts the modules in `tlasm_modules/`, where Manyan finds them. For TLC, add
-`-DTLA-Library=tlasm_modules`.
+It locks the release in `tlasm.lock` and puts the modules in `tlasm_modules/`,
+where Manyan finds them. Commit the two JSON files, and run `manyan -sync` after
+a clone. For TLC, add `-DTLA-Library=tlasm_modules` to the `java` command.
+
+## Quick start
+
+This component mounts and unmounts a child, and the child's effect counts
+itself in and out:
+
+```js
+function App() {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button onClick={() => setOpen(!open)}>toggle</button>
+      {open && <Child />}
+    </>
+  );
+}
+
+function Child() {
+  useEffect(() => {
+    subscribe();
+    return unsubscribe;
+  }, []);
+  return null;
+}
+```
+
+After installing, save this as `Toggle.tla`:
+
+```tla
+---- MODULE Toggle ----
+EXTENDS React, FiniteSets
+
+App == Element("App", NoProps)
+World == [live |-> 0]
+
+View(type, props, state, w) ==
+    IF type = "App"
+    THEN Output(<<IF state.open THEN Element("Child", NoProps) ELSE Hole>>,
+                <<>>,
+                {"toggle"})
+    ELSE Output(<<>>, <<PassiveEffect("count", <<>>)>>, {})
+
+Hooks(type, props) == IF type = "App" THEN [open |-> FALSE] ELSE [none |-> 0]
+
+Act(type, action, ctx, w) ==
+    CASE action = <<"event", "toggle">> ->
+           Result(w, <<Set(ctx.self, "open", ~ctx.state.open)>>, <<>>)
+      [] action = <<"setup", "count">> -> Nothing([w EXCEPT !.live = @ + 1])
+      [] action = <<"cleanup", "count">> -> Nothing([w EXCEPT !.live = @ - 1])
+
+OneSubscriptionPerChild ==
+    Quiescent => world.live = Cardinality(Instances("Child"))
+
+Small == Bounded(3, 0)
+====
+```
+
+and this as `Toggle.cfg`:
+
+```
+SPECIFICATION Spec
+INVARIANT OneSubscriptionPerChild
+CONSTRAINT Small
+CHECK_DEADLOCK FALSE
+CONSTANTS
+  ReactMajor = 19
+  StrictMode = TRUE
+  Trace = FALSE
+  RootElement <- App
+  InitialWorld <- World
+  Render <- View
+  InitState <- Hooks
+  Do <- Act
+  Apply <- NoUpdaters
+  Env <- NoEnv
+```
+
+`manyan Toggle.tla` finds no error. `Small` stops the search after three
+mounts, or the child could come and go for ever.
 
 ## A bug it finds
 
-This search box fetches the results of the current query:
+This search box fetches the results of the current query. It is `Search.jsx`:
 
 ```js
 function Search() {
@@ -59,7 +140,7 @@ function Search() {
 }
 ```
 
-Here it is in TLA+, as `Search.tla`:
+Here it is in TLA+. Save it as `Search.tla`:
 
 ```tla
 ---- MODULE Search ----
@@ -116,10 +197,21 @@ CONSTANTS
 ```
 
 `manyan Search.tla` reports that `ShowsCurrentQuery` is violated: the user
-asks twice, the second response arrives, then the first one replaces it. `log`
-in the trace lists each render and effect on the way. With `Fixed = TRUE`, the
-cleanup gives up the old request, as an `AbortController` or a `let ignore`
-flag does, and the check passes.
+clicks, the response for the new query arrives, then a response for the old one
+replaces it. `log` in the trace lists each render and effect on the way.
+
+The fix is a cleanup that gives up the old request. Replace the effect with
+this one, `Fix.jsx`:
+
+```js
+  useEffect(() => {
+    let ignore = false;
+    fetchResults(query).then((r) => { if (!ignore) setResults(r); });
+    return () => { ignore = true; };
+  }, [query]);
+```
+
+In the model that is `Fixed = TRUE`, and the check passes.
 
 [examples/](examples) has this one and a component that misses a change to a
 store between its render and its subscription.
@@ -204,7 +296,8 @@ Manyan and under TLC. CI runs this on every pull request.
 for v in 18.3.1 19.3.1; do npm ci --prefix tests/conformance/react-$v; done
 node tests/conformance/run.mjs                      # needs manyan on PATH
 node tests/models.mjs                               # the specs tlasm.json lists
-tests/install.sh                                    # install with tlasm
+npm ci --prefix tests/readme
+node tests/readme.mjs                               # tlasm install, README examples
 ```
 
 A passing suite says the models agree with React on these scenarios, not on
