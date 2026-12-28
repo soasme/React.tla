@@ -1,0 +1,4 @@
+.claude/
+tlasm_modules/
+node_modules/
+build/
