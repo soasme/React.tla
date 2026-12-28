@@ -1,6 +1,8 @@
 // Compares the models with real React: for every scenario, React version and
 // mode, the set of logs Manyan's model allows must equal the set real React
-// produces.   node run.mjs [--tlc TLA2TOOLS.jar] [SCENARIO...]
+// produces.   node run.mjs [--tlc TLA2TOOLS.jar] [--swap] [SCENARIO...]
+// --swap checks the suite itself: it gives React 18 the model of 19 and the
+// other way round, and passes only if every such check finds a difference.
 import { execFile } from 'node:child_process';
 import { mkdirSync, readFileSync, readdirSync, writeFileSync, copyFileSync } from 'node:fs';
 import { availableParallelism } from 'node:os';
@@ -15,6 +17,7 @@ const manyan = process.env.MANYAN ?? 'manyan';
 
 const args = process.argv.slice(2);
 const tlc = args[0] === '--tlc' ? resolve(args.splice(0, 2)[1]) : null;
+const swap = args[0] === '--swap' && !!args.shift();
 const names = args.length ? args
   : readdirSync(join(here, 'scenarios')).map((f) => basename(f, '.json')).sort();
 
@@ -94,7 +97,8 @@ const show = (log) => JSON.parse(log).map((x) => x.e === 'ui'
 async function check(name, version, mode) {
   const scenario = JSON.parse(readFileSync(join(here, 'scenarios', `${name}.json`), 'utf8'));
   delete scenario.about;
-  const major = Number(version.split('.')[0]);
+  const own = Number(version.split('.')[0]);
+  const major = swap ? 37 - own : own;  // 18 <-> 19
   const label = `${name} on React ${version} ${mode}`;
   const [observed, ...allowed] = await Promise.all([
     real(name, version, mode),
@@ -111,9 +115,10 @@ async function check(name, version, mode) {
       if (!observed.has(log)) problems.push(`${checker}'s model allows what React never did:\n    ${show(log)}`);
     }
   });
-  console.log(`${problems.length ? 'FAIL' : 'ok  '} ${label} (${observed.size} runs)`);
-  for (const p of problems.slice(0, 4)) console.log(`  ${p}`);
-  return problems.length === 0;
+  const ok = swap ? problems.length > 0 : problems.length === 0;
+  console.log(`${ok ? 'ok  ' : 'FAIL'} ${label}${swap ? ` differs from the model of React ${major}` : ''} (${observed.size} runs)`);
+  if (!ok) for (const p of problems.slice(0, 4)) console.log(`  ${p}`);
+  return ok;
 }
 
 const jobs = names.flatMap((n) => versions.react.flatMap((v) => ['plain', 'strict', 'prod'].map((m) => [n, v, m])));

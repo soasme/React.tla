@@ -1,0 +1,50 @@
+name: test
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+env:
+  MANYAN_VERSION: 0.37.6
+  MANYAN_SHA256: e35b7a1fa0ab16ca7a3573bda0fa7988d50dc4f2bfc80b8171c2aea2323245a5
+  TLC_VERSION: 1.8.0
+  TLC_SHA256: 660e7b331afbf57249801377f8352d12d953c838bf94e1dedd6b4c42bc6766c8
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Get Manyan and TLC
+        run: |
+          cd "$RUNNER_TEMP"
+          archive=manyan-$MANYAN_VERSION-linux-x86_64.tar.gz
+          curl -sSfLO https://github.com/soasme/manyan/releases/download/v$MANYAN_VERSION/$archive
+          curl -sSfLO https://github.com/tlaplus/tlaplus/releases/download/v$TLC_VERSION/tla2tools.jar
+          printf '%s  %s\n' "$MANYAN_SHA256" "$archive" "$TLC_SHA256" tla2tools.jar | sha256sum -c
+          tar xzf "$archive"
+          echo "MANYAN=$RUNNER_TEMP/manyan-$MANYAN_VERSION-linux-x86_64/manyan" >> "$GITHUB_ENV"
+          echo "TLC_JAR=$RUNNER_TEMP/tla2tools.jar" >> "$GITHUB_ENV"
+      - name: Install the pinned React versions
+        run: |
+          for v in $(node -p 'require("./tests/conformance/versions.json").react.join(" ")'); do
+            npm ci --prefix tests/conformance/react-$v
+          done
+      - name: Models under Manyan
+        run: node tests/models.mjs
+      - name: Models under TLC
+        run: node tests/models.mjs --tlc "$TLC_JAR"
+      - name: Conformance with real React
+        run: node tests/conformance/run.mjs --tlc "$TLC_JAR"
+      - name: The suite tells React 18 from 19
+        run: node tests/conformance/run.mjs --swap batching suspense-mount
+      - name: Install with tlasm
+        run: tests/install.sh
