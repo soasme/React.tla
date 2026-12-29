@@ -112,7 +112,11 @@ ToElement(c, d, props, state) ==
                      ELSE [n \in {given[i][1] : i \in 1..Len(given)} |->
                               LET i == CHOOSE i \in 1..Len(given) : given[i][1] = n
                               IN Value(props, state, given[i][2])]
-             e == KeyedElement(d.type, Opt(d, "key", NoKey), mine)
+             plain == KeyedElement(d.type, Opt(d, "key", NoKey), mine)
+             \* "ref": a ref of this component, or "$forward" to pass on its own.
+             e == IF ~Has(d, "ref") THEN plain
+                  ELSE IF d.ref # "$forward" THEN WithRef(plain, d.ref)
+                  ELSE [plain EXCEPT !.props = ("ref" :> ForwardedRef(props)) @@ @]
          IN IF Opt(d, "memo", FALSE) THEN Memo(e) ELSE e
 
 \* keys: ordered alternatives, chosen by the value of a hook or prop.
@@ -124,7 +128,8 @@ Children(c, props, state) ==
 
 ToEffect(e, props, state) ==
     LET deps == IF Has(e, "deps") THEN Deps(e.deps, props, state) ELSE <<>>
-        fx == IF e.kind = "layout" THEN LayoutEffect(e.id, deps)
+        fx == IF e.kind = "handle" THEN ImperativeHandle(e.id, ForwardedRef(props), deps)
+              ELSE IF e.kind = "layout" THEN LayoutEffect(e.id, deps)
               ELSE PassiveEffect(e.id, deps)
     IN IF Has(e, "deps") THEN fx ELSE EveryRender(fx)
 
@@ -191,6 +196,16 @@ Act(c, result, actions, ctx, trans) ==
                        add(AddOptimistic(ctx.self, a[2], "add", a[3]))
                   \* <<"act", field, isPending, arg>>: dispatch in a transition.
                   [] a[1] = "act" -> add(DispatchAction(ctx.self, a[2], a[3], a[4]))
+                  \* <<"call", ref, method>>: ref.current?.method()
+                  [] a[1] = "call" ->
+                       [result EXCEPT !.updates =
+                            Append(@, Invoke(ReadRef(ctx, a[2], NoHandle), a[3], 0))]
+                  \* <<"peek", field, ref, theirs>>: set field to what the handle
+                  \* returns for the child's `theirs`.
+                  [] a[1] = "peek" ->
+                       LET h == ReadRef(ctx, a[3], NoHandle)
+                       IN IF h = NoHandle THEN result
+                          ELSE add(Set(ctx.self, a[2], h.ctx.state[a[4]]))
                   [] a[1] = "task" -> [result EXCEPT !.tasks = Append(@, Task(a[2], 0))]
                   [] a[1] = "transition" -> Act(c, result, a[2], ctx, TRUE)
          IN Act(c, next, Tail(actions), ctx, trans)
@@ -208,6 +223,7 @@ ScnDo(c, action, ctx, w) ==
                        [] m = "componentWillUnmount" -> d.class.willUnmount
                        [] m = "componentDidCatch" -> d.class.didCatch
         actions ==
+            IF action[1] = "method" THEN d.methods[action[3]] ELSE
             IF action[1] = "recoverableError" THEN Opt(S, "recovered", <<>>) ELSE
             IF action[1] = "action" THEN <<>> ELSE
             IF action[1] \in {"componentDidMount", "componentWillUnmount",

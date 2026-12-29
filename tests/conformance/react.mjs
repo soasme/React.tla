@@ -91,7 +91,11 @@ function act(actions, ctx, lane) {
       });
     } else if (kind === 'optimistic') ctx.optimistic[hook](n);
     else if (kind === 'act') React.startTransition(() => ctx.dispatch[hook](rest));
-    else if (kind === 'dispatch') ctx.set[hook](n);
+    else if (kind === 'call') ctx.handles[hook].current?.call(n);
+    else if (kind === 'peek') {
+      const handle = ctx.handles[n].current;
+      if (handle) ctx.set[hook](handle.state[rest]);
+    } else if (kind === 'dispatch') ctx.set[hook](n);
     else if (kind === 'from') ctx.set[hook](value(ctx.props, ctx.state, hook) + n);
     else if (kind === 'transition') React.startTransition(() => act(hook, ctx, 'transition'));
     else if (kind === 'task') startTask(hook, ctx);
@@ -115,7 +119,9 @@ const types = new Map();
 function typeOf(name, memo) {
   const id = `${name}:${memo}`;
   if (!types.has(id)) {
-    const plain = scenario.components[name].class ? classComponent(name) : component(name);
+    let plain = scenario.components[name].class ? classComponent(name) : component(name);
+    // A component that takes a ref is a forwardRef one, which React 18 needs.
+    if (scenario.components[name].forward) plain = React.forwardRef(plain);
     types.set(id, memo ? React.memo(plain) : plain);
   }
   return types.get(id);
@@ -136,13 +142,16 @@ function toElement(d, ctx, position) {
       ...list(d.suspense));
   }
   const given = Object.fromEntries((d.props ?? []).map(([n, from]) => [n, value(props, state, from)]));
+  if (d.ref) given.ref = d.ref === '$forward' ? ctx.forwarded : ctx.handles[d.ref];
   // A memo component compares its props; __key only labels the log.
   return h(typeOf(d.type, !!d.memo), { ...given, key: d.key, __key: d.key ?? '' });
 }
 
 function component(name) {
   const c = scenario.components[name];
-  return function Component({ __key = '', ...props }) {
+  return function Component({ __key = '', ...props }, forwarded) {
+    // React 19 hands the ref to forwardRef's second argument, not in props.
+    delete props.ref;
     const state = {}, set = {};
     for (const [hook, initial] of Object.entries(c.state ?? {})) {
       [state[hook], set[hook]] = React.useState(initial);
@@ -168,7 +177,11 @@ function component(name) {
     if (c.throws && value(props, state, c.throws[0]) === c.throws[1]) throw new Error('thrown by the scenario');
     note({ e: 'render', c: name, k: __key });
     const refs = React.useRef({}).current;
-    const ctx = { component: c, props, state, set, refs, dispatch, start, optimistic, callbacks: {} };
+    // The refs this component gives to children.
+    const handles = {};
+    for (const held of c.holds ?? []) handles[held] = React.useRef(null);
+    const ctx = { component: c, props, state, set, refs, dispatch, start, optimistic,
+      handles, forwarded, callbacks: {} };
     if (c.suspends && value(props, state, c.suspends.when[0]) === c.suspends.when[1]) {
       const r = resource(c.suspends.resource);
       if (!r.ready) throw r.promise;
@@ -221,6 +234,14 @@ function component(name) {
       }, deps.map((n) => value(props, state, n)));
     }
     for (const effect of c.effects ?? []) {
+      if (effect.kind === 'handle') {
+        const deps = effect.deps?.map((n) => value(props, state, n));
+        React.useImperativeHandle(forwarded, () => {
+          note({ e: 'H+', c: name, k: __key, id: effect.id, d: deps ?? [] });
+          return { state, call: (method) => act(c.methods[method], ctx) };
+        }, deps);
+        continue;
+      }
       const use = effect.kind === 'layout' && !serving ? React.useLayoutEffect : React.useEffect;
       const deps = effect.deps?.map((n) => value(props, state, n));
       use(() => {

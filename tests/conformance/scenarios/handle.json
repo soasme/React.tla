@@ -1,0 +1,55 @@
+{
+  "about": "useImperativeHandle: when the handle is set and cleared among effects, its stale closure, and calls to it.",
+  "root": "App",
+  "components": {
+    "App": {
+      "state": {"d": 0, "u": 0, "v": 0, "o": 1, "got": 0},
+      "holds": ["r"],
+      "events": [
+        ["dep", [["add", "d", 1]]],
+        ["other", [["add", "u", 1]]],
+        ["peek", [["peek", "got", "r", "n"]]],
+        ["bump", [["call", "r", "bump"]]],
+        ["load", [["set", "v", 1], ["task", "data"]]],
+        ["hide", [["set", "o", 0]]]
+      ],
+      "effects": [
+        {"id": "l", "kind": "layout", "setup": [["call", "r", "ping"]]},
+        {"id": "p", "kind": "passive", "deps": ["d"], "setup": [["call", "r", "bump"]]}
+      ],
+      "children": [
+        {"suspense": [{"type": "Wrap", "ref": "r", "if": ["o", 1], "props": [["d", "d"]]}, {"type": "Data", "props": [["v", "v"]]}], "fallback": []}
+      ]
+    },
+    "Wrap": {
+      "forward": true,
+      "children": [{"type": "Child", "ref": "$forward", "props": [["d", "d"]]}]
+    },
+    "Child": {
+      "forward": true,
+      "state": {"n": 0, "pings": 0},
+      "events": [["inc", [["add", "n", 1]]]],
+      "methods": {"bump": [["add", "n", 10]], "ping": []},
+      "effects": [
+        {"id": "a", "kind": "layout"},
+        {"id": "h", "kind": "handle", "deps": ["d"]},
+        {"id": "b", "kind": "layout"}
+      ]
+    },
+    "Data": {"suspends": {"resource": "data", "when": ["v", 1]}}
+  },
+  "steps": [
+    {"event": ["Child", "", "inc"]},
+    {"event": ["App", "", "peek"]},
+    {"event": ["App", "", "other"]},
+    {"event": ["App", "", "dep"]},
+    {"event": ["App", "", "peek"]},
+    {"event": ["App", "", "bump"]},
+    {"event": ["App", "", "load"]},
+    {"event": ["App", "", "bump"]},
+    {"event": ["App", "", "peek"]},
+    {"task": true},
+    {"event": ["App", "", "hide"]},
+    {"event": ["App", "", "bump"]}
+  ]
+}

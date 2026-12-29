@@ -242,15 +242,6 @@ FinishAction(s, task, result) ==
                  <<Transition(Set(self, hook, next)),
                    Transition(Set(self, task.pending, FALSE))>>]]
 
-\* Do, with the instance's refs as they are now.
-Call(s, type, action, ctx) ==
-    LET \* The methods of a class read this, not the render they come from.
-        now == IF Alive(s.tree, ctx.self) /\ IsClass(type, ctx.props)
-               THEN [ctx EXCEPT !.props = s.tree[ctx.self.path].el.props,
-                                !.state = s.tree[ctx.self.path].state]
-               ELSE ctx
-    IN Do(type, action, now @@ [refs |-> RefsOf(s.refs, ctx.self)], s.world)
-
 (* The instances whose external store now gives another snapshot than the  *)
 (* one they rendered get an urgent render.                                 *)
 Stale(node, world) ==
@@ -273,16 +264,30 @@ Notify(t, world) ==
            THEN [t[p] EXCEPT !.q = Append(@, f)]
            ELSE t[p]]
 
+\* Do, with the instance's refs as they are now.
+Call(s, type, action, ctx) ==
+    LET \* The methods of a class read this, not the render they come from.
+        now == IF Alive(s.tree, ctx.self) /\ IsClass(type, ctx.props)
+               THEN [ctx EXCEPT !.props = s.tree[ctx.self.path].el.props,
+                                !.state = s.tree[ctx.self.path].state]
+               ELSE ctx
+    IN Do(type, action, now @@ [refs |-> RefsOf(s.refs, ctx.self)], s.world)
+
+RECURSIVE Absorb(_, _, _, _, _)
+RECURSIVE Invoked(_, _, _)
+
 \* What a Result does to the state s = [tree, world, tasks, refs, log].
 \* A ref outlives its instance: a late task can still read it. Dispatches to
 \* useActionState only add refs, updates and tasks.
 Absorb(s, result, type, ctx, lane) ==
     LET dispatched == SelectSeq(result.updates, LAMBDA u : u.fn = "$action")
         d == FoldSeq(StartAction, [s |-> s, updates |-> <<>>, tasks |-> <<>>], dispatched)
-        plain == SelectSeq(result.updates, LAMBDA u : u.fn \notin {"$ref", "$action"})
+        calls == SelectSeq(result.updates, LAMBDA u : u.fn = "$invoke")
+        plain == SelectSeq(result.updates,
+                           LAMBDA u : u.fn \notin {"$ref", "$action", "$invoke"})
         queued == EnqueueAll(s.tree,
                       IF dispatched = <<>> THEN plain ELSE plain \o d.updates, lane)
-    IN [s EXCEPT
+        next == [s EXCEPT
             !.world = result.world,
             !.tree = IF result.world = s.world THEN queued ELSE Notify(queued, result.world),
             !.refs = FoldSeq(WriteRef, IF dispatched = <<>> THEN @ ELSE d.s.refs,
@@ -293,6 +298,17 @@ Absorb(s, result, type, ctx, lane) ==
                                  pending |-> t.pending] \in result.cancel))
                       \o Tasks(ctx, type, IF dispatched = <<>> THEN result.tasks
                                            ELSE result.tasks \o d.tasks)]
+    IN IF calls = <<>> THEN next
+       ELSE FoldSeq(LAMBDA a, u : Invoked(a, u, lane), next, calls)
+
+\* A method of an imperative handle, run by the child that made it.
+Invoked(s, u, lane) ==
+    IF u.handle = NoHandle THEN s
+    ELSE IF ~Alive(s.tree, u.handle.to) THEN s
+    ELSE LET type == s.tree[u.handle.to.path].type
+         IN Absorb(s, Call(s, type, <<"method", u.handle.id, u.method, u.arg>>,
+                           u.handle.ctx),
+                   type, u.handle.ctx, lane)
 
 Phase(op) ==
     CASE IsRef(op) /\ op.run = "setup" -> "R+"
@@ -315,12 +331,26 @@ RunClass(s, op, lane) ==
        ELSE Absorb([s EXCEPT !.log = Trail(@, entry)],
                    Call(s, op.type, action, op.ctx), op.type, op.ctx, lane)
 
+\* The handle of useImperativeHandle: setting it up writes the ref that was
+\* the last dependency, and cleaning it up empties it.
+RunHandle(s, op) ==
+    LET ref == op.deps[Len(op.deps)]
+        handle == IF op.run = "cleanup" THEN NoHandle
+                  ELSE [to |-> op.ctx.self, id |-> op.id, ctx |-> op.ctx]
+        entry == [e |-> "H+", c |-> op.type, k |-> op.key, id |-> op.id,
+                  d |-> SubSeq(op.deps, 1, Len(op.deps) - 1)]
+    IN IF ref = NoRef THEN s
+       ELSE [s EXCEPT !.refs = WriteRef(@, [to |-> ref.self, hook |-> ref.name,
+                                             arg |-> handle]),
+                      !.log = IF op.run = "setup" THEN Trail(@, entry) ELSE @]
+
 RunOp(s, op, lane) ==
     IF op.run = "renders" THEN [s EXCEPT !.log = @ \o op.log]
     ELSE IF op.run = "recoverable"
     THEN Absorb([s EXCEPT !.log = Trail(@, [e |-> "recoverable", c |-> "", k |-> ""])],
                 Call(s, op.type, <<"recoverableError">>, op.ctx),
                 op.type, op.ctx, lane)
+    ELSE IF op.tag = "handle" THEN RunHandle(s, op)
     ELSE IF op.tag \in {"class", "catch"} THEN RunClass(s, op, lane)
     \* React checks the snapshot again when it subscribes: after hydration it
     \* may differ from the server's.

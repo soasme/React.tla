@@ -80,7 +80,13 @@ RECURSIVE Owned(_, _)
 Owned(element, owner) ==
     LET all(es) == [i \in DOMAIN es |-> Owned(es[i], owner)]
         below == [element EXCEPT !.children = all(@), !.fallback = all(@)]
-    IN IF element.type # "$host" THEN below
+    IN IF "$ref" \in DOMAIN element.props
+       THEN [below EXCEPT !.props =
+                [p \in (DOMAIN @ \ {"$ref"}) \cup {"ref"} |->
+                    IF p = "ref"
+                    THEN [self |-> owner.ctx.self, name |-> element.props["$ref"]]
+                    ELSE @[p]]]
+       ELSE IF element.type # "$host" THEN below
        ELSE IF Assert(ReactMajor >= 19 \/ element.props.ref.tag # "ref+cleanup",
                       "RefCallbackWithCleanup needs ReactMajor = 19: React 18 ignores the cleanup a ref callback returns")
             THEN [below EXCEPT !.props = [ref |-> @.ref] @@ owner]

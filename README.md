@@ -336,6 +336,20 @@ differs, React renders the root again from nothing, the log gets a
 between development and production, so compare only effects across a mismatch.
 The model has one recovery render.
 
+### Refs to components
+
+`WithRef(element, "r")` gives a component a ref, which it finds as `props.ref`
+and may pass on. `ImperativeHandle(id, ForwardedRef(props), deps)` among its
+effects is `useImperativeHandle`. In the parent, `ReadRef(ctx, "r", NoHandle)`
+is the handle: `Invoke(handle, method, arg)` among the updates calls a method,
+and `handle.ctx.state` is what a method that returns a value would read. `Do` in
+the child gets `<<"method", id, method, arg>>` with the props and state of the
+render that made the handle, so a short dependency array leaves them stale.
+
+On React 18 the component must be wrapped in `forwardRef`; the model does not
+check that. A ref forwarded to a DOM element, and a ref to a class instance, are
+not modelled.
+
 ### Actions
 
 An async `startTransition` callback is `StartTransition` with the updates made
@@ -388,6 +402,8 @@ component that remounts or refetches for ever needs
 * Class components: `setState`, the lifecycle methods for mount, update and
   unmount, `getDerivedStateFromProps` and `shouldComponentUpdate`.
 * Error boundaries: errors thrown while rendering.
+* `forwardRef` and `useImperativeHandle`: when the handle is set and cleared,
+  and what its methods close over.
 * Server rendering: the server's renders, hydration and a mismatch.
 * Actions: async transitions, `useOptimistic` and `useActionState`.
 * `useDeferredValue`: the lag, the catch-up render and React 19's initial value.

@@ -127,6 +127,33 @@ ReadRef(ctx, name, initial) ==
     IF name \in DOMAIN ctx.refs THEN ctx.refs[name] ELSE initial
 
 ----------------------------------------------------------------------------
+(***************************************************************************)
+(* A ref passed to a component: forwardRef, or the ref prop of React 19.   *)
+(* The parent renders WithRef(element, "r"), and the child finds it as      *)
+(* props.ref, to use or to pass on as [ref |-> props.ref]. The child lists  *)
+(* ImperativeHandle(id, ForwardedRef(props), deps) among its effects, in    *)
+(* hook order. ReadRef(ctx, "r", NoHandle) in the parent is then the        *)
+(* handle, and its ctx that of the render that made it, so                  *)
+(* handle.ctx.state.n is what a method closing over n returns. To call a    *)
+(* method, put Invoke(handle, method, arg) among the updates: the child's   *)
+(* Do gets <<"method", id, method, arg>> with that ctx. On NoHandle it does *)
+(* nothing, as ref.current?.method() does.                                  *)
+(***************************************************************************)
+WithRef(element, name) == [element EXCEPT !.props = ("$ref" :> name) @@ @]
+
+NoRef == [none |-> TRUE]
+NoHandle == [none |-> TRUE]
+
+ForwardedRef(props) == IF "ref" \in DOMAIN props THEN props.ref ELSE NoRef
+
+\* useImperativeHandle. React adds the ref to the dependency array.
+ImperativeHandle(id, ref, deps) ==
+    [LayoutEffect(id, Append(deps, ref)) EXCEPT !.tag = "handle"]
+
+Invoke(handle, method, arg) ==
+    [fn |-> "$invoke", handle |-> handle, method |-> method, arg |-> arg]
+
+----------------------------------------------------------------------------
 (* Hooks whose value a render works out. InitState returns them with the   *)
 (* state, WithHooks([items |-> <<>>], <<UseMemo("total", <<"items">>)>>),  *)
 (* and each gets a field of the state, in that order.                      *)
