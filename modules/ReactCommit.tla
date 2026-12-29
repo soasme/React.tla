@@ -251,12 +251,9 @@ Notify(t, world) ==
 
 \* What a Result does to the state s = [tree, world, tasks, refs, log].
 \* A ref outlives its instance: a late task can still read it.
-Absorb(s, result, type, ctx, lane) ==
-    LET dispatched == SelectSeq(result.updates, LAMBDA u : u.fn = "$action")
-        d == FoldSeq(StartAction, [s |-> s, updates |-> <<>>, tasks |-> <<>>], dispatched)
-        plain == SelectSeq(result.updates, LAMBDA u : u.fn \notin {"$ref", "$action"})
-        queued == EnqueueAll(d.s.tree, plain \o d.updates, lane)
-    IN [d.s EXCEPT
+Absorbed(s, result, type, ctx, lane, updates, tasks) ==
+    LET queued == EnqueueAll(s.tree, updates, lane)
+    IN [s EXCEPT
             !.world = result.world,
             !.tree = IF result.world = s.world THEN queued ELSE Notify(queued, result.world),
             !.refs = FoldSeq(WriteRef, @,
@@ -265,7 +262,17 @@ Absorb(s, result, type, ctx, lane) ==
                           ~(/\ t.ctx.self = ctx.self
                             /\ [name |-> t.name, arg |-> t.arg, action |-> t.action,
                                  pending |-> t.pending] \in result.cancel))
-                      \o Tasks(ctx, type, result.tasks \o d.tasks)]
+                      \o Tasks(ctx, type, tasks)]
+
+\* A dispatch to useActionState goes through StartAction first. The others
+\* skip it: TLC would run out of stack over a long run of effects.
+Absorb(s, result, type, ctx, lane) ==
+    LET dispatched == SelectSeq(result.updates, LAMBDA u : u.fn = "$action")
+        plain == SelectSeq(result.updates, LAMBDA u : u.fn \notin {"$ref", "$action"})
+        d == FoldSeq(StartAction, [s |-> s, updates |-> <<>>, tasks |-> <<>>], dispatched)
+    IN IF dispatched = <<>>
+       THEN Absorbed(s, result, type, ctx, lane, plain, result.tasks)
+       ELSE Absorbed(d.s, result, type, ctx, lane, plain \o d.updates, result.tasks \o d.tasks)
 
 Phase(op) ==
     CASE IsRef(op) /\ op.run = "setup" -> "R+"
