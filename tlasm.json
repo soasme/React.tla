@@ -39,6 +39,27 @@
     },
     {
       "spec": "examples/MissedUpdateFixed.tla"
+    },
+    {
+      "spec": "examples/usehooks-ts/UseDebounceCallback.tla",
+      "result": "safety failure"
+    },
+    {
+      "spec": "examples/usehooks-ts/UseDebounceCallbackFixed.tla"
+    },
+    {
+      "spec": "examples/usehooks-ts/UseEventListener.tla",
+      "result": "safety failure"
+    },
+    {
+      "spec": "examples/usehooks-ts/UseEventListenerFixed.tla"
+    },
+    {
+      "spec": "examples/usehooks-ts/UseLocalStorage.tla",
+      "result": "safety failure"
+    },
+    {
+      "spec": "examples/usehooks-ts/UseIntervalTimeout.tla"
     }
   ]
 }
