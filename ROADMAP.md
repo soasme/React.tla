@@ -21,7 +21,7 @@ and each item is an issue with a pull request.
 
 ### 0.3.0: hooks and features still missing
 
-* Portals ([#30](https://github.com/soasme/React.tla/issues/30)), `useFormStatus` and form actions ([#31](https://github.com/soasme/React.tla/issues/31)), `<Activity>` ([#32](https://github.com/soasme/React.tla/issues/32)). `forwardRef`, `useImperativeHandle` and `useId` are done.
+* `useFormStatus` and form actions ([#31](https://github.com/soasme/React.tla/issues/31)), `<Activity>` ([#32](https://github.com/soasme/React.tla/issues/32)). `forwardRef`, `useImperativeHandle`, `useId` and portals are done.
 * What modelling react-hot-toast showed: `InitState` reading the world ([#37](https://github.com/soasme/React.tla/issues/37)), timers and a clock ([#38](https://github.com/soasme/React.tla/issues/38)), identity of stored objects ([#39](https://github.com/soasme/React.tla/issues/39)).
 * The skill's list of what is not modelled ([#36](https://github.com/soasme/React.tla/issues/36)).
 
@@ -30,6 +30,8 @@ and each item is an issue with a pull request.
 * A TLC error on a queued boolean update ([#42](https://github.com/soasme/React.tla/issues/42)).
 * Events from the world to listeners ([#40](https://github.com/soasme/React.tla/issues/40)), object refs on host elements ([#41](https://github.com/soasme/React.tla/issues/41)), tasks before the first render ([#43](https://github.com/soasme/React.tla/issues/43)), render-phase writes ([#46](https://github.com/soasme/React.tla/issues/46)), `Env` results that start tasks and write refs ([#47](https://github.com/soasme/React.tla/issues/47)).
 * `useEffectEvent` ([#57](https://github.com/soasme/React.tla/issues/57)), `useInsertionEffect` ([#58](https://github.com/soasme/React.tla/issues/58)), `flushSync` ([#59](https://github.com/soasme/React.tla/issues/59)).
+* What the later scans showed: TLC and class state ([#68](https://github.com/soasme/React.tla/issues/68)), errors from handlers and writes ([#71](https://github.com/soasme/React.tla/issues/71)), updaters that call into the world ([#74](https://github.com/soasme/React.tla/issues/74)), timer order ([#75](https://github.com/soasme/React.tla/issues/75)), setters passed as props ([#76](https://github.com/soasme/React.tla/issues/76)).
+* Ref callbacks, effects and tasks closer to React: [#79](https://github.com/soasme/React.tla/issues/79), [#80](https://github.com/soasme/React.tla/issues/80), [#82](https://github.com/soasme/React.tla/issues/82), [#83](https://github.com/soasme/React.tla/issues/83), [#84](https://github.com/soasme/React.tla/issues/84), [#85](https://github.com/soasme/React.tla/issues/85), [#94](https://github.com/soasme/React.tla/issues/94).
 * Every example's models run in CI ([#60](https://github.com/soasme/React.tla/issues/60)).
 
 ### 0.5.0: async data, Suspense and the server
@@ -38,6 +40,8 @@ and each item is an issue with a pull request.
 * A reducer that reads the world ([#52](https://github.com/soasme/React.tla/issues/52)), and `Suspend` naming its promise ([#53](https://github.com/soasme/React.tla/issues/53)).
 * Suspense in a server render and streaming ([#61](https://github.com/soasme/React.tla/issues/61)).
 * Whether server components can be modelled ([#62](https://github.com/soasme/React.tla/issues/62)).
+* More of class components and the DOM: [#66](https://github.com/soasme/React.tla/issues/66), [#67](https://github.com/soasme/React.tla/issues/67), [#69](https://github.com/soasme/React.tla/issues/69).
+* Stores, refs, props and events: [#70](https://github.com/soasme/React.tla/issues/70), [#81](https://github.com/soasme/React.tla/issues/81), [#86](https://github.com/soasme/React.tla/issues/86), [#87](https://github.com/soasme/React.tla/issues/87), [#91](https://github.com/soasme/React.tla/issues/91), [#92](https://github.com/soasme/React.tla/issues/92).
 * A measure of what the skill produces ([#63](https://github.com/soasme/React.tla/issues/63)).
 
 ## Not planned
@@ -54,22 +58,17 @@ and each item is an issue with a pull request.
 Popular, permissively licensed libraries whose behaviour depends on timing or
 effects. Stars as of 2026-12-30.
 
-Done: usehooks-ts, zustand, react-hot-toast, use-debounce, swr, jotai and
-react-hook-form ([docs/bugs-found](docs/bugs-found/index.md)).
+Done: usehooks-ts, zustand, react-hot-toast, use-debounce, swr, jotai,
+react-hook-form, react-transition-group, valtio, sonner, downshift, ahooks,
+react-intersection-observer, react-dropzone and vaul
+([docs/bugs-found](docs/bugs-found/index.md)).
 
-In progress: sonner, react-transition-group, valtio and
-react-intersection-observer.
+In progress: cmdk and TanStack Virtual.
 
 Queue, in order:
 
 | project | stars | what to check |
 |---|---|---|
-| [ahooks](https://github.com/alibaba/hooks) `useRequest` | 15,000 | polling, retry, cancellation and stale responses |
-| [downshift](https://github.com/downshift-js/downshift) | 12,300 | reducer state, controlled props and focus events |
-| [react-dropzone](https://github.com/react-dropzone/react-dropzone) | 11,200 | async file reads and drag counters |
-| [vaul](https://github.com/emilkowalski/vaul) | 8,900 | open and close timers, controlled state |
-| [cmdk](https://github.com/dip/cmdk) | 13,600 | item registration in effects and filtering |
-| [TanStack Virtual](https://github.com/TanStack/virtual) | 7,300 | measurement through refs and external updates |
 | [formik](https://github.com/jaredpalmer/formik) | 34,300 | async validation and submit races |
 | [react-infinite-scroll-component](https://github.com/ankeetmaini/react-infinite-scroll-component) | 3,100 | load triggers and repeated requests |
 | [react-idle-timer](https://github.com/SupremeTechnopriest/react-idle-timer) | 1,200 | timers, pause and cross-tab messages |
