@@ -82,6 +82,17 @@ RefCallbackWithCleanup(id, deps) == [RefCallback(id, deps) EXCEPT !.tag = "ref+c
 Portal(key, children) ==
     [KeyedElement("$portal", key, NoProps) EXCEPT !.children = children]
 
+(* <form action={...}>{children}</form>, React 19. Submitting it runs       *)
+(* Do(type, <<"submit", name>>, ctx, world) of the component that rendered  *)
+(* it, in a transition, as React calls a form action. An action that awaits *)
+(* lists an Action task in its result. UseFormStatus is useFormStatus's     *)
+(* `pending`: TRUE below a form whose action is running, else FALSE.        *)
+Form(name, children) ==
+    [KeyedElement("$form", NoKey, [form |-> name]) EXCEPT !.children = children]
+UseFormStatus(name) ==
+    [kind |-> "context", name |-> name, context |-> "$formStatus",
+     default |-> [pending |-> FALSE, data |-> 0]]
+
 \* <Context.Provider value={value}>{children}</Context.Provider>
 Provider(context, value, children) ==
     [KeyedElement("$provider", NoKey, [context |-> context, value |-> value])

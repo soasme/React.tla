@@ -68,7 +68,10 @@ ScnInitState(c, props) ==
         \* ids: the names of useId values.
         given == Opt(Type(c), "ids", <<>>)
         ids == [i \in DOMAIN given |-> UseId(given[i])]
-        hooks == ids \o contexts \o external \o deferred \o optimistic \o memos
+        \* statuses: the names of useFormStatus().pending values.
+        asked == Opt(Type(c), "statuses", <<>>)
+        statuses == [i \in DOMAIN asked |-> UseFormStatus(asked[i])]
+        hooks == statuses \o ids \o contexts \o external \o deferred \o optimistic \o memos
         \* class: the lifecycle methods by their short names, "derive" for
         \* getDerivedStateFromProps and "skip" for shouldComponentUpdate.
         short == <<<<"derive", "getDerivedStateFromProps">>,
@@ -109,6 +112,8 @@ ToElement(c, d, props, state) ==
              ToElements(c, Opt(d, "children", <<>>), props, state))
     ELSE IF Has(d, "portal") THEN
         Portal(d.portal, ToElements(c, d.children, props, state))
+    ELSE IF Has(d, "form") THEN
+        Form(d.form, ToElements(c, d.children, props, state))
     ELSE IF Has(d, "suspense") THEN
         Suspense(Opt(d, "key", NoKey), ToElements(c, d.fallback, props, state),
                  ToElements(c, d.suspense, props, state))
@@ -230,7 +235,7 @@ ScnDo(c, action, ctx, w) ==
         actions ==
             IF action[1] = "method" THEN d.methods[action[3]] ELSE
             IF action[1] = "recoverableError" THEN Opt(S, "recovered", <<>>) ELSE
-            IF action[1] = "action" THEN <<>> ELSE
+            IF action[1] \in {"action", "submit"} THEN <<>> ELSE
             IF action[1] \in {"componentDidMount", "componentWillUnmount",
                               "componentDidCatch"}
             THEN method(action[1]) ELSE
@@ -244,7 +249,15 @@ ScnDo(c, action, ctx, w) ==
               [] action[1] = "task" -> Named(Opt(d, "tasks", <<>>), action[2])
         seen == IF action[1] = "task" THEN [w EXCEPT !.ready = @ \cup {action[2]}] ELSE w
     \* The action of useActionState adds its argument to the state.
-    IN IF action[1] = "action"
+    \* submits: <<form, actions>>, or <<form, actions, task>> for an action
+    \* that then awaits and does the task's.
+    IN IF action[1] = "submit"
+       THEN LET all == d.submits
+                it == all[CHOOSE i \in DOMAIN all : all[i][1] = action[2]]
+                done == Act(c, Nothing(seen), it[2], ctx, FALSE)
+            IN IF Len(it) = 2 THEN done
+               ELSE [done EXCEPT !.tasks = Append(@, Action(it[3], 0))]
+       ELSE IF action[1] = "action"
        THEN Result(w, <<Set(ctx.self, action[2], action[3] + action[4])>>, <<>>)
        ELSE Act(c, Nothing(seen), actions, ctx, FALSE)
 
@@ -281,7 +294,7 @@ RECURSIVE Visible(_, _, _)
 Visible(p, in, want) ==
     IF tree[p].hidden THEN <<>>
     ELSE LET inside == IF tree[p].type = "$portal" THEN tree[p].key ELSE in
-         IN (IF tree[p].type \in {"$suspense", "$host", "$provider", "$text", "$portal"}
+         IN (IF tree[p].type \in {"$suspense", "$host", "$provider", "$text", "$portal", "$form"}
                 \/ inside # want
              THEN <<>>
              ELSE <<[c |-> tree[p].type, k |-> tree[p].key, s |-> tree[p].state]>>)
@@ -302,6 +315,13 @@ Perform(a) ==
        /\ \E p \in Instances(a.event[1]) :
               /\ tree[p].key = a.event[2]
               /\ Dispatch(p, a.event[3])
+    \/ /\ Has(a, "submit")
+       /\ \E p \in DOMAIN tree :
+              /\ tree[p].type = "$form"
+              /\ tree[p].el.props.owner = a.submit[1]
+              /\ tree[p].el.props.key = a.submit[2]
+              /\ tree[p].el.props.form = a.submit[3]
+              /\ SubmitForm(p)
     \/ /\ Has(a, "task")
        /\ \E n \in DOMAIN tasks : FinishTask(n)
     \/ /\ Has(a, "unmount")

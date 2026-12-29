@@ -39,6 +39,7 @@ for (const [spec, why] of [
   ['React18Deferred', 'UseDeferredValueFrom needs ReactMajor = 19'],
   ['React18Optimistic', 'UseOptimistic needs ReactMajor = 19'],
   ['React18ActionState', 'DispatchAction needs ReactMajor = 19'],
+  ['React18FormStatus', 'Form needs ReactMajor = 19'],
 ].filter(() => shard === 1)) {
   const run = check(`tests/models/${spec}.tla`);
   const ok = run.status !== 0 && (run.stdout + run.stderr).includes(why);

@@ -418,6 +418,12 @@ component that remounts or refetches for ever needs
 * `createPortal`: `Portal(key, children)`. Effects, context, errors and
   Suspense follow the React tree. The DOM container and events that bubble
   through a portal are not modelled.
+* Form actions and `useFormStatus` (React 19): `Form(name, children)`, whose
+  submit is `Do(type, <<"submit", name>>, ctx, world)` of the component that
+  rendered it, and `UseFormStatus(name)` for `pending`, read as `state.name`.
+  An action that awaits lists an `Action` task. The `data`, `method` and
+  `action` of the status, the form reset, `onSubmit` and `preventDefault`, and
+  an action that rejects are not modelled.
 * `useId`: `UseId(name)` in `WithHooks`. Its value can be compared, passed down
   and listed in deps, and it survives hydration. The text of React's string is
   not modelled.

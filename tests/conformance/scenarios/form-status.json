@@ -1,0 +1,32 @@
+{
+  "about": "A form's async action: what reads useFormStatus renders, through memo; its other children and the form's owner do not; a second submit waits with the first; another form stays idle.",
+  "root": "App",
+  "versions": [19],
+  "components": {
+    "App": {
+      "state": {"n": 0},
+      "statuses": ["own"],
+      "tasks": [["save", [["add", "n", 10]]]],
+      "submits": [["f", [["add", "n", 1]], "save"], ["g", [["add", "n", 100]]]],
+      "children": [
+        {"form": "f", "children": [
+          {"type": "Status", "memo": true},
+          {"type": "Plain"}
+        ]},
+        {"form": "g", "children": [{"type": "Status", "key": "g"}]}
+      ]
+    },
+    "Status": {"statuses": ["s"], "effects": [{"id": "p", "kind": "passive", "deps": ["s"]}]},
+    "Plain": {}
+  },
+  "steps": [
+    {"submit": ["App", "", "f"]},
+    {"submit": ["App", "", "f"]},
+    {"task": true},
+    {"task": true},
+    {"submit": ["App", "", "g"]},
+    {"submit": ["App", "", "f"]},
+    {"submit": ["App", "", "g"]},
+    {"task": true}
+  ]
+}
