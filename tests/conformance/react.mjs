@@ -14,6 +14,7 @@ globalThis.window = window;
 globalThis.document = window.document;
 const React = load('react');
 const { createRoot, hydrateRoot } = load('react-dom/client');
+const { createPortal } = load('react-dom');
 const { renderToString } = load('react-dom/server');
 const h = React.createElement;
 
@@ -135,6 +136,7 @@ function toElement(d, ctx, position) {
     return h(contexts[d.provide].Provider, { key: position, value: value(props, state, d.value) },
       ...list(d.children));
   }
+  if (d.portal) return createPortal(list(d.children), portals[d.portal], d.portal);
   if (d.text) return h('x-t', { key: position }, String(value(props, state, d.text)));
   if (d.host) return h('x-h', { key: position, ref: ctx.callbacks[d.host] }, ...list(d.children ?? []));
   if (d.suspense) {
@@ -353,9 +355,15 @@ const visible = (el) => {
   return true;
 };
 
+// The containers of createPortal, one for each name in the scenario.
+let portals;
+// Elements in the root's container and then in each portal's.
+const find = (container, selector) =>
+  [container, ...Object.values(portals)].flatMap((c) => [...c.querySelectorAll(selector)]);
+
 // What is on the screen.
 const shown = (container) =>
-  [...container.querySelectorAll('x-c')].filter(visible).map((el) => ({
+  find(container, 'x-c').filter(visible).map((el) => ({
     c: el.dataset.c,
     k: el.dataset.k,
     s: el.live?.() ?? JSON.parse(el.dataset.s),
@@ -372,6 +380,8 @@ async function run(choices) {
   tear = null;
   const widths = [];
   const container = document.body.appendChild(document.createElement('div'));
+  portals = Object.fromEntries((scenario.portals ?? [])
+    .map((name) => [name, document.body.appendChild(document.createElement('div'))]));
   const app = h(typeOf(scenario.root, false), { __key: '' });
   const element = mode === 'strict' ? h(React.StrictMode, null, app) : app;
   // The scenario's own errors are expected, caught or not.
@@ -405,8 +415,7 @@ async function run(choices) {
   const perform = ({ event, task, unmount }) => {
     if (event) {
       const [c, k, name] = event;
-      const target = [...container.querySelectorAll(`x-c[data-c="${c}"][data-k="${k}"]`)]
-        .filter(visible)[0];
+      const target = find(container, `x-c[data-c="${c}"][data-k="${k}"]`).filter(visible)[0];
       const button = target?.querySelector(`:scope > x-on[data-ev="${name}"]`);
       if (!button) return false;
       button.dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
@@ -435,6 +444,7 @@ async function run(choices) {
   root.unmount();
   await settle();
   container.remove();
+  for (const target of Object.values(portals)) target.remove();
   return { log: result, widths };
 }
 

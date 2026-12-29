@@ -107,6 +107,8 @@ ToElement(c, d, props, state) ==
     ELSE IF Has(d, "host") THEN
         Host(Callback(c, d.host, props, state),
              ToElements(c, Opt(d, "children", <<>>), props, state))
+    ELSE IF Has(d, "portal") THEN
+        Portal(d.portal, ToElements(c, d.children, props, state))
     ELSE IF Has(d, "suspense") THEN
         Suspense(Opt(d, "key", NoKey), ToElements(c, d.fallback, props, state),
                  ToElements(c, d.suspense, props, state))
@@ -273,15 +275,23 @@ ScnApply(fn, value, arg) ==
 RECURSIVE Concat(_)
 Concat(ss) == IF ss = <<>> THEN <<>> ELSE Head(ss) \o Concat(Tail(ss))
 
-RECURSIVE Visible(_)
-Visible(p) ==
+(* The screen is read in document order: the root's container, then the    *)
+(* container of each portal in S.portals. `in` is the one p is in.         *)
+RECURSIVE Visible(_, _, _)
+Visible(p, in, want) ==
     IF tree[p].hidden THEN <<>>
-    ELSE (IF tree[p].type \in {"$suspense", "$host", "$provider", "$text"} THEN <<>>
-          ELSE <<[c |-> tree[p].type, k |-> tree[p].key, s |-> tree[p].state]>>)
-         \o Concat([i \in 1..Len(tree[p].kids) |-> Visible(tree[p].kids[i])])
+    ELSE LET inside == IF tree[p].type = "$portal" THEN tree[p].key ELSE in
+         IN (IF tree[p].type \in {"$suspense", "$host", "$provider", "$text", "$portal"}
+                \/ inside # want
+             THEN <<>>
+             ELSE <<[c |-> tree[p].type, k |-> tree[p].key, s |-> tree[p].state]>>)
+            \o Concat([i \in 1..Len(tree[p].kids) |-> Visible(tree[p].kids[i], inside, want)])
+
+Containers == <<"">> \o Opt(S, "portals", <<>>)
 
 \* What is on the screen.
-Shown == IF status = "unmounted" THEN <<>> ELSE Visible(RootPath)
+Shown == IF status = "unmounted" THEN <<>>
+         ELSE Concat([i \in 1..Len(Containers) |-> Visible(RootPath, "", Containers[i])])
 
 (* A step is one action, or `now`: several in one macrotask, with no chance  *)
 (* for React to render in between.                                           *)

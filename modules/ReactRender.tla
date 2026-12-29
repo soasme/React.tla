@@ -427,6 +427,20 @@ Provide(acc, path, element, forced, lanes, stop) ==
                             !.kids = ChildPaths(below, path, element.children, 1)]
     IN [below EXCEPT !.nodes = Put(@, path, node), !.env = acc.env]
 
+(* A portal renders what it holds in place; only the DOM differs. *)
+PortalNode(acc, path, element, forced, lanes, stop) ==
+    LET mount == ~Matches(acc, path, element)
+        gen == IF mount THEN (IF path \in DOMAIN acc.gens THEN acc.gens[path] ELSE 0) + 1
+               ELSE tree[path].gen
+        old == IF mount THEN NewNode(element, gen) ELSE tree[path]
+        fresh == mount \/ forced \/ element # old.el
+        started == IF mount THEN [acc EXCEPT !.gens = Put(@, path, gen)] ELSE acc
+        below == Children(started, path, element.children, fresh, lanes, 1, stop)
+        node == [old EXCEPT !.el = element, !.hidden = FALSE, !.fresh = FALSE,
+                            !.kids = ChildPaths(below, path, element.children, 1)]
+    IN IF Assert(~acc.server, "createPortal cannot be rendered on a server")
+       THEN [below EXCEPT !.nodes = Put(@, path, node)] ELSE acc
+
 (* A component, and if something below it threw and it is an error         *)
 (* boundary, the component again with its error state.                     *)
 Caught(acc, path, element, forced, lanes, stop) ==
@@ -448,6 +462,7 @@ Walk(acc, path, element, forced, lanes, stop) ==
     CASE element.type = "$provider" -> Provide(acc, path, element, forced, lanes, stop)
       [] element.type = "$suspense" -> Boundary(acc, path, element, forced, lanes, stop)
       [] element.type = "$text" -> TextNode(acc, path, element)
+      [] element.type = "$portal" -> PortalNode(acc, path, element, forced, lanes, stop)
       [] element.type = "$host" -> DomNode(acc, path, element, forced, lanes, stop)
       [] OTHER -> Caught(acc, path, element, forced, lanes, stop)
 

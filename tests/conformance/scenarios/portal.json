@@ -1,0 +1,35 @@
+{
+  "about": "A portal's children mount, update and unmount with the React tree: effects in tree order, context through the portal, events from inside it.",
+  "root": "App",
+  "portals": ["dialog"],
+  "contexts": {"C": 100},
+  "components": {
+    "App": {
+      "state": {"n": 0, "open": 0},
+      "events": [["n", [["add", "n", 1]]], ["toggle", [["add", "open", 1]]], ["shut", [["set", "open", 0]]]],
+      "effects": [{"id": "l", "kind": "layout", "deps": []}, {"id": "p", "kind": "passive", "deps": []}],
+      "children": [
+        {"type": "Side", "key": "before"},
+        {"provide": "C", "value": "n", "children": [
+          {"portal": "dialog", "children": [{"type": "Dialog", "memo": true, "if": ["open", 1]}]}
+        ]},
+        {"type": "Side", "key": "after"}
+      ]
+    },
+    "Side": {"effects": [{"id": "l", "kind": "layout", "deps": []}, {"id": "p", "kind": "passive", "deps": []}]},
+    "Dialog": {
+      "uses": [["c", "C"]],
+      "state": {"own": 0},
+      "events": [["own", [["add", "own", 1]]]],
+      "effects": [{"id": "l", "kind": "layout", "deps": ["c"]}, {"id": "p", "kind": "passive", "deps": ["c"]}],
+      "children": [{"type": "Side", "key": "in"}]
+    }
+  },
+  "steps": [
+    {"event": ["App", "", "toggle"]},
+    {"event": ["Dialog", "", "own"]},
+    {"event": ["App", "", "n"]},
+    {"event": ["App", "", "shut"]},
+    {"event": ["App", "", "toggle"]}
+  ]
+}
