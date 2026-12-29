@@ -120,7 +120,7 @@ Enqueue(t, u, lane) ==
              l == IF u.trans THEN "transition" ELSE lane
              queued == [to |-> u.to, hook |-> u.hook, fn |-> u.fn, arg |-> u.arg,
                         trans |-> u.trans, lane |-> l]
-             eager == node.q = <<>> /\ ~node.alt
+             eager == u.eager /\ node.q = <<>> /\ ~node.alt
                       /\ Queue!ApplyUpdate(node.state, queued) = node.state
          IN IF eager THEN t
             ELSE [t EXCEPT ![u.to.path].q = Append(@, queued)]

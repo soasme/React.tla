@@ -52,11 +52,19 @@ EveryRender(effect) == [effect EXCEPT !.always = TRUE]
 
 \* setHook(value)
 Set(self, hook, value) ==
-    [to |-> self, hook |-> hook, fn |-> "set", arg |-> value, trans |-> FALSE]
+    [to |-> self, hook |-> hook, fn |-> "set", arg |-> value, trans |-> FALSE,
+     eager |-> TRUE]
 
 \* setHook(old => Apply(fn, old, arg))
 Update(self, hook, fn, arg) ==
-    [to |-> self, hook |-> hook, fn |-> fn, arg |-> arg, trans |-> FALSE]
+    [to |-> self, hook |-> hook, fn |-> fn, arg |-> arg, trans |-> FALSE,
+     eager |-> TRUE]
+
+\* dispatch(action) of useReducer: the next state is Apply(reducer, old,
+\* action), worked out when the component renders. So unlike setHook, a
+\* dispatch that changes nothing is not dropped at once: it always renders.
+Reduce(self, hook, reducer, action) ==
+    [Update(self, hook, reducer, action) EXCEPT !.eager = FALSE]
 
 \* The same update made inside startTransition.
 Transition(update) == [update EXCEPT !.trans = TRUE]
