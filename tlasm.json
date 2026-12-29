@@ -194,6 +194,33 @@
     },
     {
       "spec": "examples/react-intersection-observer/InViewClassFixed.tla"
+    },
+    {
+      "spec": "examples/react-dropzone/DropzoneDrag.tla",
+      "result": "safety failure"
+    },
+    {
+      "spec": "examples/react-dropzone/DropzoneLate.tla",
+      "result": "safety failure"
+    },
+    {
+      "spec": "examples/react-dropzone/DropzoneDialog.tla",
+      "result": "safety failure"
+    },
+    {
+      "spec": "examples/react-dropzone/DropzoneRun.tla",
+      "result": "safety failure"
+    },
+    {
+      "spec": "examples/react-dropzone/DropzoneCancel.tla",
+      "result": "safety failure"
+    },
+    {
+      "spec": "examples/react-dropzone/DropzoneUnmount.tla",
+      "result": "safety failure"
+    },
+    {
+      "spec": "examples/react-dropzone/DropzoneFixed.tla"
     }
   ]
 }

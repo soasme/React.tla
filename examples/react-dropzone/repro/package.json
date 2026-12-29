@@ -1,0 +1,11 @@
+{
+  "name": "react-dropzone-repro",
+  "private": true,
+  "description": "Replays the counterexamples of ../Dropzone*.tla against react-dropzone 20.2.3 in real React 18 and 19",
+  "scripts": {
+    "install:all": "npm ci --prefix react-18 && npm ci --prefix react-19",
+    "test:18": "REACT=18 node --test --test-force-exit --test-timeout=60000 react-dropzone.test.mjs",
+    "test:19": "REACT=19 node --test --test-force-exit --test-timeout=60000 react-dropzone.test.mjs",
+    "test": "npm run test:18; npm run test:19"
+  }
+}
