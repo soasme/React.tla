@@ -1,0 +1,27 @@
+{
+  "about": "Content behind a fallback renders again only when its boundary gets a new element or retries.",
+  "root": "App",
+  "components": {
+    "App": {
+      "state": {"o": 0},
+      "events": [["open", [["set", "o", 1], ["task", "data"]]]],
+      "children": [{"type": "Other"}, {"type": "Box", "if": ["o", 1]}]
+    },
+    "Box": {
+      "children": [
+        {"suspense": [{"type": "Side"}, {"type": "Data"}], "fallback": [{"type": "Spin"}]}
+      ]
+    },
+    "Other": {"state": {"n": 0}, "events": [["inc", [["add", "n", 1]]]]},
+    "Spin": {"state": {"n": 0}, "events": [["inc", [["add", "n", 1]]]]},
+    "Side": {},
+    "Data": {"suspends": {"resource": "data", "when": ["none", 0]}, "state": {"none": 0}}
+  },
+  "steps": [
+    {"event": ["App", "", "open"]},
+    {"event": ["Other", "", "inc"]},
+    {"event": ["Spin", "", "inc"]},
+    {"event": ["Other", "", "inc"]},
+    {"task": true}
+  ]
+}

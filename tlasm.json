@@ -1,7 +1,7 @@
 {
   "tlasm": 1,
   "name": "React",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "modules": [
     "modules/React.tla",
     "modules/ReactCommit.tla",

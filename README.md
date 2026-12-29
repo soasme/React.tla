@@ -36,7 +36,7 @@ This writes the dependency to `tlasm.json`:
   "dependencies": {
     "React": {
       "git": "https://github.com/soasme/React.tla",
-      "version": "^0.1.0"
+      "version": "^0.1.1"
     }
   }
 }
