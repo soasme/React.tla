@@ -127,6 +127,13 @@ function component(name) {
       const kept = React.useCallback(ref, deps ?? []);
       ctx.callbacks[id] = deps ? kept : ref;
     }
+    // useMemo: the sum of the values named, computed again when a dep changes.
+    for (const [memo, deps, sum] of c.memos ?? []) {
+      state[memo] = React.useMemo(() => {
+        note({ e: 'memo', c: name, k: __key, id: memo });
+        return sum.reduce((total, n) => total + value(props, state, n), 0);
+      }, deps.map((n) => value(props, state, n)));
+    }
     for (const effect of c.effects ?? []) {
       const use = effect.kind === 'layout' ? React.useLayoutEffect : React.useEffect;
       const deps = effect.deps?.map((n) => value(props, state, n));

@@ -3,7 +3,7 @@
 (* What a component is written with: elements, hooks' updates, effects and *)
 (* the result of an effect or a handler.                                   *)
 (***************************************************************************)
-EXTENDS Integers, Sequences
+EXTENDS Integers, Sequences, TLC
 
 ----------------------------------------------------------------------------
 (* Elements: what Render returns as children. *)
@@ -94,6 +94,17 @@ SetRef(self, name, value) ==
 \* ref.current, for a useRef(initial). ctx is the one Do was given.
 ReadRef(ctx, name, initial) ==
     IF name \in DOMAIN ctx.refs THEN ctx.refs[name] ELSE initial
+
+----------------------------------------------------------------------------
+(* Hooks whose value a render works out. InitState returns them with the   *)
+(* state, WithHooks([items |-> <<>>], <<UseMemo("total", <<"items">>)>>),  *)
+(* and each gets a field of the state, in that order.                      *)
+WithHooks(state, hooks) == state @@ ("$hooks" :> hooks)
+
+(* useMemo. The value is Apply(name, state, props), and deps are the names *)
+(* of the state and prop fields in the dependency array: a name that is    *)
+(* missing leaves the value stale, as it does in React.                    *)
+UseMemo(name, deps) == [name |-> name, deps |-> deps]
 
 ----------------------------------------------------------------------------
 (* What an effect, a cleanup or a handler does, returned by Do. *)

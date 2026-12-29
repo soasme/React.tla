@@ -22,9 +22,20 @@ ScnRoot == Element(S.root, NoProps)
 ScnWorld == [ready |-> {}]
 \* reducers: hook |-> <<reducer, initial>>, a useReducer.
 Reducers(c) == Opt(Type(c), "reducers", NoState)
+\* memos: <<name, deps, sum>>, a useMemo of the sum of the values named in sum.
+\* A memo's name is unique in the scenario.
+Memos(c) == Opt(Type(c), "memos", <<>>)
+AllMemos == UNION {{Memos(c)[i] : i \in DOMAIN Memos(c)} : c \in DOMAIN S.components}
+RECURSIVE Sum(_, _, _)
+Sum(names, state, props) ==
+    IF names = <<>> THEN 0
+    ELSE Value(props, state, Head(names)) + Sum(Tail(names), state, props)
+
 ScnInitState(c, props) ==
-    Opt(Type(c), "state", NoState)
-        @@ [h \in DOMAIN Reducers(c) \ {"none"} |-> Reducers(c)[h][2]]
+    LET plain == Opt(Type(c), "state", NoState)
+                     @@ [h \in DOMAIN Reducers(c) \ {"none"} |-> Reducers(c)[h][2]]
+        memos == [i \in DOMAIN Memos(c) |-> UseMemo(Memos(c)[i][1], Memos(c)[i][2])]
+    IN IF memos = <<>> THEN plain ELSE WithHooks(plain, memos)
 
 Deps(names, props, state) == [i \in 1..Len(names) |-> Value(props, state, names[i])]
 
@@ -129,7 +140,9 @@ ScnDo(c, action, ctx, w) ==
     IN Act(c, Nothing(seen), actions, ctx, FALSE)
 
 ScnApply(fn, value, arg) ==
-    CASE fn = "add" -> value + arg
+    CASE \E m \in AllMemos : m[1] = fn ->
+           Sum((CHOOSE m \in AllMemos : m[1] = fn)[3], value, arg)
+      [] fn = "add" -> value + arg
       [] fn = "mul" -> value * arg
       [] fn = "max" -> IF arg > value THEN arg ELSE value
 

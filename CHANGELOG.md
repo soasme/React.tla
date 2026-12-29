@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Model `useReducer` with `Reduce`.
+- Model `useMemo` with `WithHooks` and `UseMemo`.
 - Model `useRef` and ref callbacks with `SetRef`, `ReadRef`, `Host` and `RefCallback`.
 
 ## 0.1.0
