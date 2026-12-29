@@ -35,7 +35,10 @@ ScnInitState(c, props) ==
     LET plain == Opt(Type(c), "state", NoState)
                      @@ [h \in DOMAIN Reducers(c) \ {"none"} |-> Reducers(c)[h][2]]
         memos == [i \in DOMAIN Memos(c) |-> UseMemo(Memos(c)[i][1], Memos(c)[i][2])]
-    IN IF memos = <<>> THEN plain ELSE WithHooks(plain, memos)
+        uses == Opt(Type(c), "uses", <<>>)
+        contexts == [i \in DOMAIN uses |->
+                        UseContext(uses[i][1], uses[i][2], S.contexts[uses[i][2]])]
+    IN IF contexts \o memos = <<>> THEN plain ELSE WithHooks(plain, contexts \o memos)
 
 Deps(names, props, state) == [i \in 1..Len(names) |-> Value(props, state, names[i])]
 
@@ -54,6 +57,9 @@ ToElements(c, seq, props, state) ==
 
 ToElement(c, d, props, state) ==
     IF Has(d, "if") /\ Value(props, state, d["if"][1]) # d["if"][2] THEN Hole
+    ELSE IF Has(d, "provide") THEN
+        Provider(d.provide, Value(props, state, d.value),
+                 ToElements(c, d.children, props, state))
     ELSE IF Has(d, "host") THEN
         Host(Callback(c, d.host, props, state),
              ToElements(c, Opt(d, "children", <<>>), props, state))
@@ -155,7 +161,7 @@ Concat(ss) == IF ss = <<>> THEN <<>> ELSE Head(ss) \o Concat(Tail(ss))
 RECURSIVE Visible(_)
 Visible(p) ==
     IF tree[p].hidden THEN <<>>
-    ELSE (IF tree[p].type \in {"$suspense", "$host"} THEN <<>>
+    ELSE (IF tree[p].type \in {"$suspense", "$host", "$provider"} THEN <<>>
           ELSE <<[c |-> tree[p].type, k |-> tree[p].key, s |-> tree[p].state]>>)
          \o Concat([i \in 1..Len(tree[p].kids) |-> Visible(tree[p].kids[i])])
 

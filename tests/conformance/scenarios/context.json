@@ -1,0 +1,57 @@
+{
+  "about": "A provider's new value renders its consumers through memo parents; the nearest provider wins.",
+  "root": "App",
+  "contexts": {"C": 100, "D": 200},
+  "components": {
+    "App": {
+      "state": {"n": 0, "m": 0, "i": 7, "o": 0, "v": 0},
+      "events": [
+        ["n", [["add", "n", 1]]],
+        ["m", [["add", "m", 1]]],
+        ["i", [["add", "i", 1]]],
+        ["open", [["set", "o", 1]]],
+        ["wait", [["set", "v", 1], ["task", "data"]]]
+      ],
+      "children": [
+        {"type": "Reader"},
+        {"provide": "C", "value": "n", "children": [
+          {"type": "Mid", "memo": true},
+          {"provide": "C", "value": "i", "children": [{"type": "Reader", "key": "inner", "memo": true}]},
+          {"provide": "D", "value": "m", "children": [{"type": "Both", "memo": true}]},
+          {"type": "Reader", "key": "late", "if": ["o", 1]},
+          {"suspense": [
+            {"type": "Reader", "key": "hidden", "memo": true},
+            {"type": "Data", "props": [["v", "v"]]}
+          ], "fallback": [{"type": "Reader", "key": "spin"}]}
+        ]}
+      ]
+    },
+    "Mid": {
+      "children": [{"type": "Reader", "key": "deep", "memo": true}]
+    },
+    "Reader": {
+      "uses": [["c", "C"]],
+      "memos": [["twice", ["c"], ["c", "c"]]],
+      "effects": [{"id": "p", "kind": "passive", "deps": ["c"]}]
+    },
+    "Both": {
+      "uses": [["c", "C"], ["d", "D"]],
+      "state": {"own": 0},
+      "events": [["own", [["add", "own", 1]]]]
+    },
+    "Data": {
+      "suspends": {"resource": "data", "when": ["v", 1]}
+    }
+  },
+  "steps": [
+    {"event": ["App", "", "n"]},
+    {"event": ["App", "", "m"]},
+    {"event": ["App", "", "i"]},
+    {"event": ["Both", "", "own"]},
+    {"event": ["App", "", "open"]},
+    {"event": ["App", "", "wait"]},
+    {"event": ["App", "", "n"]},
+    {"task": true},
+    {"event": ["App", "", "n"]}
+  ]
+}
