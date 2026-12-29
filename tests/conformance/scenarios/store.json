@@ -1,0 +1,35 @@
+{
+  "about": "useSyncExternalStore: urgent renders for a new snapshot, subscriptions as passive effects.",
+  "root": "App",
+  "stores": {"s": 0, "t": 0},
+  "components": {
+    "App": {
+      "state": {"n": 0, "o": 1},
+      "events": [
+        ["one", [["store", "s", 1]]],
+        ["both", [["store", "s", 2], ["add", "n", 1]]],
+        ["other", [["store", "t", 1]]],
+        ["next", [["add", "n", 1]]],
+        ["close", [["set", "o", 0]]]
+      ],
+      "effects": [{"id": "p", "kind": "passive", "deps": ["n"]}],
+      "children": [{"type": "Item", "if": ["o", 1], "props": [["n", "n"]]}]
+    },
+    "Item": {
+      "stores": [["x", "s", ["n"]]],
+      "effects": [
+        {"id": "l", "kind": "layout", "deps": ["x"]},
+        {"id": "p", "kind": "passive", "deps": ["x"]}
+      ]
+    }
+  },
+  "steps": [
+    {"event": ["App", "", "one"]},
+    {"event": ["App", "", "one"]},
+    {"event": ["App", "", "both"]},
+    {"event": ["App", "", "other"]},
+    {"event": ["App", "", "next"]},
+    {"event": ["App", "", "close"]},
+    {"event": ["App", "", "one"]}
+  ]
+}

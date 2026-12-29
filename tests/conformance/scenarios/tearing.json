@@ -1,0 +1,226 @@
+{
+  "about": "A store changes while a transition renders: plain reads tear, useSyncExternalStore renders again.",
+  "root": "App",
+  "stores": {
+    "s": 0,
+    "t": 0
+  },
+  "components": {
+    "App": {
+      "state": {
+        "n": 0,
+        "o": 0
+      },
+      "events": [
+        [
+          "next",
+          [
+            [
+              "transition",
+              [
+                [
+                  "add",
+                  "n",
+                  1
+                ]
+              ]
+            ]
+          ]
+        ],
+        [
+          "open",
+          [
+            [
+              "transition",
+              [
+                [
+                  "set",
+                  "o",
+                  1
+                ]
+              ]
+            ]
+          ]
+        ]
+      ],
+      "children": [
+        {
+          "type": "Plain",
+          "key": "a",
+          "props": [
+            [
+              "n",
+              "n"
+            ]
+          ]
+        },
+        {
+          "type": "Plain",
+          "key": "b",
+          "props": [
+            [
+              "n",
+              "n"
+            ]
+          ]
+        },
+        {
+          "type": "Safe",
+          "key": "c",
+          "props": [
+            [
+              "n",
+              "n"
+            ]
+          ]
+        },
+        {
+          "type": "Safe",
+          "key": "d",
+          "props": [
+            [
+              "n",
+              "n"
+            ]
+          ]
+        },
+        {
+          "type": "Safe",
+          "key": "e",
+          "if": [
+            "o",
+            1
+          ],
+          "props": [
+            [
+              "n",
+              "n"
+            ]
+          ]
+        },
+        {
+          "type": "Safe",
+          "key": "f",
+          "if": [
+            "o",
+            1
+          ],
+          "props": [
+            [
+              "n",
+              "n"
+            ]
+          ]
+        }
+      ]
+    },
+    "Plain": {
+      "reads": [
+        [
+          "v",
+          "t"
+        ]
+      ],
+      "children": [
+        {
+          "type": "Show",
+          "props": [
+            [
+              "v",
+              "v"
+            ]
+          ]
+        }
+      ]
+    },
+    "Safe": {
+      "stores": [
+        [
+          "x",
+          "s",
+          []
+        ]
+      ],
+      "effects": [
+        {
+          "id": "l",
+          "kind": "layout",
+          "deps": [
+            "x"
+          ]
+        }
+      ]
+    },
+    "Show": {
+      "effects": [
+        {
+          "id": "l",
+          "kind": "layout",
+          "deps": [
+            "v"
+          ]
+        }
+      ]
+    }
+  },
+  "steps": [
+    {
+      "event": [
+        "App",
+        "",
+        "next"
+      ],
+      "tear": {
+        "after": [
+          "Plain",
+          "a"
+        ],
+        "store": [
+          "t",
+          1
+        ]
+      }
+    },
+    {
+      "event": [
+        "App",
+        "",
+        "next"
+      ],
+      "tear": {
+        "after": [
+          "Safe",
+          "c"
+        ],
+        "store": [
+          "s",
+          1
+        ]
+      }
+    },
+    {
+      "event": [
+        "App",
+        "",
+        "next"
+      ]
+    },
+    {
+      "event": [
+        "App",
+        "",
+        "open"
+      ],
+      "tear": {
+        "after": [
+          "Safe",
+          "e"
+        ],
+        "store": [
+          "s",
+          2
+        ]
+      }
+    }
+  ]
+}

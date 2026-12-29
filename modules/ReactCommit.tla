@@ -5,7 +5,7 @@
 (***************************************************************************)
 EXTENDS ReactElements, TLC
 
-CONSTANTS ReactMajor, Trace, Do(_, _, _, _), Apply(_, _, _)
+CONSTANTS ReactMajor, Trace, InitState(_, _), Do(_, _, _, _), Apply(_, _, _)
 
 Queue == INSTANCE ReactQueue
 
@@ -30,12 +30,14 @@ RootPath == <<[k |-> NoKey, i |-> 1]>>
 
 Survives(old, new, p) == p \in DOMAIN new /\ new[p].gen = old[p].gen
 
+IsRef(fx) == fx.tag \in {"ref", "ref+cleanup"}
+
 Op(run, path, node, fx, ctx, deps) ==
     [run |-> run, kind |-> fx.kind, id |-> fx.id, deps |-> deps, ctx |-> ctx,
-     ref |-> fx.ref, path |-> path,
+     tag |-> fx.tag, path |-> path,
      \* A ref callback is the code of the component that rendered the element.
-     type |-> IF fx.ref # "" THEN node.el.props.owner ELSE node.type,
-     key |-> IF fx.ref # "" THEN node.el.props.key ELSE node.key]
+     type |-> IF IsRef(fx) THEN node.el.props.owner ELSE node.type,
+     key |-> IF IsRef(fx) THEN node.el.props.key ELSE node.key]
 
 FxOps(path, node, kind, run, Keep(_), Ctx(_), Deps(_)) ==
     LET mine == SelectSeq(node.fx, LAMBDA f : f.kind = kind /\ Keep(f))
@@ -86,6 +88,8 @@ Setups(new, path, kind) ==
 (* React 18 unmounts them children first, React 19 parent first. React 19 *)
 (* also leaves alone the fallback of a boundary whose parent was there     *)
 (* already (held), even when the boundary itself is new.                   *)
+(* React 18 replays everything new at once, React 19 one new subtree, or   *)
+(* one boundary's shown content, after the other.                          *)
 RECURSIVE Replayed(_, _, _, _, _)
 Replayed(old, new, path, parentFirst, held) ==
     LET node == new[path]
@@ -100,17 +104,41 @@ Replayed(old, new, path, parentFirst, held) ==
         mine == IF replay THEN <<path>> ELSE <<>>
     IN IF parentFirst THEN mine \o below ELSE below \o mine
 
+\* What React 19 replays one at a time, each as the paths it starts from.
+\* A boundary's content, and its fallback, each come as one.
+RECURSIVE Groups(_, _, _)
+Groups(old, new, path) ==
+    IF path \notin DOMAIN old \/ old[path].gen # new[path].gen THEN << <<path>> >>
+    ELSE LET node == new[path]
+             placed(c) == c \notin DOMAIN old \/ old[c].gen # new[c].gen
+             again(c) == ~placed(c) /\ old[c].hidden /\ ~new[c].hidden
+             below(cs) == Concat([n \in 1..Len(cs) |-> Groups(old, new, cs[n])])
+             together(cs) ==
+                 LET mine == SelectSeq(cs, LAMBDA c : placed(c) \/ again(c))
+                 IN (IF mine = <<>> THEN <<>> ELSE <<mine>>)
+                    \o below(SelectSeq(cs, LAMBDA c : ~placed(c) /\ ~again(c)))
+         IN IF node.type # "$suspense" THEN below(node.kids)
+            \* A boundary that was there does not have a new fallback replayed.
+            ELSE together(node.content)
+                 \o below(SelectSeq(node.fallback, LAMBDA c : ~placed(c)))
+
 StrictOps(old, new) ==
     LET Ops(paths, kind, run) ==
             Concat([n \in 1..Len(paths) |->
                 FxOps(paths[n], new[paths[n]], kind, run,
                       \* React 18 does not replay ref callbacks.
-                      LAMBDA f : ReactMajor >= 19 \/ f.ref = "",
+                      LAMBDA f : ReactMajor >= 19 \/ ~IsRef(f),
                       LAMBDA f : f.ctx, LAMBDA f : f.deps)])
-        down == Replayed(old, new, RootPath, ReactMajor >= 19, FALSE)
-        up == Replayed(old, new, RootPath, FALSE, FALSE)
-    IN Ops(down, "layout", "cleanup") \o Ops(down, "passive", "cleanup")
-       \o Ops(up, "layout", "setup") \o Ops(up, "passive", "setup")
+        Replay(roots) ==
+            LET Under(parentFirst) ==
+                    Concat([n \in 1..Len(roots) |->
+                        Replayed(old, new, roots[n], parentFirst, roots[n] # RootPath)])
+                down == Under(ReactMajor >= 19)
+                up == Under(FALSE)
+            IN Ops(down, "layout", "cleanup") \o Ops(down, "passive", "cleanup")
+               \o Ops(up, "layout", "setup") \o Ops(up, "passive", "setup")
+        groups == IF ReactMajor = 18 THEN << <<RootPath>> >> ELSE Groups(old, new, RootPath)
+    IN Concat([n \in 1..Len(groups) |-> Replay(groups[n])])
 
 ----------------------------------------------------------------------------
 (* Running effects and handlers *)
@@ -145,11 +173,34 @@ WriteRef(refs, u) == Put(refs, u.to, Put(RefsOf(refs, u.to), u.hook, u.arg))
 Call(s, type, action, ctx) ==
     Do(type, action, ctx @@ [refs |-> RefsOf(s.refs, ctx.self)], s.world)
 
+(* The instances whose external store now gives another snapshot than the  *)
+(* one they rendered get an urgent render.                                 *)
+Stale(node, world) ==
+    /\ node.type \notin {"$suspense", "$host", "$provider"}
+    /\ LET init == InitState(node.type, node.el.props)
+       IN /\ "$hooks" \in DOMAIN init
+          /\ \E i \in DOMAIN init["$hooks"] :
+                LET h == init["$hooks"][i]
+                IN /\ h.kind = "store"
+                   /\ Apply(h.name, world, node.el.props) # node.state[h.name]
+
+Force(self) ==
+    [to |-> self, hook |-> "$store", fn |-> "$force", arg |-> 0, trans |-> FALSE,
+     lane |-> "sync"]
+
+Notify(t, world) ==
+    [p \in DOMAIN t |->
+        LET f == Force([path |-> p, gen |-> t[p].gen])
+        IN IF Stale(t[p], world) /\ \A n \in DOMAIN t[p].q : t[p].q[n] # f
+           THEN [t[p] EXCEPT !.q = Append(@, f)]
+           ELSE t[p]]
+
 \* What a Result does to the state s = [tree, world, tasks, refs, log].
 \* A ref outlives its instance: a late task can still read it.
 Absorb(s, result, type, ctx, lane) ==
-    [s EXCEPT !.world = result.world,
-              !.tree = EnqueueAll(@, SelectSeq(result.updates, LAMBDA u : u.fn # "$ref"), lane),
+    LET queued == EnqueueAll(s.tree, SelectSeq(result.updates, LAMBDA u : u.fn # "$ref"), lane)
+    IN [s EXCEPT !.world = result.world,
+              !.tree = IF result.world = s.world THEN queued ELSE Notify(queued, result.world),
               !.refs = FoldSeq(WriteRef, @, SelectSeq(result.updates, LAMBDA u : u.fn = "$ref")),
               !.tasks = SelectSeq(@, LAMBDA t :
                             ~(/\ t.ctx.self = ctx.self
@@ -157,16 +208,17 @@ Absorb(s, result, type, ctx, lane) ==
                         \o Tasks(ctx, type, result.tasks)]
 
 Phase(op) ==
-    CASE op.ref # "" /\ op.run = "setup" -> "R+"
-      [] op.ref # "" /\ op.run = "cleanup" -> "R-"
-      [] op.ref = "" /\ op.kind = "layout" /\ op.run = "setup" -> "L+"
-      [] op.ref = "" /\ op.kind = "layout" /\ op.run = "cleanup" -> "L-"
+    CASE IsRef(op) /\ op.run = "setup" -> "R+"
+      [] IsRef(op) /\ op.run = "cleanup" -> "R-"
+      [] ~IsRef(op) /\ op.kind = "layout" /\ op.run = "setup" -> "L+"
+      [] ~IsRef(op) /\ op.kind = "layout" /\ op.run = "cleanup" -> "L-"
       [] op.kind = "passive" /\ op.run = "setup" -> "P+"
       [] op.kind = "passive" /\ op.run = "cleanup" -> "P-"
 
 RunOp(s, op, lane) ==
     IF op.run = "renders" THEN [s EXCEPT !.log = @ \o op.log]
-    ELSE LET result == Call(s, op.type, <<op.run, op.id>>, op.ctx)
+    ELSE LET result == IF op.tag = "store" THEN Nothing(s.world)
+                       ELSE Call(s, op.type, <<op.run, op.id>>, op.ctx)
              entry == [e |-> Phase(op), c |-> op.type, k |-> op.key, id |-> op.id,
                        d |-> op.deps]
          IN Absorb([s EXCEPT !.log = Trail(@, entry)], result, op.type, op.ctx, lane)

@@ -230,7 +230,7 @@ Extend `React` and give a value to each constant in the `.cfg` file.
 | `Render(type, props, state, world)` | `Output(children, effects, events)`, or `Suspend` |
 | `InitState(type, props)` | a record with one field for each `useState` and `useReducer`, with `WithHooks` for the other hooks |
 | `Do(type, action, ctx, world)` | what an effect, cleanup, handler or finished task does |
-| `Apply(fn, value, arg)` | your functional updaters and reducers; `NoUpdaters` if none |
+| `Apply(fn, value, arg)` | your functional updaters, reducers, memos and snapshots; `NoUpdaters` if none |
 | `Env(world)` | changes the world makes by itself; `NoEnv` if none |
 
 `Do` gets an `action` that is `<<"setup", id>>`, `<<"cleanup", id>>`,
@@ -280,6 +280,16 @@ fields, so a list that misses `query` leaves `shown` stale, as in React.
 For context, `Provider(context, value, children)` is an element, and a consumer
 declares `UseContext(name, context, default)` next to its memos.
 
+For an external store, declare `UseSyncExternalStore(name, deps)` there too.
+`Apply(name, world, props)` is its `getSnapshot`, and `deps` are those of the
+`useCallback` around `subscribe`. React does the subscribing, so `Do` is not
+called for it.
+
+While a transition renders, the world can change between two components, as an
+`Env` result. A component that reads `world` in `Render` can then show another
+value than one rendered before it. One that uses a store cannot: React renders
+again.
+
 Values
 in TLA+ have no identity: for a prop that is a new object or function on every
 render, leave `Memo` off the element.
@@ -309,6 +319,7 @@ component that remounts or refetches for ever needs
 * StrictMode: double render and replayed effects.
 * `useRef`, and ref callbacks on DOM elements, with their cleanups. `Render`
   cannot read a ref.
+* `useSyncExternalStore`, and tearing while a transition renders.
 * Suspense: fallbacks, hidden content, transitions that wait.
 
 Where 18 and 19 differ, `ReactMajor` chooses: 19 renders a click's update
@@ -316,11 +327,11 @@ together with a pending default one, pre-renders siblings after showing a
 fallback, and replays StrictMode effects in another order and on content that
 Suspense shows again.
 
-Not modelled:
-`useSyncExternalStore`, `useDeferredValue`, `useTransition`'s `isPending` (set it
-with your own two updates), actions, error boundaries, class components,
-server rendering. A transition renders in one step, so a store that changes
-while React is part-way through a render (tearing) is not covered.
+Not modelled: `useDeferredValue`, `useTransition`'s `isPending` (set it with
+your own two updates), actions, error boundaries, class components and server
+rendering. The world does not change while React renders inside a Suspense
+boundary or retries one. A store that changes and changes back within one
+handler renders its subscribers once more in React, and not in the model.
 
 ## How the models are checked
 

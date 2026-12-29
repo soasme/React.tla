@@ -19,7 +19,7 @@ NoState == [none |-> 0]
 Value(props, state, name) == IF Has(state, name) THEN state[name] ELSE props[name]
 
 ScnRoot == Element(S.root, NoProps)
-ScnWorld == [ready |-> {}]
+ScnWorld == [ready |-> {}, stores |-> Opt(S, "stores", NoState)]
 \* reducers: hook |-> <<reducer, initial>>, a useReducer.
 Reducers(c) == Opt(Type(c), "reducers", NoState)
 \* memos: <<name, deps, sum>>, a useMemo of the sum of the values named in sum.
@@ -38,7 +38,12 @@ ScnInitState(c, props) ==
         uses == Opt(Type(c), "uses", <<>>)
         contexts == [i \in DOMAIN uses |->
                         UseContext(uses[i][1], uses[i][2], S.contexts[uses[i][2]])]
-    IN IF contexts \o memos = <<>> THEN plain ELSE WithHooks(plain, contexts \o memos)
+        \* stores: <<field, store, deps>>, a useSyncExternalStore.
+        stores == Opt(Type(c), "stores", <<>>)
+        external == [i \in DOMAIN stores |->
+                        UseSyncExternalStore(stores[i][1], stores[i][3])]
+        hooks == contexts \o external \o memos
+    IN IF hooks = <<>> THEN plain ELSE WithHooks(plain, hooks)
 
 Deps(names, props, state) == [i \in 1..Len(names) |-> Value(props, state, names[i])]
 
@@ -98,7 +103,11 @@ ScnRender(c, props, state, w) ==
     ELSE LET d == Type(c)
              fx == Opt(d, "effects", <<>>)
              events == Opt(d, "events", <<>>)
-         IN Output(Children(c, props, state),
+             \* reads: <<field, store>>, read from the world while rendering.
+             reads == Opt(d, "reads", <<>>)
+             seen == [f \in {reads[i][1] : i \in DOMAIN reads} |->
+                         w.stores[reads[CHOOSE i \in DOMAIN reads : reads[i][1] = f][2]]]
+         IN Output(Children(c, props, IF reads = <<>> THEN state ELSE state @@ seen),
                    [i \in 1..Len(fx) |-> ToEffect(fx[i], props, state)],
                    {events[i][1] : i \in 1..Len(events)})
 
@@ -125,6 +134,7 @@ Act(c, result, actions, ctx, trans) ==
                                              Append(@, SetRef(ctx.self, a[2], a[3]))]
                   \* setHook(ref.current)
                   [] a[1] = "fromref" -> add(Set(ctx.self, a[2], ReadRef(ctx, a[3], 0)))
+                  [] a[1] = "store" -> [result EXCEPT !.world.stores[a[2]] = a[3]]
                   [] a[1] = "task" -> [result EXCEPT !.tasks = Append(@, Task(a[2], 0))]
                   [] a[1] = "transition" -> Act(c, result, a[2], ctx, TRUE)
          IN Act(c, next, Tail(actions), ctx, trans)
@@ -145,8 +155,13 @@ ScnDo(c, action, ctx, w) ==
         seen == IF action[1] = "task" THEN [w EXCEPT !.ready = @ \cup {action[2]}] ELSE w
     IN Act(c, Nothing(seen), actions, ctx, FALSE)
 
+AllStores == UNION {{Opt(Type(c), "stores", <<>>)[i] :
+                        i \in DOMAIN Opt(Type(c), "stores", <<>>)} : c \in DOMAIN S.components}
+
 ScnApply(fn, value, arg) ==
-    CASE \E m \in AllMemos : m[1] = fn ->
+    CASE \E s \in AllStores : s[1] = fn ->
+           value.stores[(CHOOSE s \in AllStores : s[1] = fn)[2]]
+      [] \E m \in AllMemos : m[1] = fn ->
            Sum((CHOOSE m \in AllMemos : m[1] = fn)[3], value, arg)
       [] fn = "add" -> value + arg
       [] fn = "mul" -> value * arg
@@ -182,6 +197,12 @@ Perform(a) ==
     \/ /\ Has(a, "unmount")
        /\ Unmount
 
+\* tear: the store changes while React renders, after the component it names.
+Torn(a) ==
+    LET t == a.tear
+    IN Tear(Nothing([world EXCEPT !.stores[t.store[1]] = t.store[2]]),
+            LAMBDA node : node.type = t.after[1] /\ node.key = t.after[2])
+
 (* step = <<the step being taken, its actions taken so far>>. screens has    *)
 (* what was shown as each step started.                                      *)
 Script ==
@@ -193,7 +214,15 @@ Script ==
     /\ screens' = IF step[2] = 0 THEN Append(screens, Shown) ELSE screens
 
 ScnInit == Init /\ step = <<0, 0>> /\ screens = <<>>
-ScnNext == \/ step[2] = 0 /\ Internal /\ UNCHANGED <<step, screens>>
+\* A step with `tear` is its event, then the render the store changes under.
+Tearing == step[1] > 0 /\ step[2] = 0 /\ Has(S.steps[step[1]], "tear")
+
+ScnNext == \/ /\ step[2] = 0 /\ Internal /\ UNCHANGED <<step, screens>>
+              \* The transition renders only as the script says.
+              /\ ~(Tearing /\ world.stores[S.steps[step[1]].tear.store[1]]
+                              # S.steps[step[1]].tear.store[2]
+                  /\ passive = <<>>)
+           \/ /\ Tearing /\ Torn(S.steps[step[1]]) /\ UNCHANGED <<step, screens>>
            \/ Script
 
 Report ==
