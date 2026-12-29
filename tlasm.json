@@ -321,6 +321,10 @@
     },
     {
       "spec": "examples/react-idle-timer/CrossTabFixed.tla"
+    },
+    {
+      "spec": "examples/radix-toast/RadixToast.tla",
+      "result": "safety failure"
     }
   ]
 }
