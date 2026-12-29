@@ -34,8 +34,8 @@ Op(run, path, node, fx, ctx, deps) ==
     [run |-> run, kind |-> fx.kind, id |-> fx.id, deps |-> deps, ctx |-> ctx,
      ref |-> fx.ref, path |-> path,
      \* A ref callback is the code of the component that rendered the element.
-     type |-> IF fx.ref THEN node.el.props.owner ELSE node.type,
-     key |-> IF fx.ref THEN node.el.props.key ELSE node.key]
+     type |-> IF fx.ref # "" THEN node.el.props.owner ELSE node.type,
+     key |-> IF fx.ref # "" THEN node.el.props.key ELSE node.key]
 
 FxOps(path, node, kind, run, Keep(_), Ctx(_), Deps(_)) ==
     LET mine == SelectSeq(node.fx, LAMBDA f : f.kind = kind /\ Keep(f))
@@ -105,7 +105,7 @@ StrictOps(old, new) ==
             Concat([n \in 1..Len(paths) |->
                 FxOps(paths[n], new[paths[n]], kind, run,
                       \* React 18 does not replay ref callbacks.
-                      LAMBDA f : ReactMajor >= 19 \/ ~f.ref,
+                      LAMBDA f : ReactMajor >= 19 \/ f.ref = "",
                       LAMBDA f : f.ctx, LAMBDA f : f.deps)])
         down == Replayed(old, new, RootPath, ReactMajor >= 19, FALSE)
         up == Replayed(old, new, RootPath, FALSE, FALSE)
@@ -157,10 +157,10 @@ Absorb(s, result, type, ctx, lane) ==
                         \o Tasks(ctx, type, result.tasks)]
 
 Phase(op) ==
-    CASE op.ref /\ op.run = "setup" -> "R+"
-      [] op.ref /\ op.run = "cleanup" -> "R-"
-      [] ~op.ref /\ op.kind = "layout" /\ op.run = "setup" -> "L+"
-      [] ~op.ref /\ op.kind = "layout" /\ op.run = "cleanup" -> "L-"
+    CASE op.ref # "" /\ op.run = "setup" -> "R+"
+      [] op.ref # "" /\ op.run = "cleanup" -> "R-"
+      [] op.ref = "" /\ op.kind = "layout" /\ op.run = "setup" -> "L+"
+      [] op.ref = "" /\ op.kind = "layout" /\ op.run = "cleanup" -> "L-"
       [] op.kind = "passive" /\ op.run = "setup" -> "P+"
       [] op.kind = "passive" /\ op.run = "cleanup" -> "P-"
 

@@ -59,7 +59,10 @@ Owned(element, owner) ==
     LET all(es) == [i \in DOMAIN es |-> Owned(es[i], owner)]
         below == [element EXCEPT !.children = all(@), !.fallback = all(@)]
     IN IF element.type # "$host" THEN below
-       ELSE [below EXCEPT !.props = [ref |-> @.ref] @@ owner]
+       ELSE IF Assert(ReactMajor >= 19 \/ element.props.ref.ref # "cleanup",
+                      "RefCallbackWithCleanup needs ReactMajor = 19: React 18 ignores the cleanup a ref callback returns")
+            THEN [below EXCEPT !.props = [ref |-> @.ref] @@ owner]
+            ELSE below
 
 \* The effects of a render: go marks those that commit has to run.
 Effects(old, effects, ctx) ==

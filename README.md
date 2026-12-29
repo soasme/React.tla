@@ -264,6 +264,8 @@ for one without a dependency array.
 `RefCallback(id, deps)` with the `deps` of its `useCallback`, or
 `EveryRender(RefCallback(id, <<>>))` for a function written inline. `Do` gets
 `<<"setup", id>>` when it attaches and `<<"cleanup", id>>` when it detaches.
+For a callback that returns a cleanup, use `RefCallbackWithCleanup`. That is
+React 19 only, and the check fails with a message under `ReactMajor = 18`.
 
 For properties: `Quiescent` (React has no work left), `Instances(type)`,
 `StateOf(p)`, `PropsOf(p)`, the variables `world`, `tasks` and `log`. A

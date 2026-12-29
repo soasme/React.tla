@@ -12,14 +12,28 @@ const tlc = process.argv[2] === '--tlc' ? resolve(process.argv[3]) : null;
 const library = `-DTLA-Library=${join(root, 'modules')}`;
 const exitStatus = { success: 0, 'assumption failure': 10, 'safety failure': 12 };
 
-let failed = 0;
-for (const { spec, result = 'success' } of JSON.parse(readFileSync(join(root, 'tlasm.json'))).models) {
+const check = (spec) => {
   const [cmd, args] = tlc
     ? ['java', [library, '-cp', tlc, 'tlc2.TLC', '-workers', '1', '-noGenerateSpecTE', '-metadir', join(root, 'build/states', basename(spec))]]
     : [process.env.MANYAN ?? 'manyan', [library, '-noGenerateSpecTE']];
-  const run = spawnSync(cmd, [...args, basename(spec)], { cwd: join(root, dirname(spec)), encoding: 'utf8', maxBuffer: 1 << 26 });
+  return spawnSync(cmd, [...args, basename(spec)], { cwd: join(root, dirname(spec)), encoding: 'utf8', maxBuffer: 1 << 26 });
+};
+
+let failed = 0;
+for (const { spec, result = 'success' } of JSON.parse(readFileSync(join(root, 'tlasm.json'))).models) {
+  const run = check(spec);
   const ok = run.status === exitStatus[result];
   console.log(`${ok ? 'ok  ' : 'FAIL'} ${spec} (${result})`);
+  if (!ok) {
+    failed++;
+    console.log(`exit ${run.status}\n${run.stdout}${run.stderr}`);
+  }
+}
+// What React 19 added must fail under ReactMajor = 18, and say why.
+for (const [spec, why] of [['React18RefCleanup', 'RefCallbackWithCleanup needs ReactMajor = 19']]) {
+  const run = check(`tests/models/${spec}.tla`);
+  const ok = run.status !== 0 && (run.stdout + run.stderr).includes(why);
+  console.log(`${ok ? 'ok  ' : 'FAIL'} ${spec} (${why})`);
   if (!ok) {
     failed++;
     console.log(`exit ${run.status}\n${run.stdout}${run.stderr}`);

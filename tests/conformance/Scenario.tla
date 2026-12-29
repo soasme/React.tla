@@ -31,8 +31,11 @@ Deps(names, props, state) == [i \in 1..Len(names) |-> Value(props, state, names[
 \* The ref callback `id` of component c.
 Callback(c, id, props, state) ==
     LET d == Type(c).callbacks[id]
-    IN IF Has(d, "deps") THEN RefCallback(id, Deps(d.deps, props, state))
-       ELSE EveryRender(RefCallback(id, <<>>))
+        deps == IF Has(d, "deps") THEN Deps(d.deps, props, state) ELSE <<>>
+        \* "returns": the callback returns its cleanup on React 19.
+        ref == IF Has(d, "returns") /\ ReactMajor >= 19
+               THEN RefCallbackWithCleanup(id, deps) ELSE RefCallback(id, deps)
+    IN IF Has(d, "deps") THEN ref ELSE EveryRender(ref)
 
 RECURSIVE ToElement(_, _, _, _)
 ToElements(c, seq, props, state) ==
