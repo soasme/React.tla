@@ -23,7 +23,7 @@ Needs Node 20+, Java for Manyan, Manyan 0.38.x (`pip install manyan`), and netwo
 ```sh
 cd examples/floating-ui
 manyan -add https://github.com/soasme/React.tla    # once; writes tlasm_modules/
-./run.sh                                            # the model checks, about 15 minutes
+./run.sh                                            # the model checks, about 7 minutes
 manyan -noGenerateSpecTE Hover.tla                  # one counterexample, exit status 12
 manyan -noGenerateSpecTE HoverFixed.tla             # no error
 npm install
