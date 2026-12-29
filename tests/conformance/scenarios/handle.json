@@ -46,6 +46,8 @@
     {"event": ["App", "", "peek"]},
     {"event": ["App", "", "bump"]},
     {"event": ["App", "", "load"]},
+    {"event": ["App", "", "bump"]},
+    {"event": ["App", "", "peek"]},
     {"task": true},
     {"event": ["App", "", "hide"]},
     {"event": ["App", "", "bump"]}
