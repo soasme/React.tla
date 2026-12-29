@@ -148,6 +148,10 @@
     },
     {
       "spec": "examples/sonner/SonnerHolds.tla"
+    },
+    {
+      "spec": "examples/vaul/DrawerRoot.tla",
+      "result": "safety failure"
     }
   ]
 }
