@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Model `forwardRef` and `useImperativeHandle` with `WithRef`, `ImperativeHandle` and `Invoke`.
+
 ## 0.2.0
 
 - Model `useReducer` with `Reduce`.
