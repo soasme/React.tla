@@ -166,6 +166,10 @@ function component(name) {
       }, deps);
       state[field] = React.useSyncExternalStore(subscribe, () => stores[store]);
     }
+    // useDeferredValue: [field, of, initial]. React 18 ignores the initial value.
+    for (const [field, of, ...initial] of c.deferred ?? []) {
+      state[field] = React.useDeferredValue(value(props, state, of), ...initial);
+    }
     // useMemo: the sum of the values named, computed again when a dep changes.
     for (const [memo, deps, sum] of c.memos ?? []) {
       state[memo] = React.useMemo(() => {

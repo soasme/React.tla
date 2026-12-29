@@ -42,7 +42,13 @@ ScnInitState(c, props) ==
         stores == Opt(Type(c), "stores", <<>>)
         external == [i \in DOMAIN stores |->
                         UseSyncExternalStore(stores[i][1], stores[i][3])]
-        hooks == contexts \o external \o memos
+        \* deferred: <<field, of>> or <<field, of, initial>>, a useDeferredValue.
+        lag == Opt(Type(c), "deferred", <<>>)
+        deferred == [i \in DOMAIN lag |->
+                        IF Len(lag[i]) = 3 /\ ReactMajor >= 19
+                        THEN UseDeferredValueFrom(lag[i][1], lag[i][2], lag[i][3])
+                        ELSE UseDeferredValue(lag[i][1], lag[i][2])]
+        hooks == contexts \o external \o deferred \o memos
     IN IF hooks = <<>> THEN plain ELSE WithHooks(plain, hooks)
 
 Deps(names, props, state) == [i \in 1..Len(names) |-> Value(props, state, names[i])]

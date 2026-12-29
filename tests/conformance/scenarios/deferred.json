@@ -1,0 +1,38 @@
+{
+  "about": "useDeferredValue lags an urgent update, keeps content that would suspend, and starts from React 19's initial value.",
+  "root": "App",
+  "components": {
+    "App": {
+      "state": {"n": 1, "m": 0, "v": 0},
+      "deferred": [["d", "n"], ["i", "n", 0], ["w", "v"]],
+      "events": [
+        ["n", [["add", "n", 1]]],
+        ["m", [["add", "m", 1]]],
+        ["slow", [["transition", [["add", "n", 1]]]]],
+        ["load", [["set", "v", 1], ["task", "data"]]]
+      ],
+      "effects": [
+        {"id": "l", "kind": "layout", "deps": ["d", "i"]},
+        {"id": "p", "kind": "passive", "deps": ["d", "i"]}
+      ],
+      "children": [
+        {"type": "Child", "memo": true, "props": [["v", "d"]]},
+        {"suspense": [{"type": "Data", "props": [["v", "w"]]}], "fallback": [{"type": "Spin"}]}
+      ]
+    },
+    "Child": {"effects": [{"id": "l", "kind": "layout", "deps": ["v"]}]},
+    "Data": {
+      "suspends": {"resource": "data", "when": ["v", 1]},
+      "effects": [{"id": "p", "kind": "passive", "deps": ["v"]}]
+    },
+    "Spin": {}
+  },
+  "steps": [
+    {"event": ["App", "", "n"]},
+    {"event": ["App", "", "m"]},
+    {"event": ["App", "", "slow"]},
+    {"event": ["App", "", "load"]},
+    {"event": ["App", "", "m"]},
+    {"task": true}
+  ]
+}
