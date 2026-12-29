@@ -40,7 +40,7 @@ Matches(path, element) ==
 
 NewNode(element, gen) ==
     [type |-> element.type, key |-> element.key, gen |-> gen, el |-> element,
-     state |-> EmptyFn, base |-> EmptyFn, deps |-> EmptyFn, q |-> <<>>, kids |-> <<>>,
+     state |-> EmptyFn, base |-> EmptyFn, deps |-> EmptyFn, q |-> <<>>, opt |-> <<>>, kids |-> <<>>,
      fx |-> <<>>, events |-> {}, hidden |-> FALSE, fresh |-> TRUE,
      reattach |-> FALSE, alt |-> FALSE, showing |-> "content",
      content |-> <<>>, fallback |-> <<>>]
@@ -95,7 +95,8 @@ Read(env, h) == IF h.context \in DOMAIN env THEN env[h.context] ELSE h.default
 
 Field(state, props, name) == IF name \in DOMAIN state THEN state[name] ELSE props[name]
 
-(* at holds what the render sees: env, world and lanes. In acc, run is the *)
+(* at holds what the render sees: env, world, lanes and the optimistic     *)
+(* updates in force. In acc, run is the                                    *)
 (* memos computed, and behind is whether a deferred value lags.            *)
 RECURSIVE Derive(_, _, _, _, _)
 Derive(hooks, props, old, at, acc) ==
@@ -105,6 +106,13 @@ Derive(hooks, props, old, at, acc) ==
              next ==
                 CASE h.kind = "store" -> put(Apply(h.name, at.world, props))
                   [] h.kind = "context" -> put(Read(at.env, h))
+                  [] h.kind = "optimistic" ->
+                       IF Assert(ReactMajor >= 19,
+                             "UseOptimistic needs ReactMajor = 19: React 18 has no useOptimistic")
+                       THEN put(FoldSeq(LAMBDA v, u :
+                                    IF u.hook = h.name THEN Apply(u.arg[1], v, u.arg[2]) ELSE v,
+                                    Field(acc.state, props, h.of), at.opt))
+                       ELSE acc
                   [] h.kind = "deferred" ->
                        IF h.initial # <<>>
                           /\ Assert(ReactMajor >= 19,
@@ -198,14 +206,19 @@ Component(acc, path, element, forced, lanes, stop) ==
         torn == ~mount /\ \E i \in DOMAIN hooks :
                     /\ hooks[i].kind = "store"
                     /\ Apply(hooks[i].name, acc.world, element.props) # old.state[hooks[i].name]
+        \* Optimistic updates hold until the transition around them renders.
+        opt == (IF "transition" \in lanes /\ "held" \notin lanes THEN <<>> ELSE old.opt)
+               \o SelectSeq(old.q, LAMBDA u : u.fn = "$optimistic" /\ u.lane \in lanes)
         \* A transition render brings a lagging deferred value up to date.
         caught == ~mount /\ "transition" \in lanes /\ \E i \in DOMAIN hooks :
                       /\ hooks[i].kind = "deferred"
                       /\ old.state[hooks[i].name] # Field(old.state, element.props, hooks[i].of)
-        need == \/ mount \/ changed \/ provided \/ torn \/ caught \/ element.props # old.el.props
+        need == \/ mount \/ changed \/ provided \/ torn \/ caught \/ (~mount /\ opt # old.opt)
+                \/ element.props # old.el.props
                 \/ forced /\ ~element.memo
         derived == Derive(hooks, element.props, old,
-                          [env |-> acc.env, world |-> acc.world, lanes |-> lanes],
+                          [env |-> acc.env, world |-> acc.world, lanes |-> lanes,
+                           opt |-> opt],
                           [state |-> P.state, deps |-> EmptyFn, run |-> <<>>,
                            behind |-> FALSE])
         state == IF need THEN derived.state ELSE P.state @@ old.state
@@ -225,7 +238,7 @@ Component(acc, path, element, forced, lanes, stop) ==
         catchUp == CatchUp(self)
         q == IF need /\ derived.behind /\ \A n \in DOMAIN P.queue : P.queue[n] # catchUp
              THEN Append(P.queue, catchUp) ELSE P.queue
-        node == [old EXCEPT !.el = element, !.state = state, !.base = P.base,
+        node == [old EXCEPT !.el = element, !.state = state, !.base = P.base, !.opt = opt,
                             !.deps = IF need THEN derived.deps ELSE @,
                             !.q = q, !.hidden = FALSE, !.fresh = FALSE,
                             !.reattach = reshown]

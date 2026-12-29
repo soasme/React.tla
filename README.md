@@ -249,6 +249,9 @@ returns one of these:
 | `Reduce(ctx.self, hook, reducer, action)` | `dispatch(action)` of `useReducer` |
 | `Transition(update)` | the update, inside `startTransition` |
 | `StartTransition(ctx.self, "isPending", updates)` | `startTransition` of `useTransition`; a sequence of updates |
+| `Action(name, arg)` | a task that is the rest of an async `startTransition` callback |
+| `AddOptimistic(ctx.self, name, reducer, arg)` | `addOptimistic(arg)`; React 19 |
+| `DispatchAction(ctx.self, name, "isPending", arg)` | the dispatch of `useActionState`; React 19 |
 | `Task(name, arg)` | a fetch or timer that finishes later, in any order |
 | `SetRef(ctx.self, name, value)` | `ref.current = value`, listed with the updates |
 
@@ -295,6 +298,21 @@ again.
 `of`. `UseDeferredValueFrom(name, of, initial)` passes `initialValue` too. That
 is React 19 only, and the check fails with a message under `ReactMajor = 18`.
 
+### Actions
+
+An async `startTransition` callback is `StartTransition` with the updates made
+before the `await`, and `Action(name, arg)` among the tasks for the rest. It
+works under both majors. React 19 holds every transition back while an action is
+in flight, and React 18 does not.
+
+`useOptimistic` and `useActionState` are React 19 only. Under
+`ReactMajor = 18` the check fails with a message, as React 18 has neither.
+`UseOptimistic(name, of)` shows the state or prop field `of`, changed by
+`AddOptimistic` until the transition around it renders. For `useActionState`,
+put `name` and `isPending` in `InitState` and call `DispatchAction`. When an
+action finishes, `Do` gets `<<"action", name, previous, arg>>` and returns the
+next state as `Set(ctx.self, name, next)`.
+
 Values
 in TLA+ have no identity: for a prop that is a new object or function on every
 render, leave `Memo` off the element.
@@ -325,6 +343,7 @@ component that remounts or refetches for ever needs
 * `useRef`, and ref callbacks on DOM elements, with their cleanups. `Render`
   cannot read a ref.
 * `useTransition`: `isPending` is a field of `InitState` that starts `FALSE`.
+* Actions: async transitions, `useOptimistic` and `useActionState`.
 * `useDeferredValue`: the lag, the catch-up render and React 19's initial value.
 * `useSyncExternalStore`, and tearing while a transition renders.
 * Suspense: fallbacks, hidden content, transitions that wait.
@@ -334,7 +353,7 @@ together with a pending default one, pre-renders siblings after showing a
 fallback, and replays StrictMode effects in another order and on content that
 Suspense shows again.
 
-Not modelled: actions, error boundaries, class components and server
+Not modelled: error boundaries, class components and server
 rendering. The world does not change while React renders inside a Suspense
 boundary or retries one. A store that changes and changes back within one
 handler renders its subscribers once more in React, and not in the model.

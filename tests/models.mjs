@@ -33,6 +33,8 @@ for (const { spec, result = 'success' } of JSON.parse(readFileSync(join(root, 't
 for (const [spec, why] of [
   ['React18RefCleanup', 'RefCallbackWithCleanup needs ReactMajor = 19'],
   ['React18Deferred', 'UseDeferredValueFrom needs ReactMajor = 19'],
+  ['React18Optimistic', 'UseOptimistic needs ReactMajor = 19'],
+  ['React18ActionState', 'DispatchAction needs ReactMajor = 19'],
 ]) {
   const run = check(`tests/models/${spec}.tla`);
   const ok = run.status !== 0 && (run.stdout + run.stderr).includes(why);

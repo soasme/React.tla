@@ -13,8 +13,9 @@ EXTENDS Integers, Sequences
 CONSTANT Apply(_, _, _)
 
 \* "$force" only makes the component render: an external store changed.
+\* "$optimistic" is kept by the render, not the state.
 ApplyUpdate(state, u) ==
-    IF u.fn = "$force" THEN state
+    IF u.fn \in {"$force", "$optimistic"} THEN state
     ELSE [state EXCEPT ![u.hook] =
               IF u.fn = "set" THEN u.arg ELSE Apply(u.fn, @, u.arg)]
 
