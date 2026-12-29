@@ -360,6 +360,13 @@
     },
     {
       "spec": "examples/radix-presence/PresenceFixed.tla"
+    },
+    {
+      "spec": "examples/dnd-kit/Dnd.tla",
+      "result": "safety failure"
+    },
+    {
+      "spec": "examples/dnd-kit/DndFixed.tla"
     }
   ]
 }
