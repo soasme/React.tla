@@ -136,6 +136,13 @@
       "spec": "examples/react-transition-group/TransitionGroup.tla"
     },
     {
+      "spec": "examples/valtio/ValtioSnapshot.tla"
+    },
+    {
+      "spec": "examples/valtio/ValtioSnapCache.tla",
+      "result": "safety failure"
+    },
+    {
       "spec": "examples/downshift/A11yStatus.tla",
       "result": "safety failure"
     },
