@@ -1,0 +1,34 @@
+{
+  "about": "useMemo computes again when a dep changes, else keeps its value, stale or not; StrictMode computes twice.",
+  "root": "App",
+  "components": {
+    "App": {
+      "state": {"a": 1, "b": 10},
+      "memos": [
+        ["total", ["a", "b"], ["a", "b"]],
+        ["stale", ["a"], ["a", "b"]],
+        ["once", [], ["a"]],
+        ["next", ["total"], ["total", "once"]]
+      ],
+      "events": [
+        ["a", [["add", "a", 1]]],
+        ["b", [["add", "b", 1]]],
+        ["same", [["add", "a", 0]]]
+      ],
+      "effects": [{"id": "p", "kind": "passive", "deps": ["total", "stale", "next"]}],
+      "children": [
+        {"type": "Child", "memo": true, "props": [["v", "stale"]]}
+      ]
+    },
+    "Child": {
+      "memos": [["double", ["v"], ["v", "v"]]]
+    }
+  },
+  "steps": [
+    {"event": ["App", "", "b"]},
+    {"event": ["App", "", "a"]},
+    {"event": ["App", "", "same"]},
+    {"event": ["App", "", "same"]},
+    {"event": ["App", "", "b"]}
+  ]
+}

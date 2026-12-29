@@ -36,7 +36,7 @@ Matches(path, element) == path \in DOMAIN tree /\ tree[path].type = element.type
 
 NewNode(element, gen) ==
     [type |-> element.type, key |-> element.key, gen |-> gen, el |-> element,
-     state |-> EmptyFn, base |-> EmptyFn, q |-> <<>>, kids |-> <<>>,
+     state |-> EmptyFn, base |-> EmptyFn, deps |-> EmptyFn, q |-> <<>>, kids |-> <<>>,
      fx |-> <<>>, events |-> {}, hidden |-> FALSE, fresh |-> TRUE,
      reattach |-> FALSE, alt |-> FALSE, showing |-> "content",
      content |-> <<>>, fallback |-> <<>>]
@@ -48,10 +48,6 @@ EmptyWalk == [nodes |-> EmptyFn, gens |-> gens, log |-> <<>>, pre |-> <<>>,
               susp |-> FALSE, abort |-> FALSE]
 
 Rendered(element) == [e |-> "render", c |-> element.type, k |-> element.key]
-
-RenderLog(acc, element) ==
-    [acc EXCEPT !.log = IF StrictMode THEN Trail(Trail(@, Rendered(element)), Rendered(element))
-                        ELSE Trail(@, Rendered(element))]
 
 \* Tell each DOM element which component rendered it.
 RECURSIVE Owned(_, _)
@@ -75,6 +71,37 @@ Effects(old, effects, ctx) ==
             oldDeps |-> IF old.fresh THEN e.deps ELSE old.fx[n].deps]]
 
 Quiet(fx) == [n \in DOMAIN fx |-> [fx[n] EXCEPT !.go = FALSE]]
+
+(* The hooks a render works out, added one by one to the queued state.     *)
+(* old is the committed instance; run is what was computed.                *)
+RECURSIVE Derive(_, _, _, _)
+Derive(hooks, props, old, acc) ==
+    IF hooks = <<>> THEN acc
+    ELSE LET h == Head(hooks)
+             deps == [i \in 1..Len(h.deps) |->
+                        IF h.deps[i] \in DOMAIN acc.state THEN acc.state[h.deps[i]]
+                        ELSE props[h.deps[i]]]
+             run == old.fresh \/ deps # old.deps[h.name]
+             value == IF run THEN Apply(h.name, acc.state, props) ELSE old.state[h.name]
+         IN Derive(Tail(hooks), props, old,
+                [state |-> (h.name :> value) @@ acc.state,
+                 deps |-> (h.name :> deps) @@ acc.deps,
+                 run |-> IF run THEN Append(acc.run, h.name) ELSE acc.run])
+
+(* The log of one render of a component. StrictMode calls it twice; React  *)
+(* 18 computes the memos in each call, React 19 computes each twice in the *)
+(* first call and reuses it in the second.                                 *)
+CallLog(element, memos) ==
+    LET call == <<Rendered(element)>>
+        ran(times) == [i \in 1..(Len(memos) * times) |->
+                          [e |-> "memo", c |-> element.type, k |-> element.key,
+                           id |-> memos[(i + times - 1) \div times]]]
+    IN IF ~StrictMode THEN call \o ran(1)
+       ELSE IF ReactMajor = 18 THEN call \o ran(1) \o call \o ran(1)
+       ELSE call \o ran(2) \o call
+
+RenderLog(acc, element, memos) ==
+    [acc EXCEPT !.log = IF Trace THEN @ \o CallLog(element, memos) ELSE @]
 
 RECURSIVE Walk(_, _, _, _, _, _)
 RECURSIVE Children(_, _, _, _, _, _, _)
@@ -112,28 +139,41 @@ Component(acc, path, element, forced, lanes, stop) ==
         gen == IF mount THEN (IF path \in DOMAIN acc.gens THEN acc.gens[path] ELSE 0) + 1
                ELSE tree[path].gen
         blank == NewNode(element, gen)
-        old == IF mount THEN [blank EXCEPT !.state = InitState(element.type, element.props),
-                                           !.base = InitState(element.type, element.props)]
+        init == InitState(element.type, element.props)
+        declared == "$hooks" \in DOMAIN init
+        hooks == IF declared THEN init["$hooks"] ELSE <<>>
+        queued == IF declared THEN [h \in DOMAIN init \ {"$hooks"} |-> init[h]] ELSE init
+        old == IF mount THEN [blank EXCEPT !.state = queued, !.base = queued]
                ELSE tree[path]
         P == Queue!Process(old.base, old.q, lanes)
         reshown == ~mount /\ old.hidden
-        changed == ~mount /\ P.state # old.state
+        changed == ~mount /\ \E h \in DOMAIN P.state : P.state[h] # old.state[h]
         need == \/ mount \/ changed \/ element.props # old.el.props
                 \/ forced /\ ~element.memo
+        derived == Derive(hooks, element.props, old,
+                          [state |-> P.state, deps |-> EmptyFn, run |-> <<>>])
+        state == IF need THEN derived.state ELSE P.state @@ old.state
         self == [path |-> path, gen |-> gen]
-        ctx == [self |-> self, props |-> element.props, state |-> P.state]
-        rendered == Render(element.type, element.props, P.state, world)
+        ctx == [self |-> self, props |-> element.props, state |-> state]
+        rendered == Render(element.type, element.props, state, world)
         owner == [owner |-> element.type, key |-> element.key, ctx |-> ctx]
         out == [rendered EXCEPT !.children =
                     [i \in DOMAIN @ |-> Owned(@[i], owner)]]
-        node == [old EXCEPT !.el = element, !.state = P.state, !.base = P.base,
+        node == [old EXCEPT !.el = element, !.state = state, !.base = P.base,
+                            !.deps = IF need THEN derived.deps ELSE @,
                             !.q = P.queue, !.hidden = FALSE, !.fresh = FALSE,
                             !.reattach = reshown]
         started == IF mount THEN [acc EXCEPT !.gens = Put(@, path, gen)] ELSE acc
     IN IF need THEN
            \* A render that suspends never gets to StrictMode's second call.
-           IF out.suspend THEN [started EXCEPT !.log = Trail(@, Rendered(element)), !.susp = TRUE]
-           ELSE LET below == Children(RenderLog(started, element), path, out.children,
+           IF out.suspend THEN
+               [started EXCEPT !.susp = TRUE,
+                    !.log = IF ~Trace THEN @ ELSE
+                        @ \o <<Rendered(element)>> \o
+                        [i \in DOMAIN derived.run |->
+                            [e |-> "memo", c |-> element.type, k |-> element.key,
+                             id |-> derived.run[i]]]]
+           ELSE LET below == Children(RenderLog(started, element, derived.run), path, out.children,
                                       TRUE, lanes, 1, stop)
                     done == [node EXCEPT
                                 !.fx = Effects(old, out.effects, ctx),
@@ -142,7 +182,7 @@ Component(acc, path, element, forced, lanes, stop) ==
                                 !.kids = ChildPaths(below, path, out.children, 1)]
                 IN [below EXCEPT !.nodes = Put(@, path, done)]
        ELSE LET \* An update that left the state as it was: render, then stop.
-                seen == IF P.processed THEN RenderLog(started, element) ELSE started
+                seen == IF P.processed THEN RenderLog(started, element, <<>>) ELSE started
                 below == FoldSeq(LAMBDA a, c : Bail(a, c, lanes, stop), seen, old.kids)
                 done == [node EXCEPT
                             !.fx = Quiet(@),

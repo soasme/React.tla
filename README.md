@@ -228,7 +228,7 @@ Extend `React` and give a value to each constant in the `.cfg` file.
 | `RootElement` | what `root.render()` gets: `Element(type, props)` |
 | `InitialWorld` | everything outside React: a server, a store |
 | `Render(type, props, state, world)` | `Output(children, effects, events)`, or `Suspend` |
-| `InitState(type, props)` | a record with one field for each `useState` and `useReducer` |
+| `InitState(type, props)` | a record with one field for each `useState` and `useReducer`, with `WithHooks` for the other hooks |
 | `Do(type, action, ctx, world)` | what an effect, cleanup, handler or finished task does |
 | `Apply(fn, value, arg)` | your functional updaters and reducers; `NoUpdaters` if none |
 | `Env(world)` | changes the world makes by itself; `NoEnv` if none |
@@ -267,6 +267,19 @@ for one without a dependency array.
 For a callback that returns a cleanup, use `RefCallbackWithCleanup`. That is
 React 19 only, and the check fails with a message under `ReactMajor = 18`.
 
+A `useMemo` goes in `InitState`, and its value is a field of the state that
+`Render` and `Do` read:
+
+```tla
+Hooks(type, props) ==
+    WithHooks([items |-> <<>>, query |-> ""], <<UseMemo("shown", <<"items">>)>>)
+```
+
+`Apply("shown", state, props)` computes it. The deps are names of state and prop
+fields, so a list that misses `query` leaves `shown` stale, as in React. Values
+in TLA+ have no identity: for a prop that is a new object or function on every
+render, leave `Memo` off the element.
+
 For properties: `Quiescent` (React has no work left), `Instances(type)`,
 `StateOf(p)`, `PropsOf(p)`, the variables `world`, `tasks` and `log`. A
 component that remounts or refetches for ever needs
@@ -284,6 +297,7 @@ component that remounts or refetches for ever needs
 * Priorities: clicks before other updates, transitions last, and the rebasing of
   their updates.
 * Reconciliation by type, position and key; `React.memo`.
+* `useMemo`: recomputed when a dependency changes, twice under StrictMode.
 * `useEffect` and `useLayoutEffect`: dependencies, cleanups, when passive
   effects flush.
 * StrictMode: double render and replayed effects.
@@ -296,7 +310,7 @@ together with a pending default one, pre-renders siblings after showing a
 fallback, and replays StrictMode effects in another order and on content that
 Suspense shows again.
 
-Not modelled: context, `useMemo`,
+Not modelled: context,
 `useSyncExternalStore`, `useDeferredValue`, `useTransition`'s `isPending` (set it
 with your own two updates), actions, error boundaries, class components,
 server rendering. A transition renders in one step, so a store that changes
