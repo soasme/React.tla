@@ -288,6 +288,19 @@
     },
     {
       "spec": "examples/notistack/NotistackFixed.tla"
+    },
+    {
+      "spec": "examples/react-redux/ReduxZombie.tla"
+    },
+    {
+      "spec": "examples/react-redux/ReduxSubscription.tla"
+    },
+    {
+      "spec": "examples/react-redux/ReduxSelector.tla",
+      "result": "safety failure"
+    },
+    {
+      "spec": "examples/react-redux/ReduxSelectorFixed.tla"
     }
   ]
 }
