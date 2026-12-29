@@ -51,7 +51,8 @@ const canonical = (v) => {
 const comparable = (log) => {
   if (!log.some((x) => x.e === 'recoverable')) return log;
   const from = log.findIndex((x) => x.e === 'hydrate');
-  return log.filter((x, i) => i < from || (x.e !== 'render' && x.e !== 'memo'));
+  const to = log.findIndex((x) => x.e === 'recoverable');
+  return log.filter((x, i) => i < from || i > to || (x.e !== 'render' && x.e !== 'memo'));
 };
 const key = (log) => JSON.stringify(canonical(comparable(log)));
 

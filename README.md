@@ -318,7 +318,8 @@ A render that returns `Throw` is a component that throws. The nearest class with
 the whole render once more. With no such class, the whole tree is removed. A
 render that throws is not in the log: development React 18 calls the component
 twice and production once. Errors thrown by effects, lifecycle methods and
-handlers are not modelled.
+handlers are not modelled. A boundary with only `componentDidCatch`, and a throw
+under `Hydrate`, fail the check with a message.
 
 ### Server rendering
 
@@ -349,6 +350,10 @@ in flight, and React 18 does not.
 put `name` and `isPending` in `InitState` and call `DispatchAction`. When an
 action finishes, `Do` gets `<<"action", name, previous, arg>>` and returns the
 next state as `Set(ctx.self, name, next)`.
+
+While an action is in flight, React 19 starts a transition render and gives it
+up inside `useTransition` or `useActionState`. The log has none of these
+attempts, as for components that call their hooks before anything else.
 
 Values
 in TLA+ have no identity: for a prop that is a new object or function on every

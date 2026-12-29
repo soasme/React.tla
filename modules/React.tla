@@ -154,7 +154,10 @@ LOCAL HydrateRoot ==
         differs == Renderer!Html(server.nodes, RootPath)
                        # Renderer!Html(first.nodes, RootPath)
         client == IF differs THEN Clean({"default"}) ELSE first
-    IN Commit([client EXCEPT
+    IN IF /\ server.errored \/ first.errored \/ client.errored
+          /\ Assert(FALSE, "A component that throws is not modelled under Hydrate")
+       THEN FALSE ELSE
+       Commit([client EXCEPT
                   !.mismatch = differs,
                   !.before = server.log \o <<[e |-> "hydrate", c |-> "", k |-> ""]>>],
               {"default"}, world)

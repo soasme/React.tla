@@ -34,8 +34,7 @@ ChildPath(path, element, i) == Append(path, Segment(element, i))
 \* The committed instance that an element at a path updates, if any. What
 \* was below a boundary that caught is not updated: it is removed.
 Matches(acc, path, element) ==
-    /\ \/ acc.failed = <<>> \/ Len(path) <= Len(acc.failed)
-       \/ SubSeq(path, 1, Len(acc.failed)) # acc.failed
+    /\ \A f \in acc.failed : Len(path) <= Len(f) \/ SubSeq(path, 1, Len(f)) # f
     /\ path \in DOMAIN tree
     /\ tree[path].type = element.type
     \* The providers of two contexts are two types.
@@ -59,8 +58,8 @@ EmptyWalk(world, cut) ==
      susp |-> FALSE, abort |-> FALSE, env |-> EmptyFn,
      world |-> world, cut |-> cut, order |-> <<>>, mark |-> 0,
      \* err: a component threw and nothing has caught it yet. errored: one
-     \* threw at all. failed: the boundary that is rendering its fallback.
-     err |-> FALSE, errored |-> FALSE, failed |-> <<>>,
+     \* threw at all. failed: the boundaries that are rendering fallbacks.
+     err |-> FALSE, errored |-> FALSE, failed |-> {},
      \* server: a render to HTML. snapshot: the world external stores give,
      \* which while hydrating is the server's.
      server |-> FALSE, snapshot |-> world,
@@ -233,7 +232,7 @@ Component(acc, path, element, forced, lanes, stop) ==
                       /\ hooks[i].kind = "deferred"
                       /\ old.state[hooks[i].name] # Field(old.state, element.props, hooks[i].of)
         \* A class renders for any setState, even one that changes nothing.
-        catching == acc.failed = path
+        catching == path \in acc.failed
         need == \/ catching \/ mount \/ changed \/ provided \/ torn \/ caught \/ (~mount /\ opt # old.opt)
                 \/ class /\ P.processed
                 \/ element.props # old.el.props
@@ -243,13 +242,14 @@ Component(acc, path, element, forced, lanes, stop) ==
                            opt |-> opt],
                           [state |-> P.state, deps |-> EmptyFn, run |-> <<>>,
                            behind |-> FALSE])
+        about == [type |-> element.type, props |-> element.props]
+        \* An error is one more update; getDerivedStateFromProps follows it.
+        next == IF catching THEN Apply("getDerivedStateFromError", P.state, about)
+                ELSE P.state
         state == IF ~need THEN P.state @@ old.state
-                 ELSE IF catching
-                 THEN Apply("getDerivedStateFromError", P.state,
-                            [type |-> element.type, props |-> element.props])
                  ELSE IF "getDerivedStateFromProps" \in methods
-                 THEN Apply("getDerivedStateFromProps", P.state,
-                            [type |-> element.type, props |-> element.props])
+                 THEN Apply("getDerivedStateFromProps", next, about)
+                 ELSE IF catching THEN next
                  ELSE derived.state
         \* shouldComponentUpdate: the instance takes the new props and state
         \* all the same, and does not render.
@@ -424,9 +424,13 @@ Caught(acc, path, element, forced, lanes, stop) ==
         init == InitState(element.type, element.props)
     IN IF ~first.err THEN [first EXCEPT !.err = acc.err]
        ELSE IF "$class" \notin DOMAIN init THEN first
+       ELSE IF /\ "componentDidCatch" \in init["$class"]
+               /\ "getDerivedStateFromError" \notin init["$class"]
+               /\ Assert(FALSE, "An error boundary needs getDerivedStateFromError: componentDidCatch alone is not modelled")
+       THEN first
        ELSE IF "getDerivedStateFromError" \notin init["$class"] THEN first
        ELSE LET second == Component([acc EXCEPT !.err = FALSE, !.errored = TRUE,
-                                                !.log = first.log, !.failed = path],
+                                                !.log = first.log, !.failed = @ \cup {path}],
                                     path, element, forced, lanes, stop)
             IN [second EXCEPT !.failed = acc.failed, !.err = acc.err \/ second.err]
 
