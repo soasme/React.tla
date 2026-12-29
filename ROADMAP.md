@@ -57,14 +57,13 @@ effects. Stars as of 2026-12-30.
 Done: usehooks-ts, zustand, react-hot-toast, use-debounce, swr, jotai and
 react-hook-form ([docs/bugs-found](docs/bugs-found/index.md)).
 
-In progress: sonner, react-transition-group.
+In progress: sonner, react-transition-group, valtio and
+react-intersection-observer.
 
 Queue, in order:
 
 | project | stars | what to check |
 |---|---|---|
-| [react-intersection-observer](https://github.com/thebuilder/react-intersection-observer) | 5,500 | observer attach and detach through ref callbacks |
-| [valtio](https://github.com/pmndrs/valtio) | 10,300 | proxy snapshots and `useSyncExternalStore` |
 | [ahooks](https://github.com/alibaba/hooks) `useRequest` | 15,000 | polling, retry, cancellation and stale responses |
 | [downshift](https://github.com/downshift-js/downshift) | 12,300 | reducer state, controlled props and focus events |
 | [react-dropzone](https://github.com/react-dropzone/react-dropzone) | 11,200 | async file reads and drag counters |
@@ -75,3 +74,5 @@ Queue, in order:
 | [react-infinite-scroll-component](https://github.com/ankeetmaini/react-infinite-scroll-component) | 3,100 | load triggers and repeated requests |
 | [react-idle-timer](https://github.com/SupremeTechnopriest/react-idle-timer) | 1,200 | timers, pause and cross-tab messages |
 | [notistack](https://github.com/iamhosseindhv/notistack) | 4,100 | queue, limits and auto-dismiss (check its license first) |
+| [react-textarea-autosize](https://github.com/Andarist/react-textarea-autosize) | 2,400 | resize in layout effects and window listeners |
+| [react-countdown](https://github.com/ndresx/react-countdown) | 800 | intervals, pause and restart through a ref |
