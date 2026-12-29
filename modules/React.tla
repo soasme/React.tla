@@ -47,6 +47,9 @@ LOCAL Renderer == INSTANCE ReactRender
 LOCAL Committer == INSTANCE ReactCommit
 
 LOCAL EmptyTree == [x \in {} |-> 0]
+LOCAL Hydrates == RootElement.type = "$hydrate"
+LOCAL Root == IF Hydrates THEN Head(RootElement.children) ELSE RootElement
+
 \* The path of the root element.
 RootPath == <<[k |-> "", i |-> 1]>>
 LOCAL Log(entries) == IF Trace THEN log \o entries ELSE log
@@ -83,12 +86,20 @@ LOCAL Commit(walk, lanes, w) ==
     IN IF walk.err THEN Fail(walk, lanes, w, entries) ELSE
     LET new == walk.nodes
         ops(kind) == (IF status = "new" THEN <<>> ELSE Committer!Cleanups(tree, new, RootPath, kind))
+        recoverable ==
+            IF ~walk.mismatch THEN <<>>
+            ELSE <<[run |-> "recoverable", type |-> new[RootPath].type,
+                    ctx |-> [self |-> [path |-> RootPath, gen |-> new[RootPath].gen],
+                             props |-> new[RootPath].el.props,
+                             state |-> new[RootPath].state]]>>
         layout == ops("layout") \o Committer!Setups(new, RootPath, "layout")
+                  \o recoverable
         later == ops("passive") \o Committer!Setups(new, RootPath, "passive")
                  \o (IF StrictMode THEN Committer!StrictOps(tree, new) ELSE <<>>)
                  \o (IF walk.pre = <<>> THEN <<>>
                      ELSE <<[run |-> "renders", log |-> walk.pre]>>)
-        s == Committer!RunOps(State(new, w, tasks, Log(entries)), layout, "sync")
+        s == Committer!RunOps(State(new, w, tasks, Log(walk.before \o entries)),
+                              layout, "sync")
     IN /\ tree' = Committer!Settle(s.tree)
        /\ world' = s.world
        /\ tasks' = s.tasks
@@ -101,7 +112,7 @@ LOCAL Commit(walk, lanes, w) ==
        /\ blocked' = FALSE
        /\ status' = "mounted"
 
-LOCAL Clean(lanes) == Renderer!RenderTree(RootElement, lanes, world, Renderer!NoCut)
+LOCAL Clean(lanes) == Renderer!RenderTree(Root, lanes, world, Renderer!NoCut)
 
 LOCAL DoRender(lanes) ==
     LET walk == Clean(lanes)
@@ -135,9 +146,22 @@ LOCAL TransitionReady ==
 
 LOCAL TransitionLanes == {"transition"} \cup (IF Held THEN {"held"} ELSE {})
 
+\* The server's render is logged, then "hydrate", then the client's.
+LOCAL HydrateRoot ==
+    LET serverWorld == RootElement.props.world
+        server == Renderer!ServerRender(Root, serverWorld)
+        first == Renderer!HydrationRender(Root, world, serverWorld)
+        differs == Renderer!Html(server.nodes, RootPath)
+                       # Renderer!Html(first.nodes, RootPath)
+        client == IF differs THEN Clean({"default"}) ELSE first
+    IN Commit([client EXCEPT
+                  !.mismatch = differs,
+                  !.before = server.log \o <<[e |-> "hydrate", c |-> "", k |-> ""]>>],
+              {"default"}, world)
+
 LOCAL Mount ==
     /\ status = "new"
-    /\ DoRender({"default"})
+    /\ IF Hydrates THEN HydrateRoot ELSE DoRender({"default"})
 
 \* The highest priority with work, rendered once no effects are pending.
 LOCAL RenderPending ==
@@ -195,8 +219,8 @@ Tear(result, At(_)) ==
           /\ \E n \in DOMAIN clean.order :
                 LET at == clean.order[n]
                     cut == [at |-> at, world |-> result.world]
-                    walk == Renderer!RenderTree(RootElement, TransitionLanes, world, cut)
-                    redo == Renderer!RenderTree(RootElement, TransitionLanes,
+                    walk == Renderer!RenderTree(Root, TransitionLanes, world, cut)
+                    redo == Renderer!RenderTree(Root, TransitionLanes,
                                                 result.world, Renderer!NoCut)
                     stale == \E p \in DOMAIN walk.nodes :
                                  Committer!Stale(walk.nodes[p], result.world)

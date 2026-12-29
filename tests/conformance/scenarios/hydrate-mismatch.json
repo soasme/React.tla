@@ -1,0 +1,153 @@
+{
+  "about": "Text that differs between the server and the client: React renders the root again.",
+  "root": "App",
+  "stores": {
+    "title": "client",
+    "online": "yes"
+  },
+  "server": {
+    "stores": {
+      "title": "server",
+      "online": "yes"
+    }
+  },
+  "components": {
+    "App": {
+      "state": {
+        "n": 0
+      },
+      "events": [
+        [
+          "inc",
+          [
+            [
+              "add",
+              "n",
+              1
+            ]
+          ]
+        ]
+      ],
+      "reads": [
+        [
+          "r",
+          "title"
+        ]
+      ],
+      "stores": [
+        [
+          "s",
+          "online",
+          []
+        ]
+      ],
+      "deferred": [
+        [
+          "d",
+          "n",
+          7
+        ]
+      ],
+      "effects": [
+        {
+          "id": "l",
+          "kind": "layout",
+          "deps": [
+            "s",
+            "n",
+            "d"
+          ]
+        },
+        {
+          "id": "p",
+          "kind": "passive",
+          "deps": [
+            "s",
+            "n"
+          ]
+        }
+      ],
+      "children": [
+        {
+          "type": "Title",
+          "props": [
+            [
+              "r",
+              "r"
+            ]
+          ]
+        },
+        {
+          "type": "Box"
+        },
+        {
+          "type": "Status",
+          "props": [
+            [
+              "s",
+              "s"
+            ]
+          ]
+        }
+      ]
+    },
+    "Title": {
+      "children": [
+        {
+          "text": "r"
+        }
+      ],
+      "effects": [
+        {
+          "id": "l",
+          "kind": "layout",
+          "deps": []
+        },
+        {
+          "id": "p",
+          "kind": "passive",
+          "deps": []
+        }
+      ]
+    },
+    "Box": {
+      "class": {
+        "didMount": [],
+        "willUnmount": []
+      },
+      "state": {}
+    },
+    "Status": {
+      "children": [
+        {
+          "text": "s"
+        }
+      ],
+      "effects": [
+        {
+          "id": "l",
+          "kind": "layout",
+          "deps": [
+            "s"
+          ]
+        }
+      ]
+    }
+  },
+  "steps": [
+    {
+      "event": [
+        "App",
+        "",
+        "inc"
+      ]
+    }
+  ],
+  "recovered": [
+    [
+      "store",
+      "online",
+      "recovered"
+    ]
+  ]
+}

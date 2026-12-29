@@ -46,7 +46,14 @@ const canonical = (v) => {
   }
   return v;
 };
-const key = (log) => JSON.stringify(canonical(log));
+// What React renders and throws away when hydration fails differs between
+// versions and builds, so after a mismatch the client's renders are left out.
+const comparable = (log) => {
+  if (!log.some((x) => x.e === 'recoverable')) return log;
+  const from = log.findIndex((x) => x.e === 'hydrate');
+  return log.filter((x, i) => i < from || (x.e !== 'render' && x.e !== 'memo'));
+};
+const key = (log) => JSON.stringify(canonical(comparable(log)));
 
 async function model(name, scenario, major, mode, checker) {
   const strict = mode === 'strict';

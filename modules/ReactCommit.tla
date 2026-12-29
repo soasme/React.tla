@@ -254,7 +254,7 @@ Call(s, type, action, ctx) ==
 (* The instances whose external store now gives another snapshot than the  *)
 (* one they rendered get an urgent render.                                 *)
 Stale(node, world) ==
-    /\ node.type \notin {"$suspense", "$host", "$provider"}
+    /\ node.type \notin {"$suspense", "$host", "$provider", "$text"}
     /\ LET init == InitState(node.type, node.el.props)
        IN /\ "$hooks" \in DOMAIN init
           /\ \E i \in DOMAIN init["$hooks"] :
@@ -317,7 +317,17 @@ RunClass(s, op, lane) ==
 
 RunOp(s, op, lane) ==
     IF op.run = "renders" THEN [s EXCEPT !.log = @ \o op.log]
+    ELSE IF op.run = "recoverable"
+    THEN Absorb([s EXCEPT !.log = Trail(@, [e |-> "recoverable", c |-> "", k |-> ""])],
+                Call(s, op.type, <<"recoverableError">>, op.ctx),
+                op.type, op.ctx, lane)
     ELSE IF op.tag \in {"class", "catch"} THEN RunClass(s, op, lane)
+    \* React checks the snapshot again when it subscribes: after hydration it
+    \* may differ from the server's.
+    ELSE IF op.tag = "store" /\ op.run = "setup"
+    THEN [s EXCEPT !.tree = Notify(@, s.world),
+                   !.log = Trail(@, [e |-> Phase(op), c |-> op.type, k |-> op.key,
+                                     id |-> op.id, d |-> op.deps])]
     ELSE LET result == IF op.tag = "store" THEN Nothing(s.world)
                        ELSE Call(s, op.type, <<op.run, op.id>>, op.ctx)
              entry == [e |-> Phase(op), c |-> op.type, k |-> op.key, id |-> op.id,
