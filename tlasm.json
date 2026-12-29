@@ -150,6 +150,52 @@
       "spec": "examples/sonner/SonnerHolds.tla"
     },
     {
+      "spec": "examples/downshift/A11yStatus.tla",
+      "result": "safety failure"
+    },
+    {
+      "spec": "examples/downshift/A11yStatusFixed.tla"
+    },
+    {
+      "spec": "examples/downshift/SelectTypeahead.tla",
+      "result": "safety failure"
+    },
+    {
+      "spec": "examples/downshift/SelectTypeaheadFixed.tla"
+    },
+    {
+      "spec": "examples/downshift/ComboboxHighlight.tla",
+      "result": "safety failure"
+    },
+    {
+      "spec": "examples/downshift/ComboboxHighlightFixed.tla"
+    },
+    {
+      "spec": "examples/downshift/ComboboxControlled.tla",
+      "result": "safety failure"
+    },
+    {
+      "spec": "examples/downshift/ComboboxControlledLenient.tla"
+    },
+    {
+      "spec": "examples/react-intersection-observer/UseInView.tla",
+      "result": "safety failure"
+    },
+    {
+      "spec": "examples/react-intersection-observer/UseInViewShared.tla",
+      "result": "safety failure"
+    },
+    {
+      "spec": "examples/react-intersection-observer/UseInViewFixed.tla"
+    },
+    {
+      "spec": "examples/react-intersection-observer/InViewClass.tla",
+      "result": "safety failure"
+    },
+    {
+      "spec": "examples/react-intersection-observer/InViewClassFixed.tla"
+    },
+    {
       "spec": "examples/react-dropzone/DropzoneDrag.tla",
       "result": "safety failure"
     },
