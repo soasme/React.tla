@@ -75,3 +75,13 @@ Queue, in order:
 | [notistack](https://github.com/iamhosseindhv/notistack) | 4,100 | queue, limits and auto-dismiss (check its license first) |
 | [react-textarea-autosize](https://github.com/Andarist/react-textarea-autosize) | 2,400 | resize in layout effects and window listeners |
 | [react-countdown](https://github.com/ndresx/react-countdown) | 800 | intervals, pause and restart through a ref |
+| [TanStack Query](https://github.com/TanStack/query) `useQuery` | 50,900 | refetch, retry, cache timers and stale results |
+| [Radix Presence](https://github.com/radix-ui/primitives) | 19,900 | unmounting after an animation ends |
+| [Radix Toast](https://github.com/radix-ui/primitives) | 19,900 | auto-dismiss, pause and resume |
+| [react-redux](https://github.com/reduxjs/react-redux) `useSelector` | 23,400 | subscription order and stale selections |
+| [dnd-kit](https://github.com/clauderic/dnd-kit) | 18,200 | sensor activation delays and listener cleanup |
+| [Motion](https://github.com/motiondivision/motion) `AnimatePresence` | 37,700 | exit order and children that come back while leaving |
+| [Floating UI](https://github.com/floating-ui/floating-ui) | 33,200 | hover delays and shared delay groups |
+| [Embla Carousel](https://github.com/davidjerleke/embla-carousel) | 8,700 | autoplay timers and re-initialisation |
+| [Headless UI](https://github.com/tailwindlabs/headlessui) `Transition` | 28,900 | nested transitions and interrupted ones |
+| [react-toastify](https://github.com/fkhadra/react-toastify) | 13,400 | queue, pause on blur and dismiss |

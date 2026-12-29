@@ -9,7 +9,7 @@ maintainer.
 |---|---|---|---|---|---|
 | The model does what React does | conformance checks that pass, of all | `node tests/conformance/run.mjs` (CI workflow `test`) | 243 of 243, 2026-12-29, 83dd52c, run 52542904384 | all (proposed) | 243 of 243, 100.0% |
 | Common hooks are modelled | hooks modelled, of the 18 listed below | "What is modelled" in README.md | 15 of 18, 2026-12-30 | 18 of 18 by 0.4.0 (proposed) | 15 of 18, 83.3% |
-| Real projects get checked | projects with a page in docs/bugs-found, of the 23 listed in ROADMAP.md | rows of docs/bugs-found/index.md | 15 of 23, 2026-12-30 | 23 of 23 (proposed) | 15 of 23, 65.2% |
+| Real projects get checked | projects with a page in docs/bugs-found, of the 33 listed in ROADMAP.md | rows of docs/bugs-found/index.md | 15 of 33, 2026-12-30 | 33 of 33 (proposed) | 15 of 33, 45.5% |
 | Reported bugs are real | bugs reproduced in real React, of the bugs reported | the "reproduced" column of docs/bugs-found/index.md | 63 of 63, 2026-12-30 | all (proposed) | 63 of 63, 100.0% |
 | Scans find what was not known | bugs not reported upstream, of the bugs reported | the "upstream status" column of docs/bugs-found/index.md; a bug an upstream issue or PR partly covers counts as reported, a merely related one does not | 38 of 63, 2026-12-30 | no target | 38 of 63, 60.3% |
 
