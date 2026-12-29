@@ -1,0 +1,12 @@
+{
+  "name": "formik-repro-react-18",
+  "private": true,
+  "type": "module",
+  "scripts": { "test": "node --test --test-force-exit --test-timeout=30000 ../repro.test.mjs" },
+  "dependencies": {
+    "react": "18.x",
+    "react-dom": "18.x",
+    "formik": "2.4.9",
+    "jsdom": "26.1.0"
+  }
+}
