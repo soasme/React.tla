@@ -248,6 +248,34 @@
       "spec": "examples/cmdk/CmdkControlledFixed.tla"
     },
     {
+      "spec": "examples/formik/Formik.tla",
+      "result": "safety failure"
+    },
+    {
+      "spec": "examples/formik/FormikFixed.tla"
+    },
+    {
+      "spec": "examples/react-infinite-scroll-component/Sentinel.tla",
+      "result": "safety failure"
+    },
+    {
+      "spec": "examples/react-infinite-scroll-component/SentinelFixed.tla"
+    },
+    {
+      "spec": "examples/react-infinite-scroll-component/PullRefresh.tla",
+      "result": "safety failure"
+    },
+    {
+      "spec": "examples/react-infinite-scroll-component/PullRefreshFixed.tla"
+    },
+    {
+      "spec": "examples/react-infinite-scroll-component/OnScroll.tla",
+      "result": "safety failure"
+    },
+    {
+      "spec": "examples/react-infinite-scroll-component/OnScrollFixed.tla"
+    },
+    {
       "spec": "examples/tanstack-query/TanstackQuery.tla",
       "result": "safety failure"
     },

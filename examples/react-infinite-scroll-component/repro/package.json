@@ -1,0 +1,11 @@
+{
+  "name": "react-infinite-scroll-component-repro",
+  "private": true,
+  "description": "Replays the counterexamples of ../Sentinel.tla, ../PullRefresh.tla and ../OnScroll.tla against react-infinite-scroll-component 7.2.1 in real React 18 and 19",
+  "scripts": {
+    "install:all": "npm ci --prefix react-18 && npm ci --prefix react-19",
+    "test:18": "cd react-18 && node --test --test-force-exit --test-timeout=60000 ../react-infinite-scroll-component.repro.test.mjs",
+    "test:19": "cd react-19 && node --test --test-force-exit --test-timeout=60000 ../react-infinite-scroll-component.repro.test.mjs",
+    "test": "npm run test:18 && npm run test:19"
+  }
+}

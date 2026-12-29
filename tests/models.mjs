@@ -1,5 +1,6 @@
 // Checks the models that tlasm.json lists, with Manyan, or with TLC:
 //   node tests/models.mjs [--tlc TLA2TOOLS.jar]
+// SHARD=2/2 checks every second model, so that CI can run the list in parts.
 // `manyan -test` does not find a package's own modules from another directory,
 // so this passes them as a library.
 import { spawnSync } from 'node:child_process';
@@ -19,8 +20,11 @@ const check = (spec) => {
   return spawnSync(cmd, [...args, basename(spec)], { cwd: join(root, dirname(spec)), encoding: 'utf8', maxBuffer: 1 << 26 });
 };
 
+const [shard, shards] = (process.env.SHARD || '1/1').split('/').map(Number);
+const listed = JSON.parse(readFileSync(join(root, 'tlasm.json'))).models;
+
 let failed = 0;
-for (const { spec, result = 'success' } of JSON.parse(readFileSync(join(root, 'tlasm.json'))).models) {
+for (const { spec, result = 'success' } of listed.filter((_, i) => i % shards === shard - 1)) {
   const run = check(spec);
   const ok = run.status === exitStatus[result];
   console.log(`${ok ? 'ok  ' : 'FAIL'} ${spec} (${result})`);
@@ -35,7 +39,7 @@ for (const [spec, why] of [
   ['React18Deferred', 'UseDeferredValueFrom needs ReactMajor = 19'],
   ['React18Optimistic', 'UseOptimistic needs ReactMajor = 19'],
   ['React18ActionState', 'DispatchAction needs ReactMajor = 19'],
-]) {
+].filter(() => shard === 1)) {
   const run = check(`tests/models/${spec}.tla`);
   const ok = run.status !== 0 && (run.stdout + run.stderr).includes(why);
   console.log(`${ok ? 'ok  ' : 'FAIL'} ${spec} (${why})`);
