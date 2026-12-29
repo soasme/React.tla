@@ -148,6 +148,34 @@
     },
     {
       "spec": "examples/sonner/SonnerHolds.tla"
+    },
+    {
+      "spec": "examples/downshift/A11yStatus.tla",
+      "result": "safety failure"
+    },
+    {
+      "spec": "examples/downshift/A11yStatusFixed.tla"
+    },
+    {
+      "spec": "examples/downshift/SelectTypeahead.tla",
+      "result": "safety failure"
+    },
+    {
+      "spec": "examples/downshift/SelectTypeaheadFixed.tla"
+    },
+    {
+      "spec": "examples/downshift/ComboboxHighlight.tla",
+      "result": "safety failure"
+    },
+    {
+      "spec": "examples/downshift/ComboboxHighlightFixed.tla"
+    },
+    {
+      "spec": "examples/downshift/ComboboxControlled.tla",
+      "result": "safety failure"
+    },
+    {
+      "spec": "examples/downshift/ComboboxControlledLenient.tla"
     }
   ]
 }
