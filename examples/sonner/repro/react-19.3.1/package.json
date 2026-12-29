@@ -1,0 +1,10 @@
+{
+  "name": "sonner-repro-react-19.3.1",
+  "private": true,
+  "dependencies": {
+    "jsdom": "26.1.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "sonner": "2.0.8"
+  }
+}

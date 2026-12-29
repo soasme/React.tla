@@ -143,6 +143,13 @@
       "result": "safety failure"
     },
     {
+      "spec": "examples/sonner/Sonner.tla",
+      "result": "safety failure"
+    },
+    {
+      "spec": "examples/sonner/SonnerHolds.tla"
+    },
+    {
       "spec": "examples/downshift/A11yStatus.tla",
       "result": "safety failure"
     },
