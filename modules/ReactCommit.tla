@@ -83,6 +83,8 @@ Setups(new, path, kind) ==
 (* React 18 unmounts them children first, React 19 parent first. React 19 *)
 (* also leaves alone the fallback of a boundary whose parent was there     *)
 (* already (held), even when the boundary itself is new.                   *)
+(* React 18 replays everything new at once, React 19 one new subtree, or   *)
+(* one boundary's shown content, after the other.                          *)
 RECURSIVE Replayed(_, _, _, _, _)
 Replayed(old, new, path, parentFirst, held) ==
     LET node == new[path]
@@ -97,15 +99,40 @@ Replayed(old, new, path, parentFirst, held) ==
         mine == IF replay THEN <<path>> ELSE <<>>
     IN IF parentFirst THEN mine \o below ELSE below \o mine
 
+\* What React 19 replays one at a time, each as the paths it starts from.
+\* A boundary's content, and its fallback, each come as one.
+RECURSIVE Groups(_, _, _)
+Groups(old, new, path) ==
+    IF path \notin DOMAIN old \/ old[path].gen # new[path].gen THEN << <<path>> >>
+    ELSE LET node == new[path]
+             placed(c) == c \notin DOMAIN old \/ old[c].gen # new[c].gen
+             again(c) == ~placed(c) /\ old[c].hidden /\ ~new[c].hidden
+             below(cs) == Concat([n \in 1..Len(cs) |-> Groups(old, new, cs[n])])
+             together(cs) ==
+                 LET mine == SelectSeq(cs, LAMBDA c : placed(c) \/ again(c))
+                 IN (IF mine = <<>> THEN <<>> ELSE <<mine>>)
+                    \o below(SelectSeq(cs, LAMBDA c : ~placed(c) /\ ~again(c)))
+         IN IF node.type # "$suspense" THEN below(node.kids)
+            \* A boundary that was there does not have a new fallback replayed.
+            ELSE together(node.content)
+                 \o below(SelectSeq(node.fallback, LAMBDA c : ~placed(c)))
+
 StrictOps(old, new) ==
     LET Ops(paths, kind, run) ==
             Concat([n \in 1..Len(paths) |->
-                FxOps(paths[n], new[paths[n]], kind, run, LAMBDA f : TRUE,
+                FxOps(paths[n], new[paths[n]], kind, run,
+                      LAMBDA f : TRUE,
                       LAMBDA f : f.ctx, LAMBDA f : f.deps)])
-        down == Replayed(old, new, RootPath, ReactMajor >= 19, FALSE)
-        up == Replayed(old, new, RootPath, FALSE, FALSE)
-    IN Ops(down, "layout", "cleanup") \o Ops(down, "passive", "cleanup")
-       \o Ops(up, "layout", "setup") \o Ops(up, "passive", "setup")
+        Replay(roots) ==
+            LET Under(parentFirst) ==
+                    Concat([n \in 1..Len(roots) |->
+                        Replayed(old, new, roots[n], parentFirst, roots[n] # RootPath)])
+                down == Under(ReactMajor >= 19)
+                up == Under(FALSE)
+            IN Ops(down, "layout", "cleanup") \o Ops(down, "passive", "cleanup")
+               \o Ops(up, "layout", "setup") \o Ops(up, "passive", "setup")
+        groups == IF ReactMajor = 18 THEN << <<RootPath>> >> ELSE Groups(old, new, RootPath)
+    IN Concat([n \in 1..Len(groups) |-> Replay(groups[n])])
 
 ----------------------------------------------------------------------------
 (* Running effects and handlers *)

@@ -145,10 +145,13 @@ Boundary(acc, path, element, forced, lanes, stop) ==
         fresh == forced \/ element # old.el
         started == IF mount THEN [acc EXCEPT !.gens = Put(@, path, gen)] ELSE acc
         probe == [started EXCEPT !.susp = FALSE, !.log = <<>>, !.pre = <<>>]
-        \* Content is rendered again on every walk through a fallback.
+        \* A fallback's content is left alone until the boundary gets a new
+        \* element or there is a retry (lanes = {}).
+        idle == ~mount /\ old.showing = "fallback" /\ ~fresh /\ lanes # {}
         again == fresh \/ old.showing = "fallback"
         all == Children(probe, path, element.children, again, lanes, 1, FALSE)
-        first == IF ReactMajor = 18 THEN all
+        first == IF idle THEN [probe EXCEPT !.susp = TRUE]
+                 ELSE IF ReactMajor = 18 THEN all
                  ELSE Children(probe, path, element.children, again, lanes, 1, TRUE)
         shown == [old EXCEPT !.el = element, !.fresh = FALSE, !.hidden = FALSE]
     IN IF ~first.susp \/ first.abort THEN
@@ -172,7 +175,8 @@ Boundary(acc, path, element, forced, lanes, stop) ==
                node == [shown EXCEPT !.showing = "fallback", !.kids = kept \o others,
                                      !.content = kept, !.fallback = others]
                after == IF ReactMajor = 18 THEN <<>>
-                        ELSE IF mount \/ old.showing = "content" THEN all.log ELSE <<>>
+                        ELSE IF mount \/ old.showing = "content" \/ (~idle /\ lanes # {})
+                             THEN all.log ELSE <<>>
            IN [acc EXCEPT !.nodes = Put(spare.nodes, path, node),
                           !.gens = spare.gens,
                           !.log = @ \o first.log \o spare.log,

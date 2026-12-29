@@ -1,0 +1,15 @@
+{
+  "about": "Under StrictMode, React 19 replays each newly mounted subtree on its own.",
+  "root": "App",
+  "components": {
+    "App": {
+      "state": {"o": 0},
+      "events": [["open", [["set", "o", 1]]]],
+      "children": [{"type": "Item", "key": "a", "if": ["o", 1]}, {"type": "Item", "key": "b", "if": ["o", 1]}]
+    },
+    "Item": {
+      "effects": [{"id": "l", "kind": "layout"}, {"id": "p", "kind": "passive"}]
+    }
+  },
+  "steps": [{"event": ["App", "", "open"]}]
+}
