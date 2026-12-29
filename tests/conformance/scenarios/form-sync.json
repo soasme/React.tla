@@ -1,0 +1,15 @@
+{
+  "about": "A form's action that does not await: pending commits first, then the action's updates and the idle status together.",
+  "root": "App",
+  "versions": [19],
+  "components": {
+    "App": {
+      "state": {"n": 0},
+      "submits": [["f", [["add", "n", 1]]]],
+      "effects": [{"id": "p", "kind": "passive", "deps": ["n"]}],
+      "children": [{"form": "f", "children": [{"type": "Status", "props": [["n", "n"]]}]}]
+    },
+    "Status": {"statuses": ["s"], "effects": [{"id": "l", "kind": "layout", "deps": ["s", "n"]}]}
+  },
+  "steps": [{"submit": ["App", "", "f"]}, {"submit": ["App", "", "f"]}]
+}

@@ -178,7 +178,7 @@ Enqueue(t, u, lane) ==
              l == IF u.trans THEN "transition" ELSE lane
              queued == [to |-> u.to, hook |-> u.hook, fn |-> u.fn, arg |-> u.arg,
                         trans |-> u.trans, lane |-> l]
-             eager == u.eager /\ ~IsClass(node.type, node.el.props) /\ node.q = <<>> /\ ~node.alt
+             eager == u.eager /\ (node.type = "$form" \/ ~IsClass(node.type, node.el.props)) /\ node.q = <<>> /\ ~node.alt
                       /\ Queue!ApplyUpdate(node.state, queued) = node.state
          IN IF eager THEN t
             ELSE [t EXCEPT ![u.to.path].q = Append(@, queued)]
@@ -245,7 +245,7 @@ FinishAction(s, task, result) ==
 (* The instances whose external store now gives another snapshot than the  *)
 (* one they rendered get an urgent render.                                 *)
 Stale(node, world) ==
-    /\ node.type \notin {"$suspense", "$host", "$provider", "$text", "$portal"}
+    /\ node.type \notin {"$suspense", "$host", "$provider", "$text", "$portal", "$form"}
     /\ LET init == InitState(node.type, node.el.props)
        IN /\ "$hooks" \in DOMAIN init
           /\ \E i \in DOMAIN init["$hooks"] :

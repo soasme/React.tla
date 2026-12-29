@@ -1,0 +1,27 @@
+{
+  "about": "A form that unmounts while its action runs comes back idle.",
+  "root": "App",
+  "versions": [19],
+  "components": {
+    "App": {
+      "state": {"open": 1, "n": 0},
+      "events": [["toggle", [["mul", "open", -1]]]],
+      "children": [{"type": "Box", "if": ["open", 1]}, {"type": "Box", "if": ["open", -1], "key": "b"}]
+    },
+    "Box": {
+      "state": {"m": 0},
+      "tasks": [["save", [["add", "m", 10]]]],
+      "submits": [["f", [["add", "m", 1]], "save"]],
+      "children": [{"form": "f", "children": [{"type": "Status"}]}]
+    },
+    "Status": {"statuses": ["s"], "effects": [{"id": "p", "kind": "passive", "deps": ["s"]}]}
+  },
+  "steps": [
+    {"submit": ["Box", "", "f"]},
+    {"event": ["App", "", "toggle"]},
+    {"submit": ["Box", "b", "f"]},
+    {"task": true},
+    {"task": true},
+    {"event": ["App", "", "toggle"]}
+  ]
+}

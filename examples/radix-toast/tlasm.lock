@@ -1,0 +1,18 @@
+{
+  "tlasm": 1,
+  "requires": {
+    "React": {
+      "git": "https://github.com/soasme/React.tla",
+      "version": "^0.2.0"
+    }
+  },
+  "packages": {
+    "React": {
+      "git": "https://github.com/soasme/React.tla",
+      "commit": "b5f8a78e0dde40d831056166be42f2cb823e3338",
+      "tag": "v0.2.0",
+      "files": ["modules/React.tla","modules/ReactCommit.tla","modules/ReactElements.tla","modules/ReactQueue.tla","modules/ReactRender.tla"],
+      "hash": "sha256:a50726ecece84a3f794954892075d0ed13299e5ea97e82cb1eaec570dfaab252"
+    }
+  }
+}
