@@ -121,6 +121,14 @@ UseContext(name, context, default) ==
 \* gives another snapshot renders the component at once.
 UseSyncExternalStore(name, deps) == [kind |-> "store", name |-> name, deps |-> deps]
 
+(* useDeferredValue of the state or prop field `of`: an urgent render      *)
+(* keeps the old value, and a transition-priority render follows.          *)
+UseDeferredValue(name, of) == [kind |-> "deferred", name |-> name, of |-> of, initial |-> <<>>]
+\* With the initialValue argument, which the first render returns. React 19
+\* only: ReactMajor = 18 fails the check.
+UseDeferredValueFrom(name, of, initial) ==
+    [UseDeferredValue(name, of) EXCEPT !.initial = <<initial>>]
+
 ----------------------------------------------------------------------------
 (* What an effect, a cleanup or a handler does, returned by Do. *)
 

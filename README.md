@@ -290,6 +290,10 @@ While a transition renders, the world can change between two components, as an
 value than one rendered before it. One that uses a store cannot: React renders
 again.
 
+`UseDeferredValue(name, of)` is `useDeferredValue` of the state or prop field
+`of`. `UseDeferredValueFrom(name, of, initial)` passes `initialValue` too. That
+is React 19 only, and the check fails with a message under `ReactMajor = 18`.
+
 Values
 in TLA+ have no identity: for a prop that is a new object or function on every
 render, leave `Memo` off the element.
@@ -319,6 +323,7 @@ component that remounts or refetches for ever needs
 * StrictMode: double render and replayed effects.
 * `useRef`, and ref callbacks on DOM elements, with their cleanups. `Render`
   cannot read a ref.
+* `useDeferredValue`: the lag, the catch-up render and React 19's initial value.
 * `useSyncExternalStore`, and tearing while a transition renders.
 * Suspense: fallbacks, hidden content, transitions that wait.
 
@@ -327,7 +332,7 @@ together with a pending default one, pre-renders siblings after showing a
 fallback, and replays StrictMode effects in another order and on content that
 Suspense shows again.
 
-Not modelled: `useDeferredValue`, `useTransition`'s `isPending` (set it with
+Not modelled: `useTransition`'s `isPending` (set it with
 your own two updates), actions, error boundaries, class components and server
 rendering. The world does not change while React renders inside a Suspense
 boundary or retries one. A store that changes and changes back within one

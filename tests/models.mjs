@@ -30,7 +30,10 @@ for (const { spec, result = 'success' } of JSON.parse(readFileSync(join(root, 't
   }
 }
 // What React 19 added must fail under ReactMajor = 18, and say why.
-for (const [spec, why] of [['React18RefCleanup', 'RefCallbackWithCleanup needs ReactMajor = 19']]) {
+for (const [spec, why] of [
+  ['React18RefCleanup', 'RefCallbackWithCleanup needs ReactMajor = 19'],
+  ['React18Deferred', 'UseDeferredValueFrom needs ReactMajor = 19'],
+]) {
   const run = check(`tests/models/${spec}.tla`);
   const ok = run.status !== 0 && (run.stdout + run.stderr).includes(why);
   console.log(`${ok ? 'ok  ' : 'FAIL'} ${spec} (${why})`);

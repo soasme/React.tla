@@ -93,26 +93,43 @@ Quiet(fx) == [n \in DOMAIN fx |-> [fx[n] EXCEPT !.go = FALSE]]
 (* run is which memos were computed.                                       *)
 Read(env, h) == IF h.context \in DOMAIN env THEN env[h.context] ELSE h.default
 
-RECURSIVE Derive(_, _, _, _, _, _)
-Derive(hooks, props, old, env, world, acc) ==
+Field(state, props, name) == IF name \in DOMAIN state THEN state[name] ELSE props[name]
+
+(* at holds what the render sees: env, world and lanes. In acc, run is the *)
+(* memos computed, and behind is whether a deferred value lags.            *)
+RECURSIVE Derive(_, _, _, _, _)
+Derive(hooks, props, old, at, acc) ==
     IF hooks = <<>> THEN acc
-    ELSE IF Head(hooks).kind = "store" THEN
-        Derive(Tail(hooks), props, old, env, world,
-            [acc EXCEPT !.state =
-                (Head(hooks).name :> Apply(Head(hooks).name, world, props)) @@ @])
-    ELSE IF Head(hooks).kind = "context" THEN
-        Derive(Tail(hooks), props, old, env, world,
-            [acc EXCEPT !.state = (Head(hooks).name :> Read(env, Head(hooks))) @@ @])
     ELSE LET h == Head(hooks)
-             deps == [i \in 1..Len(h.deps) |->
-                        IF h.deps[i] \in DOMAIN acc.state THEN acc.state[h.deps[i]]
-                        ELSE props[h.deps[i]]]
-             run == old.fresh \/ deps # old.deps[h.name]
-             value == IF run THEN Apply(h.name, acc.state, props) ELSE old.state[h.name]
-         IN Derive(Tail(hooks), props, old, env, world,
-                [state |-> (h.name :> value) @@ acc.state,
-                 deps |-> (h.name :> deps) @@ acc.deps,
-                 run |-> IF run THEN Append(acc.run, h.name) ELSE acc.run])
+             put(value) == [acc EXCEPT !.state = (h.name :> value) @@ @]
+             next ==
+                CASE h.kind = "store" -> put(Apply(h.name, at.world, props))
+                  [] h.kind = "context" -> put(Read(at.env, h))
+                  [] h.kind = "deferred" ->
+                       IF h.initial # <<>>
+                          /\ Assert(ReactMajor >= 19,
+                               "UseDeferredValueFrom needs ReactMajor = 19: React 18 has no initialValue")
+                          /\ old.fresh
+                       THEN [put(h.initial[1]) EXCEPT
+                                !.behind = @ \/ h.initial[1] # Field(acc.state, props, h.of)]
+                       ELSE LET new == Field(acc.state, props, h.of)
+                                value == IF old.fresh \/ "transition" \in at.lanes THEN new
+                                         ELSE old.state[h.name]
+                            IN [put(value) EXCEPT !.behind = @ \/ value # new]
+                  [] h.kind = "memo" ->
+                       LET deps == [i \in 1..Len(h.deps) |-> Field(acc.state, props, h.deps[i])]
+                           run == old.fresh \/ deps # old.deps[h.name]
+                           value == IF run THEN Apply(h.name, acc.state, props)
+                                    ELSE old.state[h.name]
+                       IN [put(value) EXCEPT
+                              !.deps = (h.name :> deps) @@ @,
+                              !.run = IF run THEN Append(@, h.name) ELSE @]
+         IN Derive(Tail(hooks), props, old, at, next)
+
+\* The render a lagging deferred value asks for.
+CatchUp(self) ==
+    [to |-> self, hook |-> "$deferred", fn |-> "$force", arg |-> 0, trans |-> TRUE,
+     lane |-> "transition"]
 
 (* The log of one render of a component. StrictMode calls it twice; React  *)
 (* 18 computes the memos in each call, React 19 computes each twice in the *)
@@ -181,10 +198,16 @@ Component(acc, path, element, forced, lanes, stop) ==
         torn == ~mount /\ \E i \in DOMAIN hooks :
                     /\ hooks[i].kind = "store"
                     /\ Apply(hooks[i].name, acc.world, element.props) # old.state[hooks[i].name]
-        need == \/ mount \/ changed \/ provided \/ torn \/ element.props # old.el.props
+        \* A transition render brings a lagging deferred value up to date.
+        caught == ~mount /\ "transition" \in lanes /\ \E i \in DOMAIN hooks :
+                      /\ hooks[i].kind = "deferred"
+                      /\ old.state[hooks[i].name] # Field(old.state, element.props, hooks[i].of)
+        need == \/ mount \/ changed \/ provided \/ torn \/ caught \/ element.props # old.el.props
                 \/ forced /\ ~element.memo
-        derived == Derive(hooks, element.props, old, acc.env, acc.world,
-                          [state |-> P.state, deps |-> EmptyFn, run |-> <<>>])
+        derived == Derive(hooks, element.props, old,
+                          [env |-> acc.env, world |-> acc.world, lanes |-> lanes],
+                          [state |-> P.state, deps |-> EmptyFn, run |-> <<>>,
+                           behind |-> FALSE])
         state == IF need THEN derived.state ELSE P.state @@ old.state
         self == [path |-> path, gen |-> gen]
         ctx == [self |-> self, props |-> element.props, state |-> state]
@@ -199,9 +222,12 @@ Component(acc, path, element, forced, lanes, stop) ==
         owner == [owner |-> element.type, key |-> element.key, ctx |-> ctx]
         out == [rendered EXCEPT !.children =
                     [i \in DOMAIN @ |-> Owned(@[i], owner)]]
+        catchUp == CatchUp(self)
+        q == IF need /\ derived.behind /\ \A n \in DOMAIN P.queue : P.queue[n] # catchUp
+             THEN Append(P.queue, catchUp) ELSE P.queue
         node == [old EXCEPT !.el = element, !.state = state, !.base = P.base,
                             !.deps = IF need THEN derived.deps ELSE @,
-                            !.q = P.queue, !.hidden = FALSE, !.fresh = FALSE,
+                            !.q = q, !.hidden = FALSE, !.fresh = FALSE,
                             !.reattach = reshown]
         started == IF mount THEN [acc EXCEPT !.gens = Put(@, path, gen)] ELSE acc
     IN IF need THEN
