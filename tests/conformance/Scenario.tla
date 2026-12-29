@@ -110,6 +110,8 @@ ToElement(c, d, props, state) ==
     ELSE IF Has(d, "host") THEN
         Host(Callback(c, d.host, props, state),
              ToElements(c, Opt(d, "children", <<>>), props, state))
+    ELSE IF Has(d, "activity") THEN
+        Activity(Value(props, state, d.activity), ToElements(c, d.children, props, state))
     ELSE IF Has(d, "portal") THEN
         Portal(d.portal, ToElements(c, d.children, props, state))
     ELSE IF Has(d, "form") THEN
@@ -294,7 +296,8 @@ RECURSIVE Visible(_, _, _)
 Visible(p, in, want) ==
     IF tree[p].hidden THEN <<>>
     ELSE LET inside == IF tree[p].type = "$portal" THEN tree[p].key ELSE in
-         IN (IF tree[p].type \in {"$suspense", "$host", "$provider", "$text", "$portal", "$form"}
+         IN (IF tree[p].type \in {"$suspense", "$host", "$provider", "$text", "$portal", "$form",
+                                 "$activity"}
                 \/ inside # want
              THEN <<>>
              ELSE <<[c |-> tree[p].type, k |-> tree[p].key, s |-> tree[p].state]>>)

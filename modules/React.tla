@@ -139,12 +139,26 @@ LOCAL FlushPassive ==
 (* catch-up of a deferred value is not one.                                *)
 LOCAL Held == ReactMajor >= 19 /\ \E n \in DOMAIN tasks : tasks[n].action
 
+\* A hidden Activity has something to render.
+LOCAL HiddenWork ==
+    \E p \in DOMAIN tree :
+        /\ tree[p].type = "$activity" /\ ~tree[p].off
+        /\ tree[p].el.props.mode = "hidden"
+        /\ \/ tree[p].owed # ""
+           \/ \E c \in DOMAIN tree :
+                 /\ Renderer!Below(p, c)
+                 /\ \E n \in DOMAIN tree[c].q : tree[c].q[n].lane # "transition" \/ ~Held
+
 LOCAL TransitionReady ==
     /\ PendingLane(tree, "transition")
     /\ Held => \E p \in DOMAIN tree : ~tree[p].hidden /\ \E n \in DOMAIN tree[p].q :
                    tree[p].q[n].lane = "transition" /\ tree[p].q[n].hook = "$deferred"
 
 LOCAL TransitionLanes == {"transition"} \cup (IF Held THEN {"held"} ELSE {})
+
+(* What is hidden renders only when React has no other update pending, not *)
+(* even a transition that waits.                                           *)
+LOCAL HiddenLanes == {"offscreen"} \cup (IF Held THEN {"held"} ELSE {})
 
 \* The server's render is logged, then "hydrate", then the client's.
 LOCAL HydrateRoot ==
@@ -166,6 +180,24 @@ LOCAL Mount ==
     /\ status = "new"
     /\ IF Hydrates THEN HydrateRoot ELSE DoRender({"default"})
 
+\* Suspense retries when what its content waited for is there.
+LOCAL CanRetry ==
+    /\ status = "mounted"
+    /\ passive = <<>>
+    /\ \E p \in DOMAIN tree :
+          /\ tree[p].showing = "fallback"
+          /\ ~tree[p].hidden
+          /\ Clean({}).nodes[p].showing = "content"
+
+LOCAL Retry == CanRetry /\ DoRender({})
+
+LOCAL HiddenReady ==
+    /\ ~PendingLane(tree, "sync")
+    /\ ~PendingLane(tree, "default")
+    /\ ~PendingLane(tree, "transition")
+    /\ ~CanRetry
+    /\ HiddenWork
+
 \* The highest priority with work, rendered once no effects are pending.
 LOCAL RenderPending ==
     /\ status = "mounted"
@@ -181,17 +213,8 @@ LOCAL RenderPending ==
           /\ TransitionReady
           /\ ~blocked
           /\ DoRender(TransitionLanes)
-
-\* Suspense retries when what its content waited for is there.
-LOCAL CanRetry ==
-    /\ status = "mounted"
-    /\ passive = <<>>
-    /\ \E p \in DOMAIN tree :
-          /\ tree[p].showing = "fallback"
-          /\ ~tree[p].hidden
-          /\ Clean({}).nodes[p].showing = "content"
-
-LOCAL Retry == CanRetry /\ DoRender({})
+       \/ /\ HiddenReady
+          /\ DoRender(HiddenLanes)
 
 LOCAL Urgent == status = "mounted" /\ (PendingLane(tree, "sync") \/ (passive # <<>> /\ flushNow))
 
@@ -372,6 +395,7 @@ Quiescent ==
           /\ ~PendingLane(tree, "default")
           /\ TransitionReady => blocked
           /\ ~CanRetry
+          /\ ~HiddenReady
 
 \* Every mount and every task in flight makes a new state, so a component that
 \* remounts or refetches forever needs this as a CONSTRAINT.

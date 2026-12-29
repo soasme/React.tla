@@ -1,0 +1,69 @@
+{
+  "about": "Children added to Suspense content that stays shown are replayed by StrictMode one at a time.",
+  "root": "App",
+  "components": {
+    "App": {
+      "state": {
+        "o": 0
+      },
+      "events": [
+        [
+          "add",
+          [
+            [
+              "set",
+              "o",
+              1
+            ]
+          ]
+        ]
+      ],
+      "children": [
+        {
+          "suspense": [
+            {
+              "type": "Leaf",
+              "key": "a",
+              "if": [
+                "o",
+                1
+              ]
+            },
+            {
+              "type": "Leaf",
+              "key": "b",
+              "if": [
+                "o",
+                1
+              ]
+            }
+          ],
+          "fallback": []
+        }
+      ]
+    },
+    "Leaf": {
+      "effects": [
+        {
+          "id": "l",
+          "kind": "layout",
+          "deps": []
+        },
+        {
+          "id": "p",
+          "kind": "passive",
+          "deps": []
+        }
+      ]
+    }
+  },
+  "steps": [
+    {
+      "event": [
+        "App",
+        "",
+        "add"
+      ]
+    }
+  ]
+}

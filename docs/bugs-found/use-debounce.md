@@ -24,7 +24,7 @@ Result: **2 bugs, both reproduced on the published package in real React.**
 * React 18 and 19, StrictMode on and off, leading/trailing/maxWait sets including the
   throttle's `maxWait = wait`;
 * the hide and show of React 19's `<Activity>`, written by hand in `UseDebounceActivity.tla`, since React.tla
-  does not model `<Activity>` ([#32](https://github.com/soasme/React.tla/issues/32)).
+  did not model `<Activity>` then ([#32](https://github.com/soasme/React.tla/issues/32)).
 
 ## Invariants
 
@@ -128,7 +128,7 @@ No violation was dismissed as a model mistake after a failed repro.
 
 ## Gaps in React.tla
 
-* `<Activity>`: [#32](https://github.com/soasme/React.tla/issues/32) (existing).
+* `<Activity>`: [#32](https://github.com/soasme/React.tla/issues/32) (existing; modelled since).
 * Timers and a clock: [#38](https://github.com/soasme/React.tla/issues/38) (existing); here a `Task` that re-arms itself until due.
 * Render-phase side effects and refs written in `Render`: [#46](https://github.com/soasme/React.tla/issues/46) (new).
 * `Env` results cannot start tasks or write refs: [#47](https://github.com/soasme/React.tla/issues/47) (new).

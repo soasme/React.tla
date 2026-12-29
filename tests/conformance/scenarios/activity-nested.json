@@ -1,0 +1,234 @@
+{
+  "about": "Nested Activity: what an outer one shows again stays hidden under a hidden inner one, and children added while hidden mount without effects.",
+  "root": "App",
+  "versions": [
+    19
+  ],
+  "components": {
+    "App": {
+      "state": {
+        "a": "visible",
+        "b": "visible",
+        "o": 0
+      },
+      "events": [
+        [
+          "a-",
+          [
+            [
+              "set",
+              "a",
+              "hidden"
+            ]
+          ]
+        ],
+        [
+          "a+",
+          [
+            [
+              "set",
+              "a",
+              "visible"
+            ]
+          ]
+        ],
+        [
+          "b-",
+          [
+            [
+              "set",
+              "b",
+              "hidden"
+            ]
+          ]
+        ],
+        [
+          "b+",
+          [
+            [
+              "set",
+              "b",
+              "visible"
+            ]
+          ]
+        ],
+        [
+          "add",
+          [
+            [
+              "set",
+              "o",
+              1
+            ]
+          ]
+        ],
+        [
+          "drop",
+          [
+            [
+              "set",
+              "o",
+              0
+            ]
+          ]
+        ]
+      ],
+      "children": [
+        {
+          "activity": "a",
+          "children": [
+            {
+              "type": "Outer",
+              "props": [
+                [
+                  "b",
+                  "b"
+                ],
+                [
+                  "o",
+                  "o"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "type": "Side"
+        }
+      ]
+    },
+    "Outer": {
+      "effects": [
+        {
+          "id": "l",
+          "kind": "layout"
+        },
+        {
+          "id": "p",
+          "kind": "passive"
+        }
+      ],
+      "children": [
+        {
+          "activity": "b",
+          "children": [
+            {
+              "type": "Leaf",
+              "key": "in"
+            }
+          ]
+        },
+        {
+          "type": "Leaf",
+          "key": "out"
+        },
+        {
+          "type": "Leaf",
+          "key": "new",
+          "if": [
+            "o",
+            1
+          ]
+        }
+      ]
+    },
+    "Leaf": {
+      "effects": [
+        {
+          "id": "l",
+          "kind": "layout",
+          "deps": []
+        },
+        {
+          "id": "p",
+          "kind": "passive",
+          "deps": []
+        }
+      ]
+    },
+    "Side": {
+      "effects": [
+        {
+          "id": "l",
+          "kind": "layout"
+        },
+        {
+          "id": "p",
+          "kind": "passive"
+        }
+      ]
+    }
+  },
+  "steps": [
+    {
+      "event": [
+        "App",
+        "",
+        "b-"
+      ]
+    },
+    {
+      "event": [
+        "App",
+        "",
+        "a-"
+      ]
+    },
+    {
+      "event": [
+        "App",
+        "",
+        "add"
+      ]
+    },
+    {
+      "event": [
+        "App",
+        "",
+        "a+"
+      ]
+    },
+    {
+      "event": [
+        "App",
+        "",
+        "b+"
+      ]
+    },
+    {
+      "event": [
+        "App",
+        "",
+        "a-"
+      ]
+    },
+    {
+      "event": [
+        "App",
+        "",
+        "b-"
+      ]
+    },
+    {
+      "event": [
+        "App",
+        "",
+        "drop"
+      ]
+    },
+    {
+      "event": [
+        "App",
+        "",
+        "b+"
+      ]
+    },
+    {
+      "event": [
+        "App",
+        "",
+        "a+"
+      ]
+    }
+  ]
+}

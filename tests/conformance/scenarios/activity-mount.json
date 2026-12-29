@@ -1,0 +1,260 @@
+{
+  "about": "An Activity mounted hidden renders after the visible tree, sets nothing up until it is shown, and cleans nothing up when it is removed or unmounted while hidden.",
+  "root": "App",
+  "versions": [
+    19
+  ],
+  "components": {
+    "App": {
+      "state": {
+        "m": "hidden",
+        "o": 1,
+        "n": 0
+      },
+      "events": [
+        [
+          "show",
+          [
+            [
+              "set",
+              "m",
+              "visible"
+            ]
+          ]
+        ],
+        [
+          "hide",
+          [
+            [
+              "set",
+              "m",
+              "hidden"
+            ]
+          ]
+        ],
+        [
+          "remove",
+          [
+            [
+              "set",
+              "o",
+              0
+            ]
+          ]
+        ],
+        [
+          "add",
+          [
+            [
+              "set",
+              "o",
+              1
+            ]
+          ]
+        ],
+        [
+          "next",
+          [
+            [
+              "add",
+              "n",
+              1
+            ]
+          ]
+        ],
+        [
+          "add-hidden",
+          [
+            [
+              "set",
+              "o",
+              1
+            ],
+            [
+              "set",
+              "m",
+              "hidden"
+            ]
+          ]
+        ]
+      ],
+      "effects": [
+        {
+          "id": "l",
+          "kind": "layout",
+          "deps": [
+            "m",
+            "o",
+            "n"
+          ]
+        },
+        {
+          "id": "p",
+          "kind": "passive",
+          "deps": [
+            "m",
+            "o",
+            "n"
+          ]
+        }
+      ],
+      "children": [
+        {
+          "activity": "m",
+          "if": [
+            "o",
+            1
+          ],
+          "children": [
+            {
+              "type": "Panel",
+              "props": [
+                [
+                  "n",
+                  "n"
+                ]
+              ]
+            },
+            {
+              "host": "r"
+            },
+            {
+              "type": "Old"
+            }
+          ]
+        },
+        {
+          "type": "Side"
+        }
+      ],
+      "callbacks": {
+        "r": {
+          "deps": []
+        }
+      }
+    },
+    "Panel": {
+      "effects": [
+        {
+          "id": "l",
+          "kind": "layout",
+          "deps": [
+            "n"
+          ]
+        },
+        {
+          "id": "p",
+          "kind": "passive",
+          "deps": [
+            "n"
+          ]
+        }
+      ],
+      "children": [
+        {
+          "type": "Leaf"
+        }
+      ]
+    },
+    "Old": {
+      "class": {
+        "didMount": [],
+        "willUnmount": [],
+        "didUpdate": [
+          "x",
+          []
+        ]
+      },
+      "state": {
+        "x": 0
+      }
+    },
+    "Side": {
+      "effects": [
+        {
+          "id": "l",
+          "kind": "layout"
+        },
+        {
+          "id": "p",
+          "kind": "passive"
+        }
+      ]
+    },
+    "Leaf": {
+      "effects": [
+        {
+          "id": "l",
+          "kind": "layout",
+          "deps": []
+        },
+        {
+          "id": "p",
+          "kind": "passive",
+          "deps": []
+        }
+      ]
+    }
+  },
+  "steps": [
+    {
+      "event": [
+        "App",
+        "",
+        "next"
+      ]
+    },
+    {
+      "event": [
+        "App",
+        "",
+        "show"
+      ]
+    },
+    {
+      "event": [
+        "App",
+        "",
+        "hide"
+      ]
+    },
+    {
+      "event": [
+        "App",
+        "",
+        "remove"
+      ]
+    },
+    {
+      "event": [
+        "App",
+        "",
+        "add"
+      ]
+    },
+    {
+      "event": [
+        "App",
+        "",
+        "show"
+      ]
+    },
+    {
+      "event": [
+        "App",
+        "",
+        "remove"
+      ]
+    },
+    {
+      "event": [
+        "App",
+        "",
+        "add-hidden"
+      ]
+    },
+    {
+      "unmount": true
+    }
+  ]
+}

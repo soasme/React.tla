@@ -1,0 +1,192 @@
+{
+  "about": "A hidden tree does not render an update while an async action holds a transition back.",
+  "root": "App",
+  "versions": [
+    19
+  ],
+  "components": {
+    "App": {
+      "state": {
+        "m": "visible",
+        "v": 0,
+        "n": 0
+      },
+      "transitions": [
+        "busy"
+      ],
+      "tasks": [
+        [
+          "done",
+          [
+            [
+              "transition",
+              [
+                [
+                  "add",
+                  "n",
+                  1
+                ]
+              ]
+            ]
+          ]
+        ]
+      ],
+      "events": [
+        [
+          "hide",
+          [
+            [
+              "set",
+              "m",
+              "hidden"
+            ]
+          ]
+        ],
+        [
+          "show",
+          [
+            [
+              "set",
+              "m",
+              "visible"
+            ]
+          ]
+        ],
+        [
+          "act",
+          [
+            [
+              "async",
+              "busy",
+              [
+                [
+                  "add",
+                  "n",
+                  1
+                ]
+              ],
+              "done"
+            ]
+          ]
+        ]
+      ],
+      "children": [
+        {
+          "activity": "m",
+          "children": [
+            {
+              "type": "Panel"
+            }
+          ]
+        },
+        {
+          "type": "Side",
+          "props": [
+            [
+              "n",
+              "n"
+            ]
+          ]
+        }
+      ]
+    },
+    "Panel": {
+      "state": {
+        "k": 0
+      },
+      "events": [
+        [
+          "load",
+          [
+            [
+              "task",
+              "a"
+            ]
+          ]
+        ]
+      ],
+      "tasks": [
+        [
+          "a",
+          [
+            [
+              "add",
+              "k",
+              1
+            ]
+          ]
+        ]
+      ],
+      "effects": [
+        {
+          "id": "l",
+          "kind": "layout",
+          "deps": [
+            "k"
+          ]
+        },
+        {
+          "id": "p",
+          "kind": "passive",
+          "deps": [
+            "k"
+          ]
+        }
+      ]
+    },
+    "Side": {
+      "effects": [
+        {
+          "id": "l",
+          "kind": "layout",
+          "deps": [
+            "n"
+          ]
+        },
+        {
+          "id": "p",
+          "kind": "passive",
+          "deps": [
+            "n"
+          ]
+        }
+      ]
+    }
+  },
+  "steps": [
+    {
+      "event": [
+        "Panel",
+        "",
+        "load"
+      ]
+    },
+    {
+      "event": [
+        "App",
+        "",
+        "hide"
+      ]
+    },
+    {
+      "event": [
+        "App",
+        "",
+        "act"
+      ]
+    },
+    {
+      "task": true
+    },
+    {
+      "task": true
+    },
+    {
+      "event": [
+        "App",
+        "",
+        "show"
+      ]
+    }
+  ]
+}

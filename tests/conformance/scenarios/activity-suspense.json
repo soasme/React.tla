@@ -1,0 +1,134 @@
+{
+  "about": "Activity in Suspense content: StrictMode replays what is shown again only when the content also has something new, as React 19 looks no further.",
+  "root": "App",
+  "versions": [
+    19
+  ],
+  "components": {
+    "App": {
+      "state": {
+        "m": "visible",
+        "o": 0
+      },
+      "events": [
+        [
+          "hide",
+          [
+            [
+              "set",
+              "m",
+              "hidden"
+            ]
+          ]
+        ],
+        [
+          "show",
+          [
+            [
+              "set",
+              "m",
+              "visible"
+            ]
+          ]
+        ],
+        [
+          "show+add",
+          [
+            [
+              "set",
+              "m",
+              "visible"
+            ],
+            [
+              "set",
+              "o",
+              1
+            ]
+          ]
+        ],
+        [
+          "remove",
+          [
+            [
+              "set",
+              "o",
+              0
+            ]
+          ]
+        ]
+      ],
+      "children": [
+        {
+          "suspense": [
+            {
+              "activity": "m",
+              "children": [
+                {
+                  "type": "Leaf",
+                  "key": "a"
+                },
+                {
+                  "type": "Leaf",
+                  "key": "b"
+                }
+              ]
+            },
+            {
+              "type": "Leaf",
+              "key": "new",
+              "if": [
+                "o",
+                1
+              ]
+            }
+          ],
+          "fallback": []
+        }
+      ]
+    },
+    "Leaf": {
+      "effects": [
+        {
+          "id": "l",
+          "kind": "layout",
+          "deps": []
+        },
+        {
+          "id": "p",
+          "kind": "passive",
+          "deps": []
+        }
+      ]
+    }
+  },
+  "steps": [
+    {
+      "event": [
+        "App",
+        "",
+        "hide"
+      ]
+    },
+    {
+      "event": [
+        "App",
+        "",
+        "show"
+      ]
+    },
+    {
+      "event": [
+        "App",
+        "",
+        "hide"
+      ]
+    },
+    {
+      "event": [
+        "App",
+        "",
+        "show+add"
+      ]
+    }
+  ]
+}
