@@ -31,7 +31,7 @@ and each item is an issue with a pull request.
 * Events from the world to listeners ([#40](https://github.com/soasme/React.tla/issues/40)), object refs on host elements ([#41](https://github.com/soasme/React.tla/issues/41)), tasks before the first render ([#43](https://github.com/soasme/React.tla/issues/43)), render-phase writes ([#46](https://github.com/soasme/React.tla/issues/46)), `Env` results that start tasks and write refs ([#47](https://github.com/soasme/React.tla/issues/47)).
 * `useEffectEvent` ([#57](https://github.com/soasme/React.tla/issues/57)), `useInsertionEffect` ([#58](https://github.com/soasme/React.tla/issues/58)), `flushSync` ([#59](https://github.com/soasme/React.tla/issues/59)).
 * What the later scans showed: TLC and class state ([#68](https://github.com/soasme/React.tla/issues/68)), errors from handlers and writes ([#71](https://github.com/soasme/React.tla/issues/71)), updaters that call into the world ([#74](https://github.com/soasme/React.tla/issues/74)), timer order ([#75](https://github.com/soasme/React.tla/issues/75)), setters passed as props ([#76](https://github.com/soasme/React.tla/issues/76)).
-* Ref callbacks, effects and tasks closer to React: [#79](https://github.com/soasme/React.tla/issues/79), [#80](https://github.com/soasme/React.tla/issues/80), [#82](https://github.com/soasme/React.tla/issues/82), [#83](https://github.com/soasme/React.tla/issues/83), [#84](https://github.com/soasme/React.tla/issues/84), [#85](https://github.com/soasme/React.tla/issues/85), [#94](https://github.com/soasme/React.tla/issues/94).
+* Ref callbacks, effects and tasks closer to React: [#79](https://github.com/soasme/React.tla/issues/79), [#80](https://github.com/soasme/React.tla/issues/80), [#82](https://github.com/soasme/React.tla/issues/82), [#83](https://github.com/soasme/React.tla/issues/83), [#84](https://github.com/soasme/React.tla/issues/84), [#85](https://github.com/soasme/React.tla/issues/85), [#94](https://github.com/soasme/React.tla/issues/94), [#96](https://github.com/soasme/React.tla/issues/96), [#97](https://github.com/soasme/React.tla/issues/97), [#102](https://github.com/soasme/React.tla/issues/102), [#103](https://github.com/soasme/React.tla/issues/103), [#110](https://github.com/soasme/React.tla/issues/110), [#111](https://github.com/soasme/React.tla/issues/111).
 * Every example's models run in CI ([#60](https://github.com/soasme/React.tla/issues/60)).
 
 ### 0.5.0: async data, Suspense and the server
@@ -41,7 +41,7 @@ and each item is an issue with a pull request.
 * Suspense in a server render and streaming ([#61](https://github.com/soasme/React.tla/issues/61)).
 * Whether server components can be modelled ([#62](https://github.com/soasme/React.tla/issues/62)).
 * More of class components and the DOM: [#66](https://github.com/soasme/React.tla/issues/66), [#67](https://github.com/soasme/React.tla/issues/67), [#69](https://github.com/soasme/React.tla/issues/69).
-* Stores, refs, props and events: [#70](https://github.com/soasme/React.tla/issues/70), [#81](https://github.com/soasme/React.tla/issues/81), [#86](https://github.com/soasme/React.tla/issues/86), [#87](https://github.com/soasme/React.tla/issues/87), [#91](https://github.com/soasme/React.tla/issues/91), [#92](https://github.com/soasme/React.tla/issues/92).
+* Stores, refs, props and events: [#70](https://github.com/soasme/React.tla/issues/70), [#81](https://github.com/soasme/React.tla/issues/81), [#86](https://github.com/soasme/React.tla/issues/86), [#87](https://github.com/soasme/React.tla/issues/87), [#91](https://github.com/soasme/React.tla/issues/91), [#92](https://github.com/soasme/React.tla/issues/92), [#98](https://github.com/soasme/React.tla/issues/98), [#101](https://github.com/soasme/React.tla/issues/101), [#107](https://github.com/soasme/React.tla/issues/107), [#108](https://github.com/soasme/React.tla/issues/108).
 * A measure of what the skill produces ([#63](https://github.com/soasme/React.tla/issues/63)).
 
 ## Not planned
@@ -60,25 +60,19 @@ effects. Stars as of 2026-12-30.
 
 Done: usehooks-ts, zustand, react-hot-toast, use-debounce, swr, jotai,
 react-hook-form, react-transition-group, valtio, sonner, downshift, ahooks,
-react-intersection-observer, react-dropzone and vaul
+react-intersection-observer, react-dropzone, vaul, TanStack Virtual, cmdk,
+formik, react-infinite-scroll-component and TanStack Query
 ([docs/bugs-found](docs/bugs-found/index.md)).
 
-In progress: cmdk and TanStack Virtual.
+In progress: notistack, react-idle-timer, Radix Presence and react-redux.
 
 Queue, in order:
 
 | project | stars | what to check |
 |---|---|---|
-| [formik](https://github.com/jaredpalmer/formik) | 34,300 | async validation and submit races |
-| [react-infinite-scroll-component](https://github.com/ankeetmaini/react-infinite-scroll-component) | 3,100 | load triggers and repeated requests |
-| [react-idle-timer](https://github.com/SupremeTechnopriest/react-idle-timer) | 1,200 | timers, pause and cross-tab messages |
-| [notistack](https://github.com/iamhosseindhv/notistack) | 4,100 | queue, limits and auto-dismiss (check its license first) |
 | [react-textarea-autosize](https://github.com/Andarist/react-textarea-autosize) | 2,400 | resize in layout effects and window listeners |
 | [react-countdown](https://github.com/ndresx/react-countdown) | 800 | intervals, pause and restart through a ref |
-| [TanStack Query](https://github.com/TanStack/query) `useQuery` | 50,900 | refetch, retry, cache timers and stale results |
-| [Radix Presence](https://github.com/radix-ui/primitives) | 19,900 | unmounting after an animation ends |
 | [Radix Toast](https://github.com/radix-ui/primitives) | 19,900 | auto-dismiss, pause and resume |
-| [react-redux](https://github.com/reduxjs/react-redux) `useSelector` | 23,400 | subscription order and stale selections |
 | [dnd-kit](https://github.com/clauderic/dnd-kit) | 18,200 | sensor activation delays and listener cleanup |
 | [Motion](https://github.com/motiondivision/motion) `AnimatePresence` | 37,700 | exit order and children that come back while leaving |
 | [Floating UI](https://github.com/floating-ui/floating-ui) | 33,200 | hover delays and shared delay groups |
