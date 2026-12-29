@@ -283,6 +283,13 @@
       "spec": "examples/tanstack-query/TanstackQueryFixed.tla"
     },
     {
+      "spec": "examples/notistack/NotistackQueue.tla",
+      "result": "safety failure"
+    },
+    {
+      "spec": "examples/notistack/NotistackFixed.tla"
+    },
+    {
       "spec": "examples/react-redux/ReduxZombie.tla"
     },
     {
