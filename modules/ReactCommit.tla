@@ -14,7 +14,11 @@ Put(f, k, v) == (k :> v) @@ f
 
 RECURSIVE FoldSeq(_, _, _)
 FoldSeq(Op(_, _), acc, s) ==
-    IF s = <<>> THEN acc ELSE FoldSeq(Op, Op(acc, Head(s)), Tail(s))
+    IF s = <<>> THEN acc
+    ELSE LET next == Op(acc, Head(s))
+         \* next = next makes TLC work each step out now: a chain of pending
+         \* ones overflows its stack over a long run of effects.
+         IN IF next = next THEN FoldSeq(Op, next, Tail(s)) ELSE next
 
 RECURSIVE Concat(_)
 Concat(ss) == IF ss = <<>> THEN <<>> ELSE Head(ss) \o Concat(Tail(ss))
@@ -251,9 +255,7 @@ Notify(t, world) ==
 
 \* What a Result does to the state s = [tree, world, tasks, refs, log].
 \* A ref outlives its instance: a late task can still read it. Dispatches to
-\* useActionState only add refs, updates and tasks. Keep the state inline
-\* here: through another operator, or a LET of the whole state, TLC runs out
-\* of stack over a long run of effects.
+\* useActionState only add refs, updates and tasks.
 Absorb(s, result, type, ctx, lane) ==
     LET dispatched == SelectSeq(result.updates, LAMBDA u : u.fn = "$action")
         d == FoldSeq(StartAction, [s |-> s, updates |-> <<>>, tasks |-> <<>>], dispatched)
