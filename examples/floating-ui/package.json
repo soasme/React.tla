@@ -1,0 +1,16 @@
+{
+  "name": "floating-ui-repro",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "react:18": "npm install --no-save --no-package-lock react@18.3.1 react-dom@18.3.1",
+    "react:19": "npm install --no-save --no-package-lock react@19.3.1 react-dom@19.3.1",
+    "test": "node --test --test-force-exit --test-timeout=30000 repro.test.mjs"
+  },
+  "dependencies": {
+    "@floating-ui/dom": "1.8.1",
+    "@floating-ui/react": "0.27.20",
+    "@floating-ui/react-dom": "2.1.10",
+    "jsdom": "^26.1.0"
+  }
+}
