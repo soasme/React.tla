@@ -227,13 +227,6 @@
       "result": "safety failure"
     },
     {
-      "spec": "examples/radix-presence/Presence.tla",
-      "result": "safety failure"
-    },
-    {
-      "spec": "examples/radix-presence/PresenceFixed.tla"
-    },
-    {
       "spec": "examples/tanstack-virtual/FollowOnAppend.tla",
       "result": "safety failure"
     },
@@ -332,6 +325,41 @@
     {
       "spec": "examples/radix-toast/RadixToast.tla",
       "result": "safety failure"
+    },
+    {
+      "spec": "examples/motion-animatepresence/AnimatePresence.tla",
+      "result": "safety failure"
+    },
+    {
+      "spec": "examples/motion-animatepresence/AnimatePresenceLayout.tla",
+      "result": "safety failure"
+    },
+    {
+      "spec": "examples/motion-animatepresence/AnimatePresenceFixed.tla"
+    },
+    {
+      "spec": "examples/motion-animatepresence/AnimatePresenceFixedLayout.tla"
+    },
+    {
+      "spec": "examples/floating-ui/Hover.tla",
+      "result": "safety failure"
+    },
+    {
+      "spec": "examples/floating-ui/HoverFixed.tla"
+    },
+    {
+      "spec": "examples/floating-ui/Position.tla",
+      "result": "safety failure"
+    },
+    {
+      "spec": "examples/floating-ui/PositionFixed.tla"
+    },
+    {
+      "spec": "examples/radix-presence/Presence.tla",
+      "result": "safety failure"
+    },
+    {
+      "spec": "examples/radix-presence/PresenceFixed.tla"
     }
   ]
 }
