@@ -234,6 +234,20 @@
       "spec": "examples/tanstack-virtual/FollowOnAppendFixed.tla"
     },
     {
+      "spec": "examples/cmdk/Cmdk.tla",
+      "result": "safety failure"
+    },
+    {
+      "spec": "examples/cmdk/CmdkControlled.tla",
+      "result": "safety failure"
+    },
+    {
+      "spec": "examples/cmdk/CmdkFixed.tla"
+    },
+    {
+      "spec": "examples/cmdk/CmdkControlledFixed.tla"
+    },
+    {
       "spec": "examples/formik/Formik.tla",
       "result": "safety failure"
     },
