@@ -321,6 +321,20 @@
     },
     {
       "spec": "examples/react-idle-timer/CrossTabFixed.tla"
+    },
+    {
+      "spec": "examples/motion-animatepresence/AnimatePresence.tla",
+      "result": "safety failure"
+    },
+    {
+      "spec": "examples/motion-animatepresence/AnimatePresenceLayout.tla",
+      "result": "safety failure"
+    },
+    {
+      "spec": "examples/motion-animatepresence/AnimatePresenceFixed.tla"
+    },
+    {
+      "spec": "examples/motion-animatepresence/AnimatePresenceFixedLayout.tla"
     }
   ]
 }
