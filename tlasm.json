@@ -248,6 +248,13 @@
       "spec": "examples/cmdk/CmdkControlledFixed.tla"
     },
     {
+      "spec": "examples/formik/Formik.tla",
+      "result": "safety failure"
+    },
+    {
+      "spec": "examples/formik/FormikFixed.tla"
+    },
+    {
       "spec": "examples/react-infinite-scroll-component/Sentinel.tla",
       "result": "safety failure"
     },
