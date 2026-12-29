@@ -4,6 +4,7 @@
 
 - Model `useId` with `UseId`.
 - Model `createPortal` with `Portal`.
+- Model form actions with `Form`, and `useFormStatus` with `UseFormStatus`.
 - List the bugs found in real projects in `docs/bugs-found`, with the models in `examples`.
 - Model `forwardRef` and `useImperativeHandle` with `WithRef`, `ImperativeHandle` and `Invoke`.
 - Add the `react-tla` agent skill, so that an agent can model-check your component.
