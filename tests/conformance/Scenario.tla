@@ -65,7 +65,10 @@ ScnInitState(c, props) ==
         \* optimistic: <<field, of>>, a useOptimistic that adds.
         hopes == Opt(Type(c), "optimistic", <<>>)
         optimistic == [i \in DOMAIN hopes |-> UseOptimistic(hopes[i][1], hopes[i][2])]
-        hooks == contexts \o external \o deferred \o optimistic \o memos
+        \* ids: the names of useId values.
+        given == Opt(Type(c), "ids", <<>>)
+        ids == [i \in DOMAIN given |-> UseId(given[i])]
+        hooks == ids \o contexts \o external \o deferred \o optimistic \o memos
         \* class: the lifecycle methods by their short names, "derive" for
         \* getDerivedStateFromProps and "skip" for shouldComponentUpdate.
         short == <<<<"derive", "getDerivedStateFromProps">>,

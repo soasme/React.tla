@@ -1,0 +1,21 @@
+{
+  "about": "useId gives the client the server's id at hydration, so nothing mismatches and it stays.",
+  "root": "App",
+  "stores": {"title": "home"},
+  "server": {"stores": {"title": "home"}},
+  "components": {
+    "App": {
+      "state": {"n": 0},
+      "ids": ["a"],
+      "events": [["inc", [["add", "n", 1]]]],
+      "effects": [{"id": "p", "kind": "passive", "deps": ["a", "n"]}],
+      "children": [{"type": "Field", "props": [["of", "a"]]}, {"text": "a"}]
+    },
+    "Field": {
+      "ids": ["own"],
+      "effects": [{"id": "l", "kind": "layout", "deps": ["own", "of"]}],
+      "children": [{"text": "own"}]
+    }
+  },
+  "steps": [{"event": ["App", "", "inc"]}]
+}

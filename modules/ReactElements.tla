@@ -159,6 +159,12 @@ Invoke(handle, method, arg) ==
 (* and each gets a field of the state, in that order.                      *)
 WithHooks(state, hooks) == state @@ ("$hooks" :> hooks)
 
+(* useId. The value stands for React's string: it can be compared, passed   *)
+(* down and listed in deps, and it is the same on the server and after      *)
+(* hydration. An instance keeps it, and no other instance, or a later one   *)
+(* at the same place, has it. Its text is not modelled.                     *)
+UseId(name) == [kind |-> "id", name |-> name]
+
 (***************************************************************************)
 (* A class component. InitState returns this.state through ClassState, with *)
 (* the names of the methods the class defines, out of                       *)
