@@ -227,6 +227,13 @@
       "result": "safety failure"
     },
     {
+      "spec": "examples/radix-presence/Presence.tla",
+      "result": "safety failure"
+    },
+    {
+      "spec": "examples/radix-presence/PresenceFixed.tla"
+    },
+    {
       "spec": "examples/tanstack-virtual/FollowOnAppend.tla",
       "result": "safety failure"
     },
