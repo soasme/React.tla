@@ -271,8 +271,8 @@ Upstream: not reported. Not checked against `main`: its exit path is different.
 
 Under the bounds of `scenarios.sh`, all four combinations: `HeightsMatchToasts` holds in
 `frames`, `dismissall`, `dismiss`, `auto` and `close`; `StoreMatchesScreen` holds in `dismiss`, `auto` and
-`close` (it fails in `frames` and `dismissall`, bug 1); `TimerRunsWhenIdle` holds in `frames`, `dismissall`, `dismiss`, `auto` and `close`. `SonnerHolds.tla` (CI)
-holds with `Ids = {1, 2}` and two calls, and with three calls (about 2 minutes). Real React agrees: the four
+`close` (it fails in `frames` and `dismissall`, bug 1); `TimerRunsWhenIdle` holds in `frames`, `dismissall`, `dismiss`, `auto` and `close`. `SonnerHolds.tla` (CI) holds in all four
+combinations with `Ids = {1, 2}` and two calls, and with three calls (about 2 minutes, React 19 with StrictMode). Real React agrees: the four
 controls of the repro (a toast closes by itself; `dismiss(id)` followed by a late `toast(id)`;
 `toast(id)` on a toast that is not leaving; hover pauses the timer and leaving the list resumes
 it) pass on both versions.

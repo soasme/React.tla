@@ -25,7 +25,7 @@ for major in 18 19; do
           -e "s/Trace = .*/Trace = FALSE/" "$here/$model.cfg" > "$tmp/$model.cfg"
       for kv in "$@"; do sed -i "s/^  ${kv%%=*} = .*/  ${kv%%=*} = ${kv#*=}/" "$tmp/$model.cfg"; done
       echo "INVARIANT $inv" >> "$tmp/$model.cfg"
-      cp "$here/$model.tla" "$tmp/"
+      cp "$here"/*.tla "$tmp/"
       (cd "$tmp" && timeout "${TIMEOUT:-3600}" "$manyan" -DTLA-Library="$lib" -noGenerateSpecTE "$model.tla" > out.txt 2>&1)
       case $? in
         0) r="holds" ;;
