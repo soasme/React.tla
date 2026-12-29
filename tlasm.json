@@ -225,6 +225,13 @@
     {
       "spec": "examples/vaul/DrawerRoot.tla",
       "result": "safety failure"
+    },
+    {
+      "spec": "examples/tanstack-virtual/FollowOnAppend.tla",
+      "result": "safety failure"
+    },
+    {
+      "spec": "examples/tanstack-virtual/FollowOnAppendFixed.tla"
     }
   ]
 }
