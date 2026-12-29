@@ -228,9 +228,9 @@ Extend `React` and give a value to each constant in the `.cfg` file.
 | `RootElement` | what `root.render()` gets: `Element(type, props)` |
 | `InitialWorld` | everything outside React: a server, a store |
 | `Render(type, props, state, world)` | `Output(children, effects, events)`, or `Suspend` |
-| `InitState(type, props)` | a record with one field for each `useState` |
+| `InitState(type, props)` | a record with one field for each `useState` and `useReducer` |
 | `Do(type, action, ctx, world)` | what an effect, cleanup, handler or finished task does |
-| `Apply(fn, value, arg)` | your functional updaters; `NoUpdaters` if none |
+| `Apply(fn, value, arg)` | your functional updaters and reducers; `NoUpdaters` if none |
 | `Env(world)` | changes the world makes by itself; `NoEnv` if none |
 
 `Do` gets an `action` that is `<<"setup", id>>`, `<<"cleanup", id>>`,
@@ -246,6 +246,7 @@ returns one of these:
 | `Cancel(result, tasks)` | also gives up work in flight |
 | `Set(ctx.self, hook, value)` | `setHook(value)` |
 | `Update(ctx.self, hook, fn, arg)` | `setHook(old => ...)` |
+| `Reduce(ctx.self, hook, reducer, action)` | `dispatch(action)` of `useReducer` |
 | `Transition(update)` | the update, inside `startTransition` |
 | `Task(name, arg)` | a fetch or timer that finishes later, in any order |
 
@@ -265,6 +266,9 @@ component that remounts or refetches for ever needs
   mounts, updates, deletions and hidden trees.
 * `useState`: queues, functional updates, automatic batching, and the bailout
   when the value does not change.
+* `useReducer`: dispatches queue like updates and always render. `Apply` gets
+  the old state and the action, so a reducer that reads props or other state is
+  not covered.
 * Priorities: clicks before other updates, transitions last, and the rebasing of
   their updates.
 * Reconciliation by type, position and key; `React.memo`.
@@ -278,7 +282,7 @@ together with a pending default one, pre-renders siblings after showing a
 fallback, and replays StrictMode effects in another order and on content that
 Suspense shows again.
 
-Not modelled: `useReducer`, `useRef` and ref callbacks, context, `useMemo`,
+Not modelled: `useRef` and ref callbacks, context, `useMemo`,
 `useSyncExternalStore`, `useDeferredValue`, `useTransition`'s `isPending` (set it
 with your own two updates), actions, error boundaries, class components,
 server rendering. A transition renders in one step, so a store that changes

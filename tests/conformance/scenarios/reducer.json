@@ -1,0 +1,38 @@
+{
+  "about": "A dispatch always renders, even one that changes nothing; useState can drop such an update at once.",
+  "root": "App",
+  "components": {
+    "App": {
+      "state": {"s": 0},
+      "reducers": {"n": ["add", 0], "m": ["max", 5]},
+      "effects": [
+        {"id": "l", "kind": "layout"},
+        {"id": "p", "kind": "passive", "deps": ["n", "m", "s"]}
+      ],
+      "events": [
+        ["same", [["dispatch", "m", 1]]],
+        ["set", [["set", "s", 0]]],
+        ["both", [["dispatch", "n", 1], ["dispatch", "n", 2]]],
+        ["up", [["dispatch", "m", 7]]],
+        ["slow", [["transition", [["dispatch", "n", 10]]], ["dispatch", "n", 1]]]
+      ],
+      "children": [{"type": "Child"}]
+    },
+    "Child": {
+      "effects": [{"id": "p", "kind": "passive"}]
+    }
+  },
+  "steps": [
+    {"event": ["App", "", "same"]},
+    {"event": ["App", "", "same"]},
+    {"event": ["App", "", "same"]},
+    {"event": ["App", "", "set"]},
+    {"event": ["App", "", "both"]},
+    {"event": ["App", "", "set"]},
+    {"event": ["App", "", "set"]},
+    {"event": ["App", "", "same"]},
+    {"event": ["App", "", "up"]},
+    {"event": ["App", "", "same"]},
+    {"event": ["App", "", "slow"]}
+  ]
+}

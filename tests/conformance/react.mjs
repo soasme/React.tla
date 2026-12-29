@@ -38,11 +38,18 @@ function resource(name) {
 
 const value = (props, state, name) => (name in state ? state[name] : props[name]);
 
+const reducers = {
+  add: (old, n) => old + n,
+  // Returns the same state for an action it does not take.
+  max: (old, n) => (n > old ? n : old),
+};
+
 function act(actions, ctx, lane) {
   for (const [kind, hook, n] of actions) {
     if (kind === 'set') ctx.set[hook](n);
     else if (kind === 'add') ctx.set[hook]((old) => old + n);
     else if (kind === 'mul') ctx.set[hook]((old) => old * n);
+    else if (kind === 'dispatch') ctx.set[hook](n);
     else if (kind === 'from') ctx.set[hook](value(ctx.props, ctx.state, hook) + n);
     else if (kind === 'transition') React.startTransition(() => act(hook, ctx, 'transition'));
     else if (kind === 'task') startTask(hook, ctx);
@@ -93,6 +100,10 @@ function component(name) {
     if (c.suspends && value(props, state, c.suspends.when[0]) === c.suspends.when[1]) {
       const r = resource(c.suspends.resource);
       if (!r.ready) throw r.promise;
+    }
+    // useReducer: each hook names its reducer and initial value.
+    for (const [hook, [reducer, initial]] of Object.entries(c.reducers ?? {})) {
+      [state[hook], set[hook]] = React.useReducer(reducers[reducer], initial);
     }
     for (const effect of c.effects ?? []) {
       const use = effect.kind === 'layout' ? React.useLayoutEffect : React.useEffect;

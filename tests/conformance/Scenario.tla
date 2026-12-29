@@ -20,7 +20,11 @@ Value(props, state, name) == IF Has(state, name) THEN state[name] ELSE props[nam
 
 ScnRoot == Element(S.root, NoProps)
 ScnWorld == [ready |-> {}]
-ScnInitState(c, props) == Opt(Type(c), "state", NoState)
+\* reducers: hook |-> <<reducer, initial>>, a useReducer.
+Reducers(c) == Opt(Type(c), "reducers", NoState)
+ScnInitState(c, props) ==
+    Opt(Type(c), "state", NoState)
+        @@ [h \in DOMAIN Reducers(c) \ {"none"} |-> Reducers(c)[h][2]]
 
 RECURSIVE ToElement(_, _, _)
 ToElements(seq, props, state) == [i \in 1..Len(seq) |-> ToElement(seq[i], props, state)]
@@ -73,8 +77,8 @@ Named(pairs, name) ==
     THEN pairs[CHOOSE i \in 1..Len(pairs) : pairs[i][1] = name][2]
     ELSE <<>>
 
-RECURSIVE Act(_, _, _, _)
-Act(result, actions, ctx, trans) ==
+RECURSIVE Act(_, _, _, _, _)
+Act(c, result, actions, ctx, trans) ==
     IF actions = <<>> THEN result
     ELSE LET a == Head(actions)
              add(u) == [result EXCEPT !.updates =
@@ -86,9 +90,10 @@ Act(result, actions, ctx, trans) ==
                   \* setN(n + d) with the n of the render that made the closure
                   [] a[1] = "from" -> add(Set(ctx.self, a[2],
                                               Value(ctx.props, ctx.state, a[2]) + a[3]))
+                  [] a[1] = "dispatch" -> add(Reduce(ctx.self, a[2], Reducers(c)[a[2]][1], a[3]))
                   [] a[1] = "task" -> [result EXCEPT !.tasks = Append(@, Task(a[2], 0))]
-                  [] a[1] = "transition" -> Act(result, a[2], ctx, TRUE)
-         IN Act(next, Tail(actions), ctx, trans)
+                  [] a[1] = "transition" -> Act(c, result, a[2], ctx, TRUE)
+         IN Act(c, next, Tail(actions), ctx, trans)
 
 ScnDo(c, action, ctx, w) ==
     LET d == Type(c)
@@ -99,11 +104,12 @@ ScnDo(c, action, ctx, w) ==
               [] action[1] = "event" -> Named(d.events, action[2])
               [] action[1] = "task" -> Named(Opt(d, "tasks", <<>>), action[2])
         seen == IF action[1] = "task" THEN [w EXCEPT !.ready = @ \cup {action[2]}] ELSE w
-    IN Act(Nothing(seen), actions, ctx, FALSE)
+    IN Act(c, Nothing(seen), actions, ctx, FALSE)
 
 ScnApply(fn, value, arg) ==
     CASE fn = "add" -> value + arg
       [] fn = "mul" -> value * arg
+      [] fn = "max" -> IF arg > value THEN arg ELSE value
 
 ----------------------------------------------------------------------------
 (* The script: each step happens when React is quiescent. *)

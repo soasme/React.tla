@@ -14,8 +14,12 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-const read = (file) => readFileSync(join(root, file), 'utf8');
 const release = process.argv[2] === '--release' ? process.argv[3] : null;
+const git = (...args) => execFileSync('git', args, { encoding: 'utf8' }).trim();
+// A release is checked against the README it was tagged with.
+if (release) git('-C', root, 'fetch', '-q', '--depth=1', 'origin', 'tag', release);
+const read = (file) => (release ? git('-C', root, 'show', `${release}:${file}`) + '\n'
+  : readFileSync(join(root, file), 'utf8'));
 const manyan = process.env.MANYAN ?? 'manyan';
 const github = 'https://github.com/soasme/React.tla';
 
@@ -27,7 +31,6 @@ const block = (name) => blocks[name] ?? assert.fail(`README.md has no block for 
 const tmp = mkdtempSync(join(tmpdir(), 'react-tla-'));
 process.on('exit', () => rmSync(tmp, { recursive: true, force: true }));
 const project = mkdtempSync(join(tmp, 'project-'));
-const git = (...args) => execFileSync('git', args, { encoding: 'utf8' }).trim();
 const run = (cmd, args, status = 0) => {
   const r = spawnSync(cmd, args, { cwd: project, encoding: 'utf8', maxBuffer: 1 << 26 });
   assert.equal(r.status, status, `${cmd} ${args.join(' ')}\n${r.stdout}${r.stderr}`);
