@@ -325,6 +325,13 @@
     {
       "spec": "examples/radix-toast/RadixToast.tla",
       "result": "safety failure"
+    },
+    {
+      "spec": "examples/dnd-kit/Dnd.tla",
+      "result": "safety failure"
+    },
+    {
+      "spec": "examples/dnd-kit/DndFixed.tla"
     }
   ]
 }
