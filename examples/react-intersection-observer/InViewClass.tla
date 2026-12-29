@@ -38,18 +38,20 @@ View(type, props, state, w) ==
     IF type = "InView"
     THEN Output(<<Host(RefCallback("node", <<>>), <<>>)>>,        \* ref={this.handleNode}: one function for the life of the instance
                 <<>>, {})
-    ELSE Output(<<KeyedElement("InView", "A",
-                    [el |-> "A", tid |-> IF InlineArray THEN state.tick ELSE 0,
-                     skip |-> state.skip])>>,
+    ELSE Output(<<IF state.open
+                  THEN KeyedElement("InView", "A",
+                           [el |-> "A", tid |-> IF InlineArray THEN state.tick ELSE 0,
+                            skip |-> state.skip])
+                  ELSE Hole>>,
                 <<>>,
                 IF w.n >= MaxEvents THEN {}
-                ELSE {"rerender", "scroll"} \cup (IF CanSkip THEN {"skip"} ELSE {}))
+                ELSE {"rerender", "scroll", "toggle"} \cup (IF CanSkip THEN {"skip"} ELSE {}))
 
 Hooks(type, props) ==
     IF type = "InView"
     THEN ClassState([inView |-> InitialInView = "true"],           \* this.state, :75-78
                     {"componentDidMount", "componentDidUpdate", "componentWillUnmount"})
-    ELSE [tick |-> 0, skip |-> FALSE]
+    ELSE [tick |-> 0, skip |-> FALSE, open |-> TRUE]
 
 (***************************************************************************)
 (* The fields of the instance: node, _unobserveCb, lastInView.             *)
@@ -122,6 +124,8 @@ Act(type, action, ctx, w) ==
                     Result(bump, <<Set(ctx.self, "tick", ctx.state.tick + 1)>>, <<>>)
               [] action = <<"event", "skip">> ->
                     Result(bump, <<Set(ctx.self, "skip", ~ctx.state.skip)>>, <<>>)
+              [] action = <<"event", "toggle">> ->
+                    Result(bump, <<Set(ctx.self, "open", ~ctx.state.open)>>, <<>>)
               [] action = <<"event", "scroll">> ->
                     Finish(Scroll(bump, "A"), <<>>)
 

@@ -69,9 +69,9 @@ npm run install:all     # npm ci in react-18/ (React 18.3.1) and react-19/ (Reac
 npm test                # runs the tests on both
 ```
 
-Or one version: `npm run test:18`, `npm run test:19`. 25 tests for each React version
-(every React test with and without `<StrictMode>`), plus the timing test of bug 5
-(`timing.test.mjs`, 4 tests). The tests use `react-intersection-observer@11.0.1` from
+Or one version: `npm run test:18`, `npm run test:19`. 29 tests for each React version: 25 in
+`react-intersection-observer.repro.test.mjs` (the tests that use React run with and without
+`<StrictMode>`), and 4 in `timing.test.mjs` (bug 5, which needs React's own scheduler). The tests use `react-intersection-observer@11.0.1` from
 npm, jsdom, `@testing-library/react`, and `repro/harness.mjs`, an
 `IntersectionObserver` that follows the rules of the specification and reports when
 the test says the browser renders.

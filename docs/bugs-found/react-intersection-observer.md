@@ -4,7 +4,7 @@
 
 **Result:** 5 bugs, all reproduced with the published `react-intersection-observer@11.0.1` in real React 18.3.1 and 19.3.1. Two are medium, three low. None is reported upstream. The shared observer cache itself (observe, unobserve, one observer for several elements) has no bug within the bounds checked.
 
-Model and tests: [`examples/react-intersection-observer/`](../../examples/react-intersection-observer/). Models by React.tla 0.2.0 with Manyan 0.38.1 (and TLC 1.8.0, which the repository's CI uses).
+Model and tests: [`examples/react-intersection-observer/`](../../examples/react-intersection-observer/). Models by React.tla 0.2.0 (main at `6544c74`), checked with Manyan 0.38.1 (the repository's CI pins 0.38.0, which was not installed here) and, for the five specs that `tlasm.json` lists, TLC 1.8.0 as CI runs it.
 
 ## What was modelled
 
@@ -19,7 +19,7 @@ From `packages/react-intersection-observer/src/` at the tag (lines in the model 
 
 ## Invariants
 
-Checked when React and the browser are idle (`Quiescent /\ tasks = <<>>`), unless it says otherwise:
+`ShowsWhatIsInView` is checked when React and the browser are idle (`Quiescent /\ tasks = <<>>`), `NoLeak` when React is idle (`Quiescent`), the other two in every state:
 
 | invariant | in words |
 |---|---|
@@ -45,13 +45,13 @@ Bounds: 3 events (scrolls, option changes, skip, mounts), 3 mounts of each compo
 | `UseInViewShared` (a second hook on the first hook's element) | no | `ShowsWhatIsInView` | violated in all 4 |
 | `InViewClass` | yes | `NoRepeatedOnChange`, `FiresOnce`, `ShowsWhatIsInView` | violated in all 4 |
 | `InViewClass` | no | `NoRepeatedOnChange` | violated in all 4 |
-| `InViewClass` | no | `FiresOnce`, `ShowsWhatIsInView` | hold in all 4 (10,000 to 84,000 states) |
+| `InViewClass` | no | `FiresOnce`, `ShowsWhatIsInView` | hold in all 4 (14,000 to 105,000 states) |
 | `InViewClass` | yes or no | `NoLeak` | holds in all 4 |
 | `InViewClass`, only scrolls (`MaxEvents=1`) | yes | `FiresOnce`, `NoRepeatedOnChange` | hold with StrictMode off; violated with it on, React 18 and 19 (bug 5) |
 
 The numbers are for `initialInView` not given; `"false"` and `"true"` give the same results (`UseInView` with `triggerOnce` and `initialInView: true` on React 19 with StrictMode off was rerun alone: violated).
 
-With the fixes switched on (below), the hook passes all four invariants for `initialInView` of `"undefined"`, `"false"` and `"true"`, `triggerOnce` on and off, React 18 and 19, StrictMode off and on (`UseInViewFixed`, 42,000 to 170,000 states, no state left). The fixed class passes on React 18 and 19 with StrictMode off (`InViewClassFixed`, 1,368 and 1,553 states); with StrictMode on it still fails, because of bug 5, which that fix does not touch.
+With the fixes switched on (below), the hook passes all four invariants for `initialInView` of `"undefined"`, `"false"` and `"true"`, `triggerOnce` on and off, React 18 and 19, StrictMode off and on (`UseInViewFixed`, 42,000 to 170,000 states, no state left). The fixed class passes on React 18 and 19 with StrictMode off (`InViewClassFixed`, 3,136 states); with StrictMode on it still fails, because of bug 5, which that fix does not touch.
 
 ## Bugs
 
