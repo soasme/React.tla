@@ -57,6 +57,11 @@ RefCallback(id, deps) == [LayoutEffect(id, deps) EXCEPT !.ref = "null"]
 \* React 19 only: ReactMajor = 18 fails the check.
 RefCallbackWithCleanup(id, deps) == [RefCallback(id, deps) EXCEPT !.ref = "cleanup"]
 
+\* <Context.Provider value={value}>{children}</Context.Provider>
+Provider(context, value, children) ==
+    [KeyedElement("$provider", NoKey, [context |-> context, value |-> value])
+        EXCEPT !.children = children]
+
 \* A DOM element with a ref callback, such as <div ref={ref}>{children}</div>.
 Host(ref, children) ==
     [KeyedElement("$host", NoKey, [ref |-> ref]) EXCEPT !.children = children]
@@ -104,7 +109,11 @@ WithHooks(state, hooks) == state @@ ("$hooks" :> hooks)
 (* useMemo. The value is Apply(name, state, props), and deps are the names *)
 (* of the state and prop fields in the dependency array: a name that is    *)
 (* missing leaves the value stale, as it does in React.                    *)
-UseMemo(name, deps) == [name |-> name, deps |-> deps]
+UseMemo(name, deps) == [kind |-> "memo", name |-> name, deps |-> deps]
+
+\* useContext(context), where createContext(default) made the context.
+UseContext(name, context, default) ==
+    [kind |-> "context", name |-> name, context |-> context, default |-> default]
 
 ----------------------------------------------------------------------------
 (* What an effect, a cleanup or a handler does, returned by Do. *)

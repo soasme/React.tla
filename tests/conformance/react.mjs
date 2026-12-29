@@ -68,6 +68,9 @@ function startTask(name, ctx) {
   });
 }
 
+const contexts = Object.fromEntries(Object.entries(scenario.contexts ?? {})
+  .map(([name, initial]) => [name, React.createContext(initial)]));
+
 const types = new Map();
 function typeOf(name, memo) {
   const id = `${name}:${memo}`;
@@ -82,6 +85,10 @@ function toElement(d, ctx, position) {
   const { props, state } = ctx;
   if (d.if && value(props, state, d.if[0]) !== d.if[1]) return false;
   const list = (ds) => ds.map((c, i) => toElement(c, ctx, i));
+  if (d.provide) {
+    return h(contexts[d.provide].Provider, { key: position, value: value(props, state, d.value) },
+      ...list(d.children));
+  }
   if (d.host) return h('x-h', { key: position, ref: ctx.callbacks[d.host] }, ...list(d.children ?? []));
   if (d.suspense) {
     return h(React.Suspense, { key: d.key, fallback: h(React.Fragment, null, ...list(d.fallback)) },
@@ -127,6 +134,7 @@ function component(name) {
       const kept = React.useCallback(ref, deps ?? []);
       ctx.callbacks[id] = deps ? kept : ref;
     }
+    for (const [field, context] of c.uses ?? []) state[field] = React.useContext(contexts[context]);
     // useMemo: the sum of the values named, computed again when a dep changes.
     for (const [memo, deps, sum] of c.memos ?? []) {
       state[memo] = React.useMemo(() => {

@@ -32,7 +32,11 @@ Segment(element, i) ==
 ChildPath(path, element, i) == Append(path, Segment(element, i))
 
 \* The committed instance that an element at a path updates, if any.
-Matches(path, element) == path \in DOMAIN tree /\ tree[path].type = element.type
+Matches(path, element) ==
+    /\ path \in DOMAIN tree
+    /\ tree[path].type = element.type
+    \* The providers of two contexts are two types.
+    /\ element.type = "$provider" => tree[path].el.props.context = element.props.context
 
 NewNode(element, gen) ==
     [type |-> element.type, key |-> element.key, gen |-> gen, el |-> element,
@@ -45,7 +49,7 @@ NewNode(element, gen) ==
 (* whether something suspended or the whole render has to be dropped, and  *)
 (* what React 19 renders after the commit (prerender).                     *)
 EmptyWalk == [nodes |-> EmptyFn, gens |-> gens, log |-> <<>>, pre |-> <<>>,
-              susp |-> FALSE, abort |-> FALSE]
+              susp |-> FALSE, abort |-> FALSE, env |-> EmptyFn]
 
 Rendered(element) == [e |-> "render", c |-> element.type, k |-> element.key]
 
@@ -73,17 +77,23 @@ Effects(old, effects, ctx) ==
 Quiet(fx) == [n \in DOMAIN fx |-> [fx[n] EXCEPT !.go = FALSE]]
 
 (* The hooks a render works out, added one by one to the queued state.     *)
-(* old is the committed instance; run is what was computed.                *)
-RECURSIVE Derive(_, _, _, _)
-Derive(hooks, props, old, acc) ==
+(* old is the committed instance, env the values of the providers above;   *)
+(* run is which memos were computed.                                       *)
+Read(env, h) == IF h.context \in DOMAIN env THEN env[h.context] ELSE h.default
+
+RECURSIVE Derive(_, _, _, _, _)
+Derive(hooks, props, old, env, acc) ==
     IF hooks = <<>> THEN acc
+    ELSE IF Head(hooks).kind = "context" THEN
+        Derive(Tail(hooks), props, old, env,
+            [acc EXCEPT !.state = (Head(hooks).name :> Read(env, Head(hooks))) @@ @])
     ELSE LET h == Head(hooks)
              deps == [i \in 1..Len(h.deps) |->
                         IF h.deps[i] \in DOMAIN acc.state THEN acc.state[h.deps[i]]
                         ELSE props[h.deps[i]]]
              run == old.fresh \/ deps # old.deps[h.name]
              value == IF run THEN Apply(h.name, acc.state, props) ELSE old.state[h.name]
-         IN Derive(Tail(hooks), props, old,
+         IN Derive(Tail(hooks), props, old, env,
                 [state |-> (h.name :> value) @@ acc.state,
                  deps |-> (h.name :> deps) @@ acc.deps,
                  run |-> IF run THEN Append(acc.run, h.name) ELSE acc.run])
@@ -148,9 +158,13 @@ Component(acc, path, element, forced, lanes, stop) ==
         P == Queue!Process(old.base, old.q, lanes)
         reshown == ~mount /\ old.hidden
         changed == ~mount /\ \E h \in DOMAIN P.state : P.state[h] # old.state[h]
-        need == \/ mount \/ changed \/ element.props # old.el.props
+        \* A new value from a provider renders its consumers, memo or not.
+        provided == ~mount /\ \E i \in DOMAIN hooks :
+                        /\ hooks[i].kind = "context"
+                        /\ Read(acc.env, hooks[i]) # old.state[hooks[i].name]
+        need == \/ mount \/ changed \/ provided \/ element.props # old.el.props
                 \/ forced /\ ~element.memo
-        derived == Derive(hooks, element.props, old,
+        derived == Derive(hooks, element.props, old, acc.env,
                           [state |-> P.state, deps |-> EmptyFn, run |-> <<>>])
         state == IF need THEN derived.state ELSE P.state @@ old.state
         self == [path |-> path, gen |-> gen]
@@ -199,12 +213,18 @@ Boundary(acc, path, element, forced, lanes, stop) ==
         fresh == forced \/ element # old.el
         started == IF mount THEN [acc EXCEPT !.gens = Put(@, path, gen)] ELSE acc
         probe == [started EXCEPT !.susp = FALSE, !.log = <<>>, !.pre = <<>>]
-        \* Content is rendered again on every walk through a fallback.
+        \* React 19 also tries again when a context above has a new value.
+        moved == ReactMajor >= 19 /\ ~mount /\ old.showing = "fallback" /\ acc.env # old.deps
+        \* A fallback's content is left alone until the boundary gets a new
+        \* element or there is a retry (lanes = {}).
+        idle == ~mount /\ old.showing = "fallback" /\ ~fresh /\ ~moved /\ lanes # {}
         again == fresh \/ old.showing = "fallback"
         all == Children(probe, path, element.children, again, lanes, 1, FALSE)
-        first == IF ReactMajor = 18 THEN all
+        first == IF idle THEN [probe EXCEPT !.susp = TRUE]
+                 ELSE IF ReactMajor = 18 THEN all
                  ELSE Children(probe, path, element.children, again, lanes, 1, TRUE)
-        shown == [old EXCEPT !.el = element, !.fresh = FALSE, !.hidden = FALSE]
+        shown == [old EXCEPT !.el = element, !.fresh = FALSE, !.hidden = FALSE,
+                             !.deps = acc.env]
     IN IF ~first.susp \/ first.abort THEN
            LET kids == ChildPaths(first, path, element.children, 1)
                node == [shown EXCEPT !.showing = "content", !.kids = kids,
@@ -226,7 +246,8 @@ Boundary(acc, path, element, forced, lanes, stop) ==
                node == [shown EXCEPT !.showing = "fallback", !.kids = kept \o others,
                                      !.content = kept, !.fallback = others]
                after == IF ReactMajor = 18 THEN <<>>
-                        ELSE IF mount \/ old.showing = "content" THEN all.log ELSE <<>>
+                        ELSE IF mount \/ old.showing = "content" \/ (~idle /\ lanes # {})
+                             THEN all.log ELSE <<>>
            IN [acc EXCEPT !.nodes = Put(spare.nodes, path, node),
                           !.gens = spare.gens,
                           !.log = @ \o first.log \o spare.log,
@@ -250,8 +271,23 @@ DomNode(acc, path, element, forced, lanes, stop) ==
                             !.kids = ChildPaths(below, path, element.children, 1)]
     IN [below EXCEPT !.nodes = Put(@, path, node)]
 
+(* A context provider: its value holds for what is below it. *)
+Provide(acc, path, element, forced, lanes, stop) ==
+    LET mount == ~Matches(path, element)
+        gen == IF mount THEN (IF path \in DOMAIN acc.gens THEN acc.gens[path] ELSE 0) + 1
+               ELSE tree[path].gen
+        old == IF mount THEN NewNode(element, gen) ELSE tree[path]
+        fresh == mount \/ forced \/ element # old.el
+        started == IF mount THEN [acc EXCEPT !.gens = Put(@, path, gen)] ELSE acc
+        inside == [started EXCEPT !.env = Put(@, element.props.context, element.props.value)]
+        below == Children(inside, path, element.children, fresh, lanes, 1, stop)
+        node == [old EXCEPT !.el = element, !.hidden = FALSE, !.fresh = FALSE,
+                            !.kids = ChildPaths(below, path, element.children, 1)]
+    IN [below EXCEPT !.nodes = Put(@, path, node), !.env = acc.env]
+
 Walk(acc, path, element, forced, lanes, stop) ==
-    CASE element.type = "$suspense" -> Boundary(acc, path, element, forced, lanes, stop)
+    CASE element.type = "$provider" -> Provide(acc, path, element, forced, lanes, stop)
+      [] element.type = "$suspense" -> Boundary(acc, path, element, forced, lanes, stop)
       [] element.type = "$host" -> DomNode(acc, path, element, forced, lanes, stop)
       [] OTHER -> Component(acc, path, element, forced, lanes, stop)
 

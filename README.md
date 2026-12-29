@@ -276,7 +276,11 @@ Hooks(type, props) ==
 ```
 
 `Apply("shown", state, props)` computes it. The deps are names of state and prop
-fields, so a list that misses `query` leaves `shown` stale, as in React. Values
+fields, so a list that misses `query` leaves `shown` stale, as in React. 
+For context, `Provider(context, value, children)` is an element, and a consumer
+declares `UseContext(name, context, default)` next to its memos.
+
+Values
 in TLA+ have no identity: for a prop that is a new object or function on every
 render, leave `Memo` off the element.
 
@@ -297,6 +301,8 @@ component that remounts or refetches for ever needs
 * Priorities: clicks before other updates, transitions last, and the rebasing of
   their updates.
 * Reconciliation by type, position and key; `React.memo`.
+* Context: nested providers, default values, and consumers rendering through
+  `React.memo`.
 * `useMemo`: recomputed when a dependency changes, twice under StrictMode.
 * `useEffect` and `useLayoutEffect`: dependencies, cleanups, when passive
   effects flush.
@@ -310,7 +316,7 @@ together with a pending default one, pre-renders siblings after showing a
 fallback, and replays StrictMode effects in another order and on content that
 Suspense shows again.
 
-Not modelled: context,
+Not modelled:
 `useSyncExternalStore`, `useDeferredValue`, `useTransition`'s `isPending` (set it
 with your own two updates), actions, error boundaries, class components,
 server rendering. A transition renders in one step, so a store that changes

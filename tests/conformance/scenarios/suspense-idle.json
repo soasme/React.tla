@@ -1,0 +1,35 @@
+{
+  "about": "Content behind a fallback renders again only for its boundary or, in 19, a context above it.",
+  "root": "App",
+  "contexts": {"C": 0},
+  "components": {
+    "App": {
+      "state": {"c": 0, "o": 0},
+      "events": [
+        ["open", [["set", "o", 1], ["task", "data"]]],
+        ["context", [["add", "c", 1]]]
+      ],
+      "children": [
+        {"type": "Other"},
+        {"provide": "C", "value": "c", "children": [{"type": "Box", "memo": true, "if": ["o", 1]}]}
+      ]
+    },
+    "Box": {
+      "children": [
+        {"suspense": [{"type": "Reader"}, {"type": "Data"}], "fallback": [{"type": "Spin"}]}
+      ]
+    },
+    "Other": {"state": {"n": 0}, "events": [["inc", [["add", "n", 1]]]]},
+    "Spin": {"state": {"n": 0}, "events": [["inc", [["add", "n", 1]]]]},
+    "Reader": {"uses": [["c", "C"]]},
+    "Data": {"suspends": {"resource": "data", "when": ["none", 0]}, "state": {"none": 0}}
+  },
+  "steps": [
+    {"event": ["App", "", "open"]},
+    {"event": ["Other", "", "inc"]},
+    {"event": ["Spin", "", "inc"]},
+    {"event": ["App", "", "context"]},
+    {"event": ["Other", "", "inc"]},
+    {"task": true}
+  ]
+}
