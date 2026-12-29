@@ -1,0 +1,61 @@
+# The React module
+
+A model is a module that `EXTENDS React` and a `.cfg` that gives each constant
+a value. The full reference is "Describe your component" in the README of the
+installed version
+(`https://raw.githubusercontent.com/soasme/React.tla/<tag>/README.md`), and the
+comments in `tlasm_modules/ReactElements.tla` say what each operator does. Read
+them for anything this page only names.
+
+## Constants
+
+| constant | what to give it |
+|---|---|
+| `ReactMajor`, `StrictMode`, `Trace` | `18` or `19`, `TRUE`/`FALSE`, `TRUE` to record `log` |
+| `RootElement` | `Element(type, props)`, or `Hydrate(serverWorld, element)` |
+| `InitialWorld` | everything outside React |
+| `Render(type, props, state, world)` | `Output(children, effects, events)`, `Suspend` or `Throw` |
+| `InitState(type, props)` | a record, a field for each state hook |
+| `Do(type, action, ctx, world)` | effects, cleanups, handlers, finished tasks |
+| `Apply(fn, value, arg)` | updaters, reducers, memos, snapshots; `NoUpdaters` if none |
+| `Env(world)` | a set of `Result`s the world can produce by itself; `NoEnv` if none |
+
+One `Render`, `InitState` and `Do` serve every component, so branch on `type`.
+
+`action` is `<<"setup", id>>`, `<<"cleanup", id>>`, `<<"event", name>>` or
+`<<"task", name, arg>>`. `ctx` has `self`, `props` and `state`, those of the
+render that made the closure. `world`, read through the last argument, is
+always current.
+
+## From React to the model
+
+| React | model |
+|---|---|
+| `useState`, `useReducer` | a field of `InitState`; `Set`, `Update`, `Reduce` |
+| `useEffect`, `useLayoutEffect` | `PassiveEffect(id, deps)`, `LayoutEffect(id, deps)`, `EveryRender(effect)` |
+| an event handler | a name in `events`; `<<"event", name>>` |
+| `await`, `.then`, a timer | `Task(name, arg)`; the rest runs on `<<"task", name, arg>>` |
+| ignore flag or `AbortController` in a cleanup | `Cancel(result, {Task(name, arg)})` |
+| `useRef` | `SetRef`, `ReadRef(ctx, name, initial)` |
+| `useMemo`, `useContext`, `useSyncExternalStore`, `useDeferredValue`, `useOptimistic` | `WithHooks(state, <<UseMemo(..), UseContext(..), ..>>)` |
+| `useTransition`, `startTransition`, async actions | `StartTransition`, `Transition`, `Action` |
+| `useActionState` | `DispatchAction` |
+| children, keys, `React.memo`, `false` | `Element`, `KeyedElement`, `Memo`, `Hole` |
+| `<Context.Provider>`, `<Suspense>`, a DOM ref callback | `Provider`, `Suspense`, `Host(RefCallback(id, deps), children)` |
+| a class, an error boundary | `ClassState(state, methods)` |
+
+`Do` returns `Nothing(world)`, `Result(world, updates, tasks)` or
+`Cancel(result, tasks)`.
+
+## For invariants
+
+`Quiescent` (React has nothing left to do), `tasks` (work in flight), `world`,
+`log`, `Instances(type)`, `StateOf(p)`, `PropsOf(p)`. State at a step where
+React still has updates to apply is not on screen yet, so guard what the screen
+shows with `Quiescent`. `Bounded(maxMounts, maxTasks)` is for `CONSTRAINT`.
+
+## Examples
+
+In the repository, at the installed tag:
+`https://github.com/soasme/React.tla/tree/<tag>/examples`, and the Quick start
+in the README.

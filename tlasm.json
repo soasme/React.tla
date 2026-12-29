@@ -14,6 +14,9 @@
       "spec": "tests/models/ReactQueueTest.tla"
     },
     {
+      "spec": "skills/react-tla/assets/Component.tla"
+    },
+    {
       "spec": "tests/models/Toggle.tla"
     },
     {

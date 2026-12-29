@@ -1,0 +1,12 @@
+{
+  "name": "react-tla",
+  "owner": { "name": "soasme" },
+  "description": "Model-check React components with React.tla and Manyan.",
+  "plugins": [
+    {
+      "name": "react-tla",
+      "source": "./",
+      "description": "Model-check a React component or hook with React.tla and Manyan."
+    }
+  ]
+}
