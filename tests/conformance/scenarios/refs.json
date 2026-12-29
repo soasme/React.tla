@@ -1,0 +1,54 @@
+{
+  "about": "Ref callbacks attach and detach as layout effects do; ref.current is read when the code runs.",
+  "root": "App",
+  "components": {
+    "App": {
+      "state": {"n": 0, "seen": 0, "v": 0},
+      "callbacks": {
+        "inline": {"attach": [["setref", "last", 1]]},
+        "stable": {"deps": [], "returns": true, "detach": [["setref", "last", 2]]},
+        "keyed": {"deps": ["n"], "returns": true},
+        "hidden": {"deps": []}
+      },
+      "effects": [
+        {"id": "l", "kind": "layout", "deps": ["n"], "setup": [["setref", "count", 5]]},
+        {"id": "p", "kind": "passive", "deps": ["n"]}
+      ],
+      "events": [
+        ["next", [["add", "n", 1]]],
+        ["read", [["fromref", "seen", "last"]]],
+        ["count", [["fromref", "seen", "count"]]],
+        ["wait", [["set", "v", 1], ["task", "data"]]]
+      ],
+      "children": [
+        {"type": "Kid", "key": "a"},
+        {"host": "inline", "children": [
+          {"host": "stable"},
+          {"host": "keyed", "children": [{"type": "Kid", "key": "b"}]}
+        ]},
+        {"host": "stable", "if": ["n", 0]},
+        {"suspense": [
+          {"host": "hidden"},
+          {"type": "Data", "props": [["v", "v"]]}
+        ], "fallback": [{"type": "Kid", "key": "f"}]}
+      ]
+    },
+    "Kid": {
+      "callbacks": {"own": {}},
+      "effects": [{"id": "l", "kind": "layout"}],
+      "children": [{"host": "own"}]
+    },
+    "Data": {
+      "suspends": {"resource": "data", "when": ["v", 1]}
+    }
+  },
+  "steps": [
+    {"event": ["App", "", "read"]},
+    {"event": ["App", "", "next"]},
+    {"event": ["App", "", "read"]},
+    {"event": ["App", "", "count"]},
+    {"event": ["App", "", "wait"]},
+    {"task": true},
+    {"unmount": true}
+  ]
+}

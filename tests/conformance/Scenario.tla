@@ -26,14 +26,26 @@ ScnInitState(c, props) ==
     Opt(Type(c), "state", NoState)
         @@ [h \in DOMAIN Reducers(c) \ {"none"} |-> Reducers(c)[h][2]]
 
-RECURSIVE ToElement(_, _, _)
-ToElements(seq, props, state) == [i \in 1..Len(seq) |-> ToElement(seq[i], props, state)]
+Deps(names, props, state) == [i \in 1..Len(names) |-> Value(props, state, names[i])]
 
-ToElement(d, props, state) ==
+\* The ref callback `id` of component c.
+Callback(c, id, props, state) ==
+    LET d == Type(c).callbacks[id]
+    IN IF Has(d, "deps") THEN RefCallback(id, Deps(d.deps, props, state))
+       ELSE EveryRender(RefCallback(id, <<>>))
+
+RECURSIVE ToElement(_, _, _, _)
+ToElements(c, seq, props, state) ==
+    [i \in 1..Len(seq) |-> ToElement(c, seq[i], props, state)]
+
+ToElement(c, d, props, state) ==
     IF Has(d, "if") /\ Value(props, state, d["if"][1]) # d["if"][2] THEN Hole
+    ELSE IF Has(d, "host") THEN
+        Host(Callback(c, d.host, props, state),
+             ToElements(c, Opt(d, "children", <<>>), props, state))
     ELSE IF Has(d, "suspense") THEN
-        Suspense(Opt(d, "key", NoKey), ToElements(d.fallback, props, state),
-                 ToElements(d.suspense, props, state))
+        Suspense(Opt(d, "key", NoKey), ToElements(c, d.fallback, props, state),
+                 ToElements(c, d.suspense, props, state))
     ELSE LET given == Opt(d, "props", <<>>)
              mine == IF given = <<>> THEN NoProps
                      ELSE [n \in {given[i][1] : i \in 1..Len(given)} |->
@@ -47,9 +59,7 @@ Children(c, props, state) ==
     LET d == Type(c)
         list == IF Has(d, "by") /\ Value(props, state, d.by) = 1 THEN d.alt
                 ELSE Opt(d, "children", <<>>)
-    IN ToElements(list, props, state)
-
-Deps(names, props, state) == [i \in 1..Len(names) |-> Value(props, state, names[i])]
+    IN ToElements(c, list, props, state)
 
 ToEffect(e, props, state) ==
     LET deps == IF Has(e, "deps") THEN Deps(e.deps, props, state) ELSE <<>>
@@ -91,16 +101,25 @@ Act(c, result, actions, ctx, trans) ==
                   [] a[1] = "from" -> add(Set(ctx.self, a[2],
                                               Value(ctx.props, ctx.state, a[2]) + a[3]))
                   [] a[1] = "dispatch" -> add(Reduce(ctx.self, a[2], Reducers(c)[a[2]][1], a[3]))
+                  [] a[1] = "setref" -> [result EXCEPT !.updates =
+                                             Append(@, SetRef(ctx.self, a[2], a[3]))]
+                  \* setHook(ref.current)
+                  [] a[1] = "fromref" -> add(Set(ctx.self, a[2], ReadRef(ctx, a[3], 0)))
                   [] a[1] = "task" -> [result EXCEPT !.tasks = Append(@, Task(a[2], 0))]
                   [] a[1] = "transition" -> Act(c, result, a[2], ctx, TRUE)
          IN Act(c, next, Tail(actions), ctx, trans)
 
 ScnDo(c, action, ctx, w) ==
     LET d == Type(c)
-        effect(id) == LET fx == d.effects
-                      IN fx[CHOOSE i \in 1..Len(fx) : fx[i].id = id]
+        \* A ref callback's setup is its attach, its cleanup its detach.
+        effect(id) == IF Has(d, "callbacks") /\ id \in DOMAIN d.callbacks
+                      THEN d.callbacks[id]
+                      ELSE d.effects[CHOOSE i \in 1..Len(d.effects) : d.effects[i].id = id]
+        part == IF Has(d, "callbacks") /\ action[2] \in DOMAIN d.callbacks
+                THEN IF action[1] = "setup" THEN "attach" ELSE "detach"
+                ELSE action[1]
         actions ==
-            CASE action[1] \in {"setup", "cleanup"} -> Opt(effect(action[2]), action[1], <<>>)
+            CASE action[1] \in {"setup", "cleanup"} -> Opt(effect(action[2]), part, <<>>)
               [] action[1] = "event" -> Named(d.events, action[2])
               [] action[1] = "task" -> Named(Opt(d, "tasks", <<>>), action[2])
         seen == IF action[1] = "task" THEN [w EXCEPT !.ready = @ \cup {action[2]}] ELSE w
@@ -120,7 +139,7 @@ Concat(ss) == IF ss = <<>> THEN <<>> ELSE Head(ss) \o Concat(Tail(ss))
 RECURSIVE Visible(_)
 Visible(p) ==
     IF tree[p].hidden THEN <<>>
-    ELSE (IF tree[p].type = "$suspense" THEN <<>>
+    ELSE (IF tree[p].type \in {"$suspense", "$host"} THEN <<>>
           ELSE <<[c |-> tree[p].type, k |-> tree[p].key, s |-> tree[p].state]>>)
          \o Concat([i \in 1..Len(tree[p].kids) |-> Visible(tree[p].kids[i])])
 

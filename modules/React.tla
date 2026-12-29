@@ -34,13 +34,14 @@ VARIABLES
     gens,      \* per path, how many instances were mounted there
     world,
     tasks,     \* asynchronous work in flight
+    refs,      \* per instance, what was written to its refs
     passive,   \* passive effects (and what follows them) not yet run
     flushNow,  \* they run before anything else: the render was synchronous
     blocked,   \* the pending transition waits for something that suspended
     status,    \* "new", "mounted" or "unmounted"
     log
 
-vars == <<tree, gens, world, tasks, passive, flushNow, blocked, status, log>>
+vars == <<tree, gens, world, tasks, refs, passive, flushNow, blocked, status, log>>
 
 LOCAL Renderer == INSTANCE ReactRender
 LOCAL Committer == INSTANCE ReactCommit
@@ -49,7 +50,8 @@ LOCAL EmptyTree == [x \in {} |-> 0]
 \* The path of the root element.
 RootPath == <<[k |-> "", i |-> 1]>>
 LOCAL Log(entries) == IF Trace THEN log \o entries ELSE log
-LOCAL State(t, w, ts, l) == [tree |-> t, world |-> w, tasks |-> ts, log |-> l]
+LOCAL State(t, w, ts, l) ==
+    [tree |-> t, world |-> w, tasks |-> ts, refs |-> refs, log |-> l]
 
 ----------------------------------------------------------------------------
 (* Steps *)
@@ -70,6 +72,7 @@ LOCAL Commit(walk, lanes) ==
     IN /\ tree' = Committer!Settle(s.tree)
        /\ world' = s.world
        /\ tasks' = s.tasks
+       /\ refs' = s.refs
        /\ log' = s.log
        /\ gens' = walk.gens
        /\ passive' = later
@@ -83,7 +86,7 @@ LOCAL DoRender(lanes) ==
     IN IF walk.abort
        THEN /\ blocked' = TRUE
             /\ log' = Log(walk.log)
-            /\ UNCHANGED <<tree, gens, world, tasks, passive, flushNow, status>>
+            /\ UNCHANGED <<tree, gens, world, tasks, refs, passive, flushNow, status>>
        ELSE Commit(walk, lanes)
 
 LOCAL FlushPassive ==
@@ -93,6 +96,7 @@ LOCAL FlushPassive ==
        IN /\ tree' = s.tree
           /\ world' = s.world
           /\ tasks' = s.tasks
+          /\ refs' = s.refs
           /\ log' = s.log
     /\ passive' = <<>>
     /\ flushNow' = FALSE
@@ -151,12 +155,14 @@ Dispatch(path, event) ==
     /\ LET node == tree[path]
            ctx == [self |-> [path |-> path, gen |-> node.gen],
                    props |-> node.el.props, state |-> node.state]
-           result == Do(node.type, <<"event", event>>, ctx, world)
+           result == Committer!Call(State(tree, world, tasks, log),
+                                    node.type, <<"event", event>>, ctx)
            s == Committer!Absorb(State(tree, world, tasks, log),
                        result, node.type, ctx, "sync")
        IN /\ tree' = s.tree
           /\ world' = s.world
           /\ tasks' = s.tasks
+          /\ refs' = s.refs
     /\ UNCHANGED <<gens, passive, flushNow, blocked, status, log>>
 
 \* The n-th task finishes.
@@ -165,13 +171,15 @@ FinishTask(n) ==
     /\ ~Urgent
     /\ n \in DOMAIN tasks
     /\ LET task == tasks[n]
-           result == Do(task.type, <<"task", task.name, task.arg>>, task.ctx, world)
+           result == Committer!Call(State(tree, world, tasks, log), task.type,
+                                    <<"task", task.name, task.arg>>, task.ctx)
            rest == SubSeq(tasks, 1, n - 1) \o SubSeq(tasks, n + 1, Len(tasks))
            s == Committer!Absorb(State(tree, world, rest, log),
                        result, task.type, task.ctx, "default")
        IN /\ tree' = s.tree
           /\ world' = s.world
           /\ tasks' = s.tasks
+          /\ refs' = s.refs
     /\ blocked' = FALSE
     /\ UNCHANGED <<gens, passive, flushNow, status, log>>
 
@@ -183,7 +191,7 @@ External ==
           /\ world' = result.world
           /\ tree' = Committer!EnqueueAll(tree, result.updates, "default")
     /\ blocked' = FALSE
-    /\ UNCHANGED <<gens, tasks, passive, flushNow, status, log>>
+    /\ UNCHANGED <<gens, tasks, refs, passive, flushNow, status, log>>
 
 \* root.unmount()
 Unmount ==
@@ -196,6 +204,7 @@ Unmount ==
        IN /\ tree' = EmptyTree
           /\ world' = s.world
           /\ tasks' = s.tasks
+          /\ refs' = s.refs
           /\ log' = s.log
     /\ passive' = Committer!Drop(tree, RootPath, "passive")
     /\ flushNow' = TRUE
@@ -208,6 +217,7 @@ Init ==
     /\ gens = EmptyTree
     /\ world = InitialWorld
     /\ tasks = <<>>
+    /\ refs = EmptyTree
     /\ passive = <<>>
     /\ flushNow = FALSE
     /\ blocked = FALSE

@@ -49,6 +49,8 @@ function act(actions, ctx, lane) {
     if (kind === 'set') ctx.set[hook](n);
     else if (kind === 'add') ctx.set[hook]((old) => old + n);
     else if (kind === 'mul') ctx.set[hook]((old) => old * n);
+    else if (kind === 'setref') ctx.refs[hook] = n;
+    else if (kind === 'fromref') ctx.set[hook](ctx.refs[n] ?? 0);
     else if (kind === 'dispatch') ctx.set[hook](n);
     else if (kind === 'from') ctx.set[hook](value(ctx.props, ctx.state, hook) + n);
     else if (kind === 'transition') React.startTransition(() => act(hook, ctx, 'transition'));
@@ -76,10 +78,12 @@ function typeOf(name, memo) {
   return types.get(id);
 }
 
-function toElement(d, props, state, position) {
+function toElement(d, ctx, position) {
+  const { props, state } = ctx;
   if (d.if && value(props, state, d.if[0]) !== d.if[1]) return false;
+  const list = (ds) => ds.map((c, i) => toElement(c, ctx, i));
+  if (d.host) return h('x-h', { key: position, ref: ctx.callbacks[d.host] }, ...list(d.children ?? []));
   if (d.suspense) {
-    const list = (ds) => ds.map((c, i) => toElement(c, props, state, i));
     return h(React.Suspense, { key: d.key, fallback: h(React.Fragment, null, ...list(d.fallback)) },
       ...list(d.suspense));
   }
@@ -96,7 +100,8 @@ function component(name) {
       [state[hook], set[hook]] = React.useState(initial);
     }
     note({ e: 'render', c: name, k: __key });
-    const ctx = { component: c, props, state, set };
+    const refs = React.useRef({}).current;
+    const ctx = { component: c, props, state, set, refs, callbacks: {} };
     if (c.suspends && value(props, state, c.suspends.when[0]) === c.suspends.when[1]) {
       const r = resource(c.suspends.resource);
       if (!r.ready) throw r.promise;
@@ -104,6 +109,23 @@ function component(name) {
     // useReducer: each hook names its reducer and initial value.
     for (const [hook, [reducer, initial]] of Object.entries(c.reducers ?? {})) {
       [state[hook], set[hook]] = React.useReducer(reducers[reducer], initial);
+    }
+    // Ref callbacks: inline without deps, else kept by useCallback.
+    for (const [id, callback] of Object.entries(c.callbacks ?? {})) {
+      const deps = callback.deps?.map((n) => value(props, state, n));
+      const entry = (e) => ({ e, c: name, k: __key, id, d: deps ?? [] });
+      const detach = () => {
+        note(entry('R-'));
+        act(callback.detach ?? [], ctx);
+      };
+      const ref = (element) => {
+        if (!element) return detach();
+        note(entry('R+'));
+        act(callback.attach ?? [], ctx);
+        return callback.returns && !React.version.startsWith('18.') ? detach : undefined;
+      };
+      const kept = React.useCallback(ref, deps ?? []);
+      ctx.callbacks[id] = deps ? kept : ref;
     }
     for (const effect of c.effects ?? []) {
       const use = effect.kind === 'layout' ? React.useLayoutEffect : React.useEffect;
@@ -123,7 +145,7 @@ function component(name) {
     return h('x-c', { 'data-c': name, 'data-k': __key, 'data-s': JSON.stringify(state) },
       ...(c.events ?? []).map(([event, actions]) =>
         h('x-on', { key: `on:${event}`, 'data-ev': event, onClick: () => act(actions, ctx) })),
-      h(React.Fragment, { key: 'children' }, ...list.map((d, i) => toElement(d, props, state, i))));
+      h(React.Fragment, { key: 'children' }, ...list.map((d, i) => toElement(d, ctx, i))));
   };
 }
 
