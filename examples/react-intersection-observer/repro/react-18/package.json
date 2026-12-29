@@ -1,0 +1,13 @@
+{
+  "name": "react-intersection-observer-repro-react-18",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@testing-library/dom": "10.4.0",
+    "@testing-library/react": "16.3.0",
+    "jsdom": "26.1.0",
+    "react": "18.3.1",
+    "react-dom": "18.3.1",
+    "react-intersection-observer": "11.0.1"
+  }
+}
