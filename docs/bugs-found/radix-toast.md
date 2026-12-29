@@ -222,7 +222,7 @@ Fix: let the `li`'s handler not call the user's handler when the layer has alrea
 
 ## What did not fail
 
-With `Controlled` and `ForceMount` on and off, the Viewport after the Toast, `duration` changing to `Infinity` and back, a Toast that leaves and comes back, and up to 4 user actions: no timer and no listener outlives `ToastImpl` (`NoTimerAfterUnmount`), and `toastCount` equals the number of mounted `ToastImpl` (`CountMatches`), in React 18 and 19, StrictMode on and off. With `Fix` set to the six changes, all six invariants hold in the same bounds. The changes are checked in the model only; I did not patch the package to run them in real React.
+With `Controlled` and `ForceMount` on and off, the Viewport after the Toast, `duration` changing to `Infinity` and back, a Toast that leaves and comes back, and up to 4 user actions: no timer and no listener outlives `ToastImpl` (`NoTimerAfterUnmount`), and `toastCount` equals the number of mounted `ToastImpl` (`CountMatches`), in React 18 and 19, StrictMode on and off. One thing the model shows and I did not count as a bug: a resume starts the timer of a toast that is closed but still mounted (`ForceMount`, or an exit animation). When it fires, `handleClose` calls `onClose` with the value already `false`, which calls no `onOpenChange`; it would move the focus to the viewport if the focus were in the toast, which the model does not have. With `Fix` set to the six changes, all six invariants hold in the same bounds. The changes are checked in the model only; I did not patch the package to run them in real React.
 
 ## Bounds, and what a pass says
 
