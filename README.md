@@ -17,6 +17,23 @@ can change.
 
 Other patch and minor releases of 18 and 19 are not tested.
 
+## Getting started
+
+The repository includes an [agent skill](https://agentskills.io). Install it with
+`npx skills add soasme/React.tla`, or in Claude Code with
+`/plugin marketplace add soasme/React.tla` and then
+`/plugin install react-tla@react-tla`.
+
+Then paste this into your agent, with your component's name:
+
+```
+Install the React.tla skill from github.com/soasme/React.tla and use it to model-check <my component>.
+```
+
+The agent installs what it needs, writes the model, says what it checks, and
+explains any counterexample in terms of your code. The sections below do the
+same by hand.
+
 ## Install
 
 You need [Manyan](https://github.com/soasme/manyan/releases) 0.38.0 and `git`.
