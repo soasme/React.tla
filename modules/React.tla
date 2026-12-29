@@ -262,6 +262,29 @@ Dispatch(path, event) ==
           /\ refs' = s.refs
     /\ UNCHANGED <<gens, passive, flushNow, blocked, status, log>>
 
+\* The form at `path` is submitted.
+SubmitForm(path) ==
+    /\ status = "mounted"
+    /\ ~Urgent
+    /\ path \in DOMAIN tree
+    /\ tree[path].type = "$form"
+    /\ ~tree[path].hidden
+    /\ LET form == tree[path].el.props
+           self == [path |-> path, gen |-> tree[path].gen]
+           before == State(tree, world, tasks, log)
+           result == Committer!Call(before, form.owner, <<"submit", form.form>>, form.ctx)
+           \* data tells one submit from the next, and is 0 when idle again.
+           started == StartTransition(self, "pending", result.updates)
+           sent == [result EXCEPT !.updates =
+                        <<Set(self, "data", tree[path].state.data + 1),
+                          Transition(Set(self, "data", 0))>> \o started]
+           s == Committer!Absorb(before, sent, form.owner, form.ctx, "sync")
+       IN /\ tree' = s.tree
+          /\ world' = s.world
+          /\ tasks' = s.tasks
+          /\ refs' = s.refs
+    /\ UNCHANGED <<gens, passive, flushNow, blocked, status, log>>
+
 \* The n-th task finishes.
 FinishTask(n) ==
     /\ status # "new"
@@ -330,6 +353,7 @@ Init ==
 Next ==
     \/ Internal
     \/ \E p \in DOMAIN tree : \E e \in tree[p].events : Dispatch(p, e)
+    \/ \E p \in DOMAIN tree : SubmitForm(p)
     \/ \E n \in DOMAIN tasks : FinishTask(n)
     \/ External
     \/ \E result \in Env(world) : Tear(result, LAMBDA p : TRUE)

@@ -12,9 +12,11 @@ const { JSDOM } = load('jsdom');
 const { window } = new JSDOM('');
 globalThis.window = window;
 globalThis.document = window.document;
+// React builds a FormData from the form, which must be jsdom's.
+globalThis.FormData = window.FormData;
 const React = load('react');
 const { createRoot, hydrateRoot } = load('react-dom/client');
-const { createPortal } = load('react-dom');
+const { createPortal, useFormStatus } = load('react-dom');
 const { renderToString } = load('react-dom/server');
 const h = React.createElement;
 
@@ -136,6 +138,17 @@ function toElement(d, ctx, position) {
     return h(contexts[d.provide].Provider, { key: position, value: value(props, state, d.value) },
       ...list(d.children));
   }
+  // A form action: the component's `submits` entry for this form.
+  if (d.form) {
+    const [, actions, later] = ctx.component.submits.find(([name]) => name === d.form);
+    const action = () => {
+      act(actions, ctx);
+      if (!later) return undefined;
+      const then = ctx.component.tasks.find(([t]) => t === later)[1];
+      return new Promise((done) => tasks.push(done)).then(() => act(then, ctx));
+    };
+    return h('form', { key: position, 'data-form': d.form, action }, ...list(d.children));
+  }
   if (d.portal) return createPortal(list(d.children), portals[d.portal], d.portal);
   if (d.text) return h('x-t', { key: position }, String(value(props, state, d.text)));
   if (d.host) return h('x-h', { key: position, ref: ctx.callbacks[d.host] }, ...list(d.children ?? []));
@@ -209,6 +222,7 @@ function component(name) {
       const kept = React.useCallback(ref, deps ?? []);
       ctx.callbacks[id] = deps ? kept : ref;
     }
+    for (const field of c.statuses ?? []) state[field] = useFormStatus().pending;
     for (const field of c.ids ?? []) state[field] = React.useId();
     for (const [field, context] of c.uses ?? []) state[field] = React.useContext(contexts[context]);
     // useSyncExternalStore: [field, store, deps of subscribe].
@@ -412,8 +426,14 @@ async function run(choices) {
   }
   await settle();
   // Takes one action; false if the screen or the tasks do not allow it.
-  const perform = ({ event, task, unmount }) => {
-    if (event) {
+  const perform = ({ event, submit, task, unmount }) => {
+    if (submit) {
+      const [c, k, name] = submit;
+      const form = find(container, `x-c[data-c="${c}"][data-k="${k}"]`).filter(visible)[0]
+        ?.querySelector(`form[data-form="${name}"]`);
+      if (!form) return false;
+      form.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
+    } else if (event) {
       const [c, k, name] = event;
       const target = find(container, `x-c[data-c="${c}"][data-k="${k}"]`).filter(visible)[0];
       const button = target?.querySelector(`:scope > x-on[data-ev="${name}"]`);

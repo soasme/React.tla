@@ -1,0 +1,17 @@
+{
+  "about": "A form whose action dispatches useActionState is pending until the action is done.",
+  "root": "App",
+  "versions": [19],
+  "components": {
+    "App": {
+      "actions": [["total", "busy", 0]],
+      "submits": [["f", [["act", "total", "busy", 1]]]],
+      "children": [{"form": "f", "children": [{"type": "Status"}]}]
+    },
+    "Status": {"statuses": ["s"], "effects": [{"id": "p", "kind": "passive", "deps": ["s"]}]}
+  },
+  "steps": [
+    {"submit": ["App", "", "f"]},
+    {"task": true}
+  ]
+}

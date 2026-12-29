@@ -80,7 +80,8 @@ RECURSIVE Owned(_, _)
 Owned(element, owner) ==
     LET all(es) == [i \in DOMAIN es |-> Owned(es[i], owner)]
         below == [element EXCEPT !.children = all(@), !.fallback = all(@)]
-    IN IF "$ref" \in DOMAIN element.props
+    IN IF element.type = "$form" THEN [below EXCEPT !.props = @ @@ owner]
+       ELSE IF "$ref" \in DOMAIN element.props
        THEN [below EXCEPT !.props =
                 [p \in (DOMAIN @ \ {"$ref"}) \cup {"ref"} |->
                     IF p = "ref"
@@ -107,7 +108,21 @@ Quiet(fx) == [n \in DOMAIN fx |-> [fx[n] EXCEPT !.go = FALSE]]
 (* The hooks a render works out, added one by one to the queued state.     *)
 (* old is the committed instance, env the values of the providers above;   *)
 (* run is which memos were computed.                                       *)
-Read(env, h) == IF h.context \in DOMAIN env THEN env[h.context] ELSE h.default
+Read(env, h) ==
+    IF /\ h.context = "$formStatus"
+       /\ ~Assert(ReactMajor >= 19,
+                  "UseFormStatus needs ReactMajor = 19: React 18 has no useFormStatus")
+    THEN h.default
+    ELSE IF h.context \in DOMAIN env THEN env[h.context] ELSE h.default
+
+(* React builds a new status object for every submit, so its readers render *)
+(* again although pending stays TRUE. data numbers the submit; the hook's   *)
+(* value is pending, and data is remembered beside the memo deps.           *)
+Status(h) == h.context = "$formStatus"
+Value(env, h) == IF Status(h) THEN Read(env, h).pending ELSE Read(env, h)
+Moved(env, h, old) ==
+    \/ Value(env, h) # old.state[h.name]
+    \/ Status(h) /\ Read(env, h).data # old.deps[h.name]
 
 Field(state, props, name) == IF name \in DOMAIN state THEN state[name] ELSE props[name]
 
@@ -121,7 +136,11 @@ Derive(hooks, props, old, at, acc) ==
              put(value) == [acc EXCEPT !.state = (h.name :> value) @@ @]
              next ==
                 CASE h.kind = "store" -> put(Apply(h.name, at.world, props))
-                  [] h.kind = "context" -> put(Read(at.env, h))
+                  [] h.kind = "context" ->
+                       IF Status(h)
+                       THEN [put(Value(at.env, h)) EXCEPT
+                                !.deps = (h.name :> Read(at.env, h).data) @@ @]
+                       ELSE put(Read(at.env, h))
                   [] h.kind = "id" ->
                        put(IF old.fresh
                            THEN [useId |-> <<at.self.path, at.self.gen, h.name>>]
@@ -230,7 +249,7 @@ Component(acc, path, element, forced, lanes, stop) ==
         \* A new value from a provider renders its consumers, memo or not.
         provided == ~mount /\ \E i \in DOMAIN hooks :
                         /\ hooks[i].kind = "context"
-                        /\ Read(acc.env, hooks[i]) # old.state[hooks[i].name]
+                        /\ Moved(acc.env, hooks[i], old)
         torn == ~mount /\ \E i \in DOMAIN hooks :
                     /\ hooks[i].kind = "store"
                     /\ Apply(hooks[i].name, acc.world, element.props) # old.state[hooks[i].name]
@@ -427,6 +446,26 @@ Provide(acc, path, element, forced, lanes, stop) ==
                             !.kids = ChildPaths(below, path, element.children, 1)]
     IN [below EXCEPT !.nodes = Put(@, path, node), !.env = acc.env]
 
+(* A form holds its own pending status, so a change of it renders only    *)
+(* what reads it, not the component the form is in.                       *)
+FormNode(acc, path, element, forced, lanes, stop) ==
+    LET mount == ~Matches(acc, path, element)
+        gen == IF mount THEN (IF path \in DOMAIN acc.gens THEN acc.gens[path] ELSE 0) + 1
+               ELSE tree[path].gen
+        idle == [pending |-> FALSE, data |-> 0]
+        old == IF mount THEN [NewNode(element, gen) EXCEPT !.state = idle, !.base = idle]
+               ELSE tree[path]
+        P == Queue!Process(old.base, old.q, lanes)
+        fresh == mount \/ forced \/ element # old.el
+        started == IF mount THEN [acc EXCEPT !.gens = Put(@, path, gen)] ELSE acc
+        inside == [started EXCEPT !.env = Put(@, "$formStatus", P.state)]
+        below == Children(inside, path, element.children, fresh, lanes, 1, stop)
+        node == [old EXCEPT !.el = element, !.state = P.state, !.base = P.base,
+                            !.q = P.queue, !.hidden = FALSE, !.fresh = FALSE,
+                            !.kids = ChildPaths(below, path, element.children, 1)]
+    IN IF Assert(ReactMajor >= 19, "Form needs ReactMajor = 19: React 18 has no form actions")
+       THEN [below EXCEPT !.nodes = Put(@, path, node), !.env = acc.env] ELSE acc
+
 (* A portal renders what it holds in place; only the DOM differs. *)
 PortalNode(acc, path, element, forced, lanes, stop) ==
     LET mount == ~Matches(acc, path, element)
@@ -462,6 +501,7 @@ Walk(acc, path, element, forced, lanes, stop) ==
     CASE element.type = "$provider" -> Provide(acc, path, element, forced, lanes, stop)
       [] element.type = "$suspense" -> Boundary(acc, path, element, forced, lanes, stop)
       [] element.type = "$text" -> TextNode(acc, path, element)
+      [] element.type = "$form" -> FormNode(acc, path, element, forced, lanes, stop)
       [] element.type = "$portal" -> PortalNode(acc, path, element, forced, lanes, stop)
       [] element.type = "$host" -> DomNode(acc, path, element, forced, lanes, stop)
       [] OTHER -> Caught(acc, path, element, forced, lanes, stop)
@@ -483,6 +523,6 @@ Html(nodes, path) ==
     LET node == nodes[path]
         below == FoldSeq(LAMBDA a, c : a \o Html(nodes, c), <<>>, node.kids)
     IN CASE node.type = "$text" -> <<[text |-> node.el.props.value]>>
-         [] node.type = "$host" -> <<[open |-> TRUE]>> \o below \o <<[close |-> TRUE]>>
+         [] node.type \in {"$host", "$form"} -> <<[open |-> TRUE]>> \o below \o <<[close |-> TRUE]>>
          [] OTHER -> below
 =============================================================================
