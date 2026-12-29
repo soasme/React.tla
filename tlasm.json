@@ -301,6 +301,26 @@
     },
     {
       "spec": "examples/react-redux/ReduxSelectorFixed.tla"
+    },
+    {
+      "spec": "examples/react-idle-timer/IdleTimer.tla",
+      "result": "safety failure"
+    },
+    {
+      "spec": "examples/react-idle-timer/IdleTimerFixed.tla"
+    },
+    {
+      "spec": "examples/react-idle-timer/IdleTimerFixedStop.tla"
+    },
+    {
+      "spec": "examples/react-idle-timer/IdleTimerFixedUnmount.tla"
+    },
+    {
+      "spec": "examples/react-idle-timer/CrossTab.tla",
+      "result": "safety failure"
+    },
+    {
+      "spec": "examples/react-idle-timer/CrossTabFixed.tla"
     }
   ]
 }
