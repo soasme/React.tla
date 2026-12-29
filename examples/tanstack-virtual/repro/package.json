@@ -1,0 +1,11 @@
+{
+  "name": "tanstack-virtual-repro",
+  "private": true,
+  "description": "Replays the counterexample of ../FollowOnAppend.tla against @tanstack/react-virtual 3.15.5 in real React 18 and 19",
+  "scripts": {
+    "install:all": "npm ci --prefix react-18 && npm ci --prefix react-19",
+    "test:18": "cd react-18 && node --test --test-force-exit --test-timeout=60000 ../virtual.repro.test.mjs",
+    "test:19": "cd react-19 && node --test --test-force-exit --test-timeout=60000 ../virtual.repro.test.mjs",
+    "test": "npm run test:18 && npm run test:19"
+  }
+}
