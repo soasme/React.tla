@@ -1,0 +1,10 @@
+{
+  "name": "react-idle-timer-repro-react-19",
+  "private": true,
+  "dependencies": {
+    "jsdom": "26.1.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "react-idle-timer": "5.7.3"
+  }
+}
