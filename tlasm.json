@@ -232,6 +232,13 @@
     },
     {
       "spec": "examples/tanstack-virtual/FollowOnAppendFixed.tla"
+    },
+    {
+      "spec": "examples/formik/Formik.tla",
+      "result": "safety failure"
+    },
+    {
+      "spec": "examples/formik/FormikFixed.tla"
     }
   ]
 }
