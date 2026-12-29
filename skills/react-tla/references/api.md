@@ -37,7 +37,7 @@ always current.
 | `await`, `.then`, a timer | `Task(name, arg)`; the rest runs on `<<"task", name, arg>>` |
 | ignore flag or `AbortController` in a cleanup | `Cancel(result, {Task(name, arg)})` |
 | `useRef` | `SetRef`, `ReadRef(ctx, name, initial)` |
-| `useMemo`, `useContext`, `useSyncExternalStore`, `useDeferredValue`, `useOptimistic` | `WithHooks(state, <<UseMemo(..), UseContext(..), ..>>)` |
+| `useMemo`, `useContext`, `useSyncExternalStore`, `useDeferredValue`, `useOptimistic`, `useId` | `WithHooks(state, <<UseMemo(..), UseContext(..), UseId(..), ..>>)` |
 | `useTransition`, `startTransition`, async actions | `StartTransition`, `Transition`, `Action` |
 | `useActionState` | `DispatchAction` |
 | children, keys, `React.memo`, `false` | `Element`, `KeyedElement`, `Memo`, `Hole` |

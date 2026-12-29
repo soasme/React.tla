@@ -52,7 +52,7 @@ Then check that React.tla models all of it. Read "What is modelled" in the
 README of the version `tlasm.lock` names:
 `https://raw.githubusercontent.com/soasme/React.tla/<tag>/README.md`. In 0.2.0
 these are **not** modelled: streaming server rendering, Suspense in a server
-render, server components, `useId`, `forwardRef` and `useImperativeHandle`,
+render, server components, `forwardRef` and `useImperativeHandle`,
 portals, `<Activity>`, `useFormStatus` and form actions, errors thrown by
 effects and handlers, DOM behaviour such as focus and layout, and of class
 components `PureComponent`, `forceUpdate`, the callback of `setState`,

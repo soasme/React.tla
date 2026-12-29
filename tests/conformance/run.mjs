@@ -54,7 +54,23 @@ const comparable = (log) => {
   const to = log.findIndex((x) => x.e === 'recoverable');
   return log.filter((x, i) => i < from || i > to || (x.e !== 'render' && x.e !== 'memo'));
 };
-const key = (log) => JSON.stringify(canonical(comparable(log)));
+// React's useId strings and the model's ids look nothing alike: what counts is
+// which values are equal, so each is numbered in order of first appearance.
+const isId = (v) => (typeof v === 'string' && /^(:[rR][0-9a-zA-Z]*:|_[rR]_[0-9a-zA-Z]*_)$/.test(v))
+  || (!!v && typeof v === 'object' && 'useId' in v);
+const numbered = (v, seen = new Map()) => {
+  if (isId(v)) {
+    const text = JSON.stringify(v);
+    if (!seen.has(text)) seen.set(text, `id${seen.size + 1}`);
+    return seen.get(text);
+  }
+  if (Array.isArray(v)) return v.map((x) => numbered(x, seen));
+  if (v && typeof v === 'object') {
+    return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, numbered(x, seen)]));
+  }
+  return v;
+};
+const key = (log) => JSON.stringify(numbered(canonical(comparable(log))));
 
 async function model(name, scenario, major, mode, checker) {
   const strict = mode === 'strict';

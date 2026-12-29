@@ -1,0 +1,32 @@
+{
+  "about": "useId: an instance keeps its id, instances differ, and a child that mounts again gets a new one.",
+  "root": "App",
+  "components": {
+    "App": {
+      "state": {"n": 0, "open": 1},
+      "ids": ["a", "b"],
+      "events": [
+        ["inc", [["add", "n", 1]]],
+        ["toggle", [["mul", "open", -1]]]
+      ],
+      "effects": [
+        {"id": "p", "kind": "passive", "deps": ["a", "b"]},
+        {"id": "q", "kind": "passive", "deps": ["a", "n"]}
+      ],
+      "children": [
+        {"type": "Field", "key": "x", "props": [["of", "a"]]},
+        {"type": "Field", "key": "y", "if": ["open", 1], "props": [["of", "b"]]}
+      ]
+    },
+    "Field": {
+      "ids": ["own"],
+      "effects": [{"id": "l", "kind": "layout", "deps": ["own", "of"]}]
+    }
+  },
+  "steps": [
+    {"event": ["App", "", "inc"]},
+    {"event": ["App", "", "toggle"]},
+    {"event": ["App", "", "toggle"]},
+    {"event": ["App", "", "inc"]}
+  ]
+}
