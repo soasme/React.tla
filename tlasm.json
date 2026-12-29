@@ -339,6 +339,20 @@
     },
     {
       "spec": "examples/motion-animatepresence/AnimatePresenceFixedLayout.tla"
+    },
+    {
+      "spec": "examples/floating-ui/Hover.tla",
+      "result": "safety failure"
+    },
+    {
+      "spec": "examples/floating-ui/HoverFixed.tla"
+    },
+    {
+      "spec": "examples/floating-ui/Position.tla",
+      "result": "safety failure"
+    },
+    {
+      "spec": "examples/floating-ui/PositionFixed.tla"
     }
   ]
 }
