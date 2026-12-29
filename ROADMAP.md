@@ -61,10 +61,11 @@ effects. Stars as of 2026-12-30.
 Done: usehooks-ts, zustand, react-hot-toast, use-debounce, swr, jotai,
 react-hook-form, react-transition-group, valtio, sonner, downshift, ahooks,
 react-intersection-observer, react-dropzone, vaul, TanStack Virtual, cmdk,
-formik, react-infinite-scroll-component and TanStack Query
-([docs/bugs-found](docs/bugs-found/index.md)).
+formik, react-infinite-scroll-component, TanStack Query, notistack, react-redux
+and react-idle-timer ([docs/bugs-found](docs/bugs-found/index.md)).
 
-In progress: notistack, react-idle-timer, Radix Presence and react-redux.
+In progress: Radix Presence, Radix Toast, dnd-kit, Motion AnimatePresence and
+Floating UI.
 
 Queue, in order:
 
@@ -72,10 +73,14 @@ Queue, in order:
 |---|---|---|
 | [react-textarea-autosize](https://github.com/Andarist/react-textarea-autosize) | 2,400 | resize in layout effects and window listeners |
 | [react-countdown](https://github.com/ndresx/react-countdown) | 800 | intervals, pause and restart through a ref |
-| [Radix Toast](https://github.com/radix-ui/primitives) | 19,900 | auto-dismiss, pause and resume |
-| [dnd-kit](https://github.com/clauderic/dnd-kit) | 18,200 | sensor activation delays and listener cleanup |
-| [Motion](https://github.com/motiondivision/motion) `AnimatePresence` | 37,700 | exit order and children that come back while leaving |
-| [Floating UI](https://github.com/floating-ui/floating-ui) | 33,200 | hover delays and shared delay groups |
 | [Embla Carousel](https://github.com/davidjerleke/embla-carousel) | 8,700 | autoplay timers and re-initialisation |
 | [Headless UI](https://github.com/tailwindlabs/headlessui) `Transition` | 28,900 | nested transitions and interrupted ones |
 | [react-toastify](https://github.com/fkhadra/react-toastify) | 13,400 | queue, pause on blur and dismiss |
+| [react-resizable-panels](https://github.com/bvaughn/react-resizable-panels) | 5,500 | layout effects, registration of panels and persistence |
+| [react-select](https://github.com/JedWatson/react-select) `Async` | 28,000 | stale option loads and input state |
+| [react-hotkeys-hook](https://github.com/JohannesKlauss/react-hotkeys-hook) | 3,500 | listener cleanup and stale callbacks |
+| [react-use](https://github.com/streamich/react-use) async and timer hooks | 44,000 | unmounts, stale results and intervals |
+| [react-spring](https://github.com/pmndrs/react-spring) `useTransition` | 29,400 | exits that are interrupted |
+| [react-focus-lock](https://github.com/theKashey/react-focus-lock) | 1,400 | deferred focus and nested locks |
+| [react-modal](https://github.com/reactjs/react-modal) | 7,400 | close timers and body classes with several modals |
+| [react-player](https://github.com/cookpete/react-player) | 10,300 | ready state and calls before the player loads |
