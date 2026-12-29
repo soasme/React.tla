@@ -221,6 +221,10 @@
     },
     {
       "spec": "examples/react-dropzone/DropzoneFixed.tla"
+    },
+    {
+      "spec": "examples/vaul/DrawerRoot.tla",
+      "result": "safety failure"
     }
   ]
 }
