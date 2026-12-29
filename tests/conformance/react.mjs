@@ -103,7 +103,7 @@ const types = new Map();
 function typeOf(name, memo) {
   const id = `${name}:${memo}`;
   if (!types.has(id)) {
-    const plain = component(name);
+    const plain = scenario.components[name].class ? classComponent(name) : component(name);
     types.set(id, memo ? React.memo(plain) : plain);
   }
   return types.get(id);
@@ -229,6 +229,77 @@ function component(name) {
   };
 }
 
+// What a component with these events and children shows.
+function body(name, k, state, events, ctx, children, ref) {
+  return h('x-c', { ref, 'data-c': name, 'data-k': k, 'data-s': JSON.stringify(state) },
+    ...events.map(([event, actions]) =>
+      h('x-on', { key: `on:${event}`, 'data-ev': event, onClick: () => act(actions, ctx) })),
+    h(React.Fragment, { key: 'children' }, ...children));
+}
+
+// A class: setState for every field, and `this` read when the code runs.
+function classComponent(name) {
+  const c = scenario.components[name];
+  const spec = c.class;
+  class Component extends React.Component {
+    constructor(given) {
+      super(given);
+      this.state = { ...c.state };
+      const self = this;
+      // A skipped update changes this.state and not the screen, so the screen
+      // is asked for this.state.
+      this.element = (element) => { if (element) element.live = () => self.state; };
+      const set = Object.fromEntries(Object.keys(this.state).map((field) => [field, (next) =>
+        self.setState(typeof next === 'function'
+          ? (state) => ({ [field]: next(state[field]) })
+          : { [field]: next })]));
+      this.ctx = {
+        component: c, set, refs: {},
+        get props() { const { __key, ...props } = self.props; return props; },
+        get state() { return self.state; },
+      };
+    }
+
+    lifecycle(method, actions) {
+      note({ e: method, c: name, k: this.props.__key, id: '', d: [] });
+      act(actions, this.ctx);
+    }
+
+    render() {
+      note({ e: 'render', c: name, k: this.props.__key });
+      tearAfter(name, this.props.__key);
+      return body(name, this.props.__key, this.state, c.events ?? [], this.ctx,
+        (c.children ?? []).map((d, i) => toElement(d, this.ctx, i)), this.element);
+    }
+  }
+  if (spec.derive) {
+    const [field, prop] = spec.derive;
+    Component.getDerivedStateFromProps = (props) => ({ [field]: props[prop] + 100 });
+  }
+  if (spec.skip) {
+    const [field, stop] = spec.skip;
+    Component.prototype.shouldComponentUpdate = (props, state) => state[field] !== stop;
+  }
+  if (spec.didMount) {
+    Component.prototype.componentDidMount = function () {
+      this.lifecycle('componentDidMount', spec.didMount);
+    };
+  }
+  if (spec.didUpdate) {
+    const [field, actions] = spec.didUpdate;
+    Component.prototype.componentDidUpdate = function (props, state) {
+      const changed = value(props, state, field) !== value(this.ctx.props, this.state, field);
+      this.lifecycle('componentDidUpdate', changed ? actions : []);
+    };
+  }
+  if (spec.willUnmount) {
+    Component.prototype.componentWillUnmount = function () {
+      this.lifecycle('componentWillUnmount', spec.willUnmount);
+    };
+  }
+  return Component;
+}
+
 const visible = (el) => {
   for (; el; el = el.parentElement) if (el.style?.display === 'none') return false;
   return true;
@@ -239,7 +310,7 @@ const shown = (container) =>
   [...container.querySelectorAll('x-c')].filter(visible).map((el) => ({
     c: el.dataset.c,
     k: el.dataset.k,
-    s: JSON.parse(el.dataset.s),
+    s: el.live?.() ?? JSON.parse(el.dataset.s),
   }));
 
 // Replays the script, taking the task choices in `choices` and then the first;

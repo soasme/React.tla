@@ -14,7 +14,11 @@ Put(f, k, v) == (k :> v) @@ f
 
 RECURSIVE FoldSeq(_, _, _)
 FoldSeq(Op(_, _), acc, s) ==
-    IF s = <<>> THEN acc ELSE FoldSeq(Op, Op(acc, Head(s)), Tail(s))
+    IF s = <<>> THEN acc
+    ELSE LET next == Op(acc, Head(s))
+         \* next = next makes TLC work each step out now: a chain of pending
+         \* ones overflows its stack over a long run of effects.
+         IN IF next = next THEN FoldSeq(Op, next, Tail(s)) ELSE next
 
 RECURSIVE Concat(_)
 Concat(ss) == IF ss = <<>> THEN <<>> ELSE Head(ss) \o Concat(Tail(ss))
@@ -31,6 +35,8 @@ RootPath == <<[k |-> NoKey, i |-> 1]>>
 Survives(old, new, p) == p \in DOMAIN new /\ new[p].gen = old[p].gen
 
 IsRef(fx) == fx.tag \in {"ref", "ref+cleanup"}
+
+IsClass(type, props) == "$class" \in DOMAIN InitState(type, props)
 
 Op(run, path, node, fx, ctx, deps) ==
     [run |-> run, kind |-> fx.kind, id |-> fx.id, deps |-> deps, ctx |-> ctx,
@@ -69,7 +75,9 @@ Cleanups(old, new, path, kind) ==
         \* A reattached layout effect was cleaned up when it was hidden.
         mine == IF node.hidden THEN <<>>
                 ELSE FxOps(path, node, kind, "cleanup",
-                           LAMBDA f : known /\ f.go /\ ~(node.reattach /\ kind = "layout"),
+                           \* componentWillUnmount does not run for an update.
+                           LAMBDA f : /\ known /\ f.go /\ f.tag # "class"
+                                      /\ ~(node.reattach /\ kind = "layout"),
                            LAMBDA f : f.old, LAMBDA f : f.oldDeps)
     IN deleted \o hidden \o below \o mine
 
@@ -80,7 +88,9 @@ Setups(new, path, kind) ==
         all == node.reattach /\ kind = "layout"
         mine == IF node.hidden THEN <<>>
                 ELSE FxOps(path, node, kind, "setup", LAMBDA f : all \/ f.go,
-                           LAMBDA f : f.ctx, LAMBDA f : f.deps)
+                           LAMBDA f : f.ctx,
+                           \* A class shown again mounts: it does not update.
+                           LAMBDA f : IF f.tag = "class" /\ all THEN <<>> ELSE f.deps)
     IN below \o mine
 
 (* StrictMode mounts, unmounts and mounts again the effects of every new   *)
@@ -128,7 +138,8 @@ StrictOps(old, new) ==
                 FxOps(paths[n], new[paths[n]], kind, run,
                       \* React 18 does not replay ref callbacks.
                       LAMBDA f : ReactMajor >= 19 \/ ~IsRef(f),
-                      LAMBDA f : f.ctx, LAMBDA f : f.deps)])
+                      LAMBDA f : f.ctx,
+                      LAMBDA f : IF f.tag = "class" THEN <<>> ELSE f.deps)])
         Replay(roots) ==
             LET Under(parentFirst) ==
                     Concat([n \in 1..Len(roots) |->
@@ -159,7 +170,7 @@ Enqueue(t, u, lane) ==
              l == IF u.trans THEN "transition" ELSE lane
              queued == [to |-> u.to, hook |-> u.hook, fn |-> u.fn, arg |-> u.arg,
                         trans |-> u.trans, lane |-> l]
-             eager == u.eager /\ node.q = <<>> /\ ~node.alt
+             eager == u.eager /\ ~IsClass(node.type, node.el.props) /\ node.q = <<>> /\ ~node.alt
                       /\ Queue!ApplyUpdate(node.state, queued) = node.state
          IN IF eager THEN t
             ELSE [t EXCEPT ![u.to.path].q = Append(@, queued)]
@@ -225,7 +236,12 @@ FinishAction(s, task, result) ==
 
 \* Do, with the instance's refs as they are now.
 Call(s, type, action, ctx) ==
-    Do(type, action, ctx @@ [refs |-> RefsOf(s.refs, ctx.self)], s.world)
+    LET \* The methods of a class read this, not the render they come from.
+        now == IF Alive(s.tree, ctx.self) /\ IsClass(type, ctx.props)
+               THEN [ctx EXCEPT !.props = s.tree[ctx.self.path].el.props,
+                                !.state = s.tree[ctx.self.path].state]
+               ELSE ctx
+    IN Do(type, action, now @@ [refs |-> RefsOf(s.refs, ctx.self)], s.world)
 
 (* The instances whose external store now gives another snapshot than the  *)
 (* one they rendered get an urgent render.                                 *)
@@ -251,9 +267,7 @@ Notify(t, world) ==
 
 \* What a Result does to the state s = [tree, world, tasks, refs, log].
 \* A ref outlives its instance: a late task can still read it. Dispatches to
-\* useActionState only add refs, updates and tasks. Keep the state inline
-\* here: through another operator, or a LET of the whole state, TLC runs out
-\* of stack over a long run of effects.
+\* useActionState only add refs, updates and tasks.
 Absorb(s, result, type, ctx, lane) ==
     LET dispatched == SelectSeq(result.updates, LAMBDA u : u.fn = "$action")
         d == FoldSeq(StartAction, [s |-> s, updates |-> <<>>, tasks |-> <<>>], dispatched)
@@ -280,8 +294,21 @@ Phase(op) ==
       [] op.kind = "passive" /\ op.run = "setup" -> "P+"
       [] op.kind = "passive" /\ op.run = "cleanup" -> "P-"
 
+\* The lifecycle method an operation on a class stands for, if it has it.
+RunClass(s, op, lane) ==
+    LET method == IF op.run = "cleanup" THEN "componentWillUnmount"
+                  ELSE IF op.deps = <<>> THEN "componentDidMount"
+                  ELSE "componentDidUpdate"
+        action == IF method = "componentDidUpdate" THEN <<method>> \o op.deps
+                  ELSE <<method>>
+        entry == [e |-> method, c |-> op.type, k |-> op.key, id |-> "", d |-> <<>>]
+    IN IF method \notin InitState(op.type, op.ctx.props)["$class"] THEN s
+       ELSE Absorb([s EXCEPT !.log = Trail(@, entry)],
+                   Call(s, op.type, action, op.ctx), op.type, op.ctx, lane)
+
 RunOp(s, op, lane) ==
     IF op.run = "renders" THEN [s EXCEPT !.log = @ \o op.log]
+    ELSE IF op.tag = "class" THEN RunClass(s, op, lane)
     ELSE LET result == IF op.tag = "store" THEN Nothing(s.world)
                        ELSE Call(s, op.type, <<op.run, op.id>>, op.ctx)
              entry == [e |-> Phase(op), c |-> op.type, k |-> op.key, id |-> op.id,
@@ -296,5 +323,8 @@ Settle(t) ==
         [t[p] EXCEPT !.reattach = FALSE, !.fresh = FALSE,
             !.fx = [n \in DOMAIN t[p].fx |->
                        LET f == t[p].fx[n]
-                       IN [f EXCEPT !.go = FALSE, !.old = f.ctx, !.oldDeps = f.deps]]]]
+                           \* componentDidUpdate's arguments are used up.
+                           deps == IF f.tag = "class" THEN <<>> ELSE f.deps
+                       IN [f EXCEPT !.go = FALSE, !.old = f.ctx, !.deps = deps,
+                                    !.oldDeps = deps]]]]
 =============================================================================

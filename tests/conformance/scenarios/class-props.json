@@ -1,0 +1,41 @@
+{
+  "about": "getDerivedStateFromProps and shouldComponentUpdate, with the instance's updates and its parent's.",
+  "root": "App",
+  "components": {
+    "App": {
+      "state": {"v": 0, "u": 0},
+      "events": [["v", [["add", "v", 1]]], ["u", [["add", "u", 1]]], ["slow", [["transition", [["add", "v", 1]]]]]],
+      "children": [{"type": "Box", "props": [["v", "v"]]}]
+    },
+    "Box": {
+      "class": {
+        "derive": ["d", "v"],
+        "skip": ["n", 2],
+        "didUpdate": ["d", [["add", "m", 1]]]
+      },
+      "state": {"n": 0, "d": 0, "m": 0},
+      "events": [
+        ["inc", [["add", "n", 1]]],
+        ["keep", [["add", "n", 0]]]
+      ],
+      "children": [{"type": "Kid", "props": [["d", "d"]]}]
+    },
+    "Kid": {
+      "state": {"k": 0},
+      "events": [["k", [["add", "k", 1]]]],
+      "effects": [{"id": "l", "kind": "layout", "deps": ["d", "k"]}]
+    }
+  },
+  "steps": [
+    {"event": ["Box", "", "keep"]},
+    {"event": ["Box", "", "inc"]},
+    {"event": ["Box", "", "inc"]},
+    {"event": ["App", "", "u"]},
+    {"event": ["Kid", "", "k"]},
+    {"event": ["Kid", "", "k"]},
+    {"event": ["Box", "", "keep"]},
+    {"event": ["App", "", "v"]},
+    {"event": ["Box", "", "inc"]},
+    {"event": ["App", "", "slow"]}
+  ]
+}

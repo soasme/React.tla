@@ -7,6 +7,7 @@
 - Model `useDeferredValue` with `UseDeferredValue` and `UseDeferredValueFrom`.
 - Model `useTransition` and `isPending` with `StartTransition`.
 - Model actions: async transitions, and on React 19 `useOptimistic` and `useActionState`.
+- Model class components with `ClassState`.
 - Model context with `Provider` and `UseContext`.
 - Model `useMemo` with `WithHooks` and `UseMemo`.
 - Model `useRef` and ref callbacks with `SetRef`, `ReadRef`, `Host` and `RefCallback`.

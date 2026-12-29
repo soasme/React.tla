@@ -113,6 +113,29 @@ ReadRef(ctx, name, initial) ==
 (* and each gets a field of the state, in that order.                      *)
 WithHooks(state, hooks) == state @@ ("$hooks" :> hooks)
 
+(***************************************************************************)
+(* A class component. InitState returns this.state through ClassState, with *)
+(* the names of the methods the class defines, out of                       *)
+(* "getDerivedStateFromProps", "shouldComponentUpdate",                     *)
+(* "componentDidMount", "componentDidUpdate" and "componentWillUnmount".    *)
+(* this.setState is Set and Update, one for each field. Do gets             *)
+(* <<"componentDidMount">>, <<"componentDidUpdate", prevProps, prevState>>  *)
+(* or <<"componentWillUnmount">>, and ctx.props and ctx.state are           *)
+(* this.props and this.state as they are now. (A task that finishes after   *)
+(* the instance is gone sees those of the render that started it.)          *)
+(* The two others go through Apply, with t the type:                        *)
+(*   Apply("getDerivedStateFromProps", state, [type |-> t, props |-> p])    *)
+(*     is the whole next state.                                             *)
+(*   Apply("shouldComponentUpdate",                                         *)
+(*         [type |-> t, props |-> this.props, state |-> this.state],        *)
+(*         [props |-> nextProps, state |-> nextState])  is TRUE or FALSE.   *)
+(***************************************************************************)
+ClassState(state, methods) == state @@ ("$class" :> methods)
+
+\* React's own effect for the lifecycle methods of a class.
+ClassEffect(prev) ==
+    [EveryRender(LayoutEffect("class", prev)) EXCEPT !.tag = "class"]
+
 (* useMemo. The value is Apply(name, state, props), and deps are the names *)
 (* of the state and prop fields in the dependency array: a name that is    *)
 (* missing leaves the value stale, as it does in React.                    *)
