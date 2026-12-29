@@ -42,10 +42,24 @@ Suspend == [suspend |-> TRUE, children |-> <<>>, effects |-> <<>>, events |-> {}
 
 (* Effects. deps is the dependency array as a sequence: <<>> runs on mount *)
 (* only. The order in the sequence is the order of the hooks.              *)
-LayoutEffect(id, deps) == [kind |-> "layout", id |-> id, deps |-> deps, always |-> FALSE]
-PassiveEffect(id, deps) == [kind |-> "passive", id |-> id, deps |-> deps, always |-> FALSE]
+LayoutEffect(id, deps) ==
+    [kind |-> "layout", id |-> id, deps |-> deps, always |-> FALSE, ref |-> ""]
+PassiveEffect(id, deps) == [LayoutEffect(id, deps) EXCEPT !.kind = "passive"]
 \* An effect with no dependency array runs after every render.
 EveryRender(effect) == [effect EXCEPT !.always = TRUE]
+
+(* A ref callback, ref={callback}. It attaches and detaches as a layout    *)
+(* effect does: Do gets <<"setup", id>> for the call with the element and  *)
+(* <<"cleanup", id>> for the call with null. deps are those of its         *)
+(* useCallback; wrap it in EveryRender for a function written inline.      *)
+RefCallback(id, deps) == [LayoutEffect(id, deps) EXCEPT !.ref = "null"]
+\* One that returns a cleanup, which <<"cleanup", id>> then stands for.
+\* React 19 only: ReactMajor = 18 fails the check.
+RefCallbackWithCleanup(id, deps) == [RefCallback(id, deps) EXCEPT !.ref = "cleanup"]
+
+\* A DOM element with a ref callback, such as <div ref={ref}>{children}</div>.
+Host(ref, children) ==
+    [KeyedElement("$host", NoKey, [ref |-> ref]) EXCEPT !.children = children]
 
 ----------------------------------------------------------------------------
 (* State updates. self is ctx.self, the instance that owns the hook. *)
@@ -68,6 +82,18 @@ Reduce(self, hook, reducer, action) ==
 
 \* The same update made inside startTransition.
 Transition(update) == [update EXCEPT !.trans = TRUE]
+
+----------------------------------------------------------------------------
+(* Refs, useRef. ref.current is read when the code runs, not when the      *)
+(* component rendered: ReadRef in Do sees the latest SetRef.              *)
+
+\* ref.current = value, among the updates of a Result.
+SetRef(self, name, value) ==
+    [to |-> self, hook |-> name, fn |-> "$ref", arg |-> value]
+
+\* ref.current, for a useRef(initial). ctx is the one Do was given.
+ReadRef(ctx, name, initial) ==
+    IF name \in DOMAIN ctx.refs THEN ctx.refs[name] ELSE initial
 
 ----------------------------------------------------------------------------
 (* What an effect, a cleanup or a handler does, returned by Do. *)

@@ -249,11 +249,23 @@ returns one of these:
 | `Reduce(ctx.self, hook, reducer, action)` | `dispatch(action)` of `useReducer` |
 | `Transition(update)` | the update, inside `startTransition` |
 | `Task(name, arg)` | a fetch or timer that finishes later, in any order |
+| `SetRef(ctx.self, name, value)` | `ref.current = value`, listed with the updates |
+
+`ReadRef(ctx, name, initial)` is `ref.current` for a `useRef(initial)`. It reads
+the latest value when the code runs, also in a task that finishes after the
+component unmounted.
 
 Elements: `Element`, `KeyedElement`, `Memo`, `Hole` (a `false` child) and
 `Suspense(key, fallback, children)`. Effects: `LayoutEffect(id, deps)` and
 `PassiveEffect(id, deps)`, where `deps` is a sequence, and `EveryRender(effect)`
 for one without a dependency array.
+
+`Host(ref, children)` is a DOM element with a ref callback, where `ref` is
+`RefCallback(id, deps)` with the `deps` of its `useCallback`, or
+`EveryRender(RefCallback(id, <<>>))` for a function written inline. `Do` gets
+`<<"setup", id>>` when it attaches and `<<"cleanup", id>>` when it detaches.
+For a callback that returns a cleanup, use `RefCallbackWithCleanup`. That is
+React 19 only, and the check fails with a message under `ReactMajor = 18`.
 
 For properties: `Quiescent` (React has no work left), `Instances(type)`,
 `StateOf(p)`, `PropsOf(p)`, the variables `world`, `tasks` and `log`. A
@@ -275,6 +287,8 @@ component that remounts or refetches for ever needs
 * `useEffect` and `useLayoutEffect`: dependencies, cleanups, when passive
   effects flush.
 * StrictMode: double render and replayed effects.
+* `useRef`, and ref callbacks on DOM elements, with their cleanups. `Render`
+  cannot read a ref.
 * Suspense: fallbacks, hidden content, transitions that wait.
 
 Where 18 and 19 differ, `ReactMajor` chooses: 19 renders a click's update
@@ -282,7 +296,7 @@ together with a pending default one, pre-renders siblings after showing a
 fallback, and replays StrictMode effects in another order and on content that
 Suspense shows again.
 
-Not modelled: `useRef` and ref callbacks, context, `useMemo`,
+Not modelled: context, `useMemo`,
 `useSyncExternalStore`, `useDeferredValue`, `useTransition`'s `isPending` (set it
 with your own two updates), actions, error boundaries, class components,
 server rendering. A transition renders in one step, so a store that changes

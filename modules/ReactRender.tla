@@ -53,12 +53,23 @@ RenderLog(acc, element) ==
     [acc EXCEPT !.log = IF StrictMode THEN Trail(Trail(@, Rendered(element)), Rendered(element))
                         ELSE Trail(@, Rendered(element))]
 
+\* Tell each DOM element which component rendered it.
+RECURSIVE Owned(_, _)
+Owned(element, owner) ==
+    LET all(es) == [i \in DOMAIN es |-> Owned(es[i], owner)]
+        below == [element EXCEPT !.children = all(@), !.fallback = all(@)]
+    IN IF element.type # "$host" THEN below
+       ELSE IF Assert(ReactMajor >= 19 \/ element.props.ref.ref # "cleanup",
+                      "RefCallbackWithCleanup needs ReactMajor = 19: React 18 ignores the cleanup a ref callback returns")
+            THEN [below EXCEPT !.props = [ref |-> @.ref] @@ owner]
+            ELSE below
+
 \* The effects of a render: go marks those that commit has to run.
 Effects(old, effects, ctx) ==
     [n \in 1..Len(effects) |->
         LET e == effects[n]
             run == old.fresh \/ e.always \/ e.deps # old.fx[n].deps
-        IN [kind |-> e.kind, id |-> e.id, deps |-> e.deps, go |-> run,
+        IN [kind |-> e.kind, ref |-> e.ref, id |-> e.id, deps |-> e.deps, go |-> run,
             ctx |-> IF run THEN ctx ELSE old.fx[n].ctx,
             old |-> IF old.fresh THEN ctx ELSE old.fx[n].ctx,
             oldDeps |-> IF old.fresh THEN e.deps ELSE old.fx[n].deps]]
@@ -111,7 +122,10 @@ Component(acc, path, element, forced, lanes, stop) ==
                 \/ forced /\ ~element.memo
         self == [path |-> path, gen |-> gen]
         ctx == [self |-> self, props |-> element.props, state |-> P.state]
-        out == Render(element.type, element.props, P.state, world)
+        rendered == Render(element.type, element.props, P.state, world)
+        owner == [owner |-> element.type, key |-> element.key, ctx |-> ctx]
+        out == [rendered EXCEPT !.children =
+                    [i \in DOMAIN @ |-> Owned(@[i], owner)]]
         node == [old EXCEPT !.el = element, !.state = P.state, !.base = P.base,
                             !.q = P.queue, !.hidden = FALSE, !.fresh = FALSE,
                             !.reattach = reshown]
@@ -178,10 +192,28 @@ Boundary(acc, path, element, forced, lanes, stop) ==
                           !.log = @ \o first.log \o spare.log,
                           !.pre = @ \o after]
 
+(* A DOM element: nothing renders, and its ref is the only effect it has.  *)
+(* A new one comes only with a render of the component that owns it.        *)
+DomNode(acc, path, element, forced, lanes, stop) ==
+    LET mount == ~Matches(path, element)
+        gen == IF mount THEN (IF path \in DOMAIN acc.gens THEN acc.gens[path] ELSE 0) + 1
+               ELSE tree[path].gen
+        old == IF mount THEN NewNode(element, gen) ELSE tree[path]
+        fresh == mount \/ forced \/ element.props # old.el.props
+        started == IF mount THEN [acc EXCEPT !.gens = Put(@, path, gen)] ELSE acc
+        below == Children(started, path, element.children, fresh, lanes, 1, stop)
+        node == [old EXCEPT !.el = element, !.hidden = FALSE, !.fresh = FALSE,
+                            !.reattach = ~mount /\ old.hidden,
+                            !.fx = IF fresh
+                                   THEN Effects(old, <<element.props.ref>>, element.props.ctx)
+                                   ELSE Quiet(@),
+                            !.kids = ChildPaths(below, path, element.children, 1)]
+    IN [below EXCEPT !.nodes = Put(@, path, node)]
+
 Walk(acc, path, element, forced, lanes, stop) ==
-    IF element.type = "$suspense"
-    THEN Boundary(acc, path, element, forced, lanes, stop)
-    ELSE Component(acc, path, element, forced, lanes, stop)
+    CASE element.type = "$suspense" -> Boundary(acc, path, element, forced, lanes, stop)
+      [] element.type = "$host" -> DomNode(acc, path, element, forced, lanes, stop)
+      [] OTHER -> Component(acc, path, element, forced, lanes, stop)
 
 RenderTree(root, lanes) == Walk(EmptyWalk, Root, root, FALSE, lanes, FALSE)
 =============================================================================

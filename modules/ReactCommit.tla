@@ -32,7 +32,10 @@ Survives(old, new, p) == p \in DOMAIN new /\ new[p].gen = old[p].gen
 
 Op(run, path, node, fx, ctx, deps) ==
     [run |-> run, kind |-> fx.kind, id |-> fx.id, deps |-> deps, ctx |-> ctx,
-     type |-> node.type, key |-> node.key, path |-> path]
+     ref |-> fx.ref, path |-> path,
+     \* A ref callback is the code of the component that rendered the element.
+     type |-> IF fx.ref # "" THEN node.el.props.owner ELSE node.type,
+     key |-> IF fx.ref # "" THEN node.el.props.key ELSE node.key]
 
 FxOps(path, node, kind, run, Keep(_), Ctx(_), Deps(_)) ==
     LET mine == SelectSeq(node.fx, LAMBDA f : f.kind = kind /\ Keep(f))
@@ -100,7 +103,9 @@ Replayed(old, new, path, parentFirst, held) ==
 StrictOps(old, new) ==
     LET Ops(paths, kind, run) ==
             Concat([n \in 1..Len(paths) |->
-                FxOps(paths[n], new[paths[n]], kind, run, LAMBDA f : TRUE,
+                FxOps(paths[n], new[paths[n]], kind, run,
+                      \* React 18 does not replay ref callbacks.
+                      LAMBDA f : ReactMajor >= 19 \/ f.ref = "",
                       LAMBDA f : f.ctx, LAMBDA f : f.deps)])
         down == Replayed(old, new, RootPath, ReactMajor >= 19, FALSE)
         up == Replayed(old, new, RootPath, FALSE, FALSE)
@@ -132,24 +137,36 @@ Tasks(ctx, type, started) ==
     [n \in 1..Len(started) |->
         [type |-> type, name |-> started[n].name, arg |-> started[n].arg, ctx |-> ctx]]
 
-\* What a Result does to the state s = [tree, world, tasks, log].
+RefsOf(refs, self) == IF self \in DOMAIN refs THEN refs[self] ELSE EmptyFn
+
+WriteRef(refs, u) == Put(refs, u.to, Put(RefsOf(refs, u.to), u.hook, u.arg))
+
+\* Do, with the instance's refs as they are now.
+Call(s, type, action, ctx) ==
+    Do(type, action, ctx @@ [refs |-> RefsOf(s.refs, ctx.self)], s.world)
+
+\* What a Result does to the state s = [tree, world, tasks, refs, log].
+\* A ref outlives its instance: a late task can still read it.
 Absorb(s, result, type, ctx, lane) ==
     [s EXCEPT !.world = result.world,
-              !.tree = EnqueueAll(@, result.updates, lane),
+              !.tree = EnqueueAll(@, SelectSeq(result.updates, LAMBDA u : u.fn # "$ref"), lane),
+              !.refs = FoldSeq(WriteRef, @, SelectSeq(result.updates, LAMBDA u : u.fn = "$ref")),
               !.tasks = SelectSeq(@, LAMBDA t :
                             ~(/\ t.ctx.self = ctx.self
                               /\ Task(t.name, t.arg) \in result.cancel))
                         \o Tasks(ctx, type, result.tasks)]
 
 Phase(op) ==
-    CASE op.kind = "layout" /\ op.run = "setup" -> "L+"
-      [] op.kind = "layout" /\ op.run = "cleanup" -> "L-"
+    CASE op.ref # "" /\ op.run = "setup" -> "R+"
+      [] op.ref # "" /\ op.run = "cleanup" -> "R-"
+      [] op.ref = "" /\ op.kind = "layout" /\ op.run = "setup" -> "L+"
+      [] op.ref = "" /\ op.kind = "layout" /\ op.run = "cleanup" -> "L-"
       [] op.kind = "passive" /\ op.run = "setup" -> "P+"
       [] op.kind = "passive" /\ op.run = "cleanup" -> "P-"
 
 RunOp(s, op, lane) ==
     IF op.run = "renders" THEN [s EXCEPT !.log = @ \o op.log]
-    ELSE LET result == Do(op.type, <<op.run, op.id>>, op.ctx, s.world)
+    ELSE LET result == Call(s, op.type, <<op.run, op.id>>, op.ctx)
              entry == [e |-> Phase(op), c |-> op.type, k |-> op.key, id |-> op.id,
                        d |-> op.deps]
          IN Absorb([s EXCEPT !.log = Trail(@, entry)], result, op.type, op.ctx, lane)
