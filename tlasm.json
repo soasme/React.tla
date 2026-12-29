@@ -274,6 +274,13 @@
     },
     {
       "spec": "examples/react-infinite-scroll-component/OnScrollFixed.tla"
+    },
+    {
+      "spec": "examples/notistack/NotistackQueue.tla",
+      "result": "safety failure"
+    },
+    {
+      "spec": "examples/notistack/NotistackFixed.tla"
     }
   ]
 }
