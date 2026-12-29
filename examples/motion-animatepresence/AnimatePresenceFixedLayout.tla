@@ -1,0 +1,3 @@
+---- MODULE AnimatePresenceFixedLayout ----
+EXTENDS AnimatePresence
+====

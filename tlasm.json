@@ -325,6 +325,20 @@
     {
       "spec": "examples/radix-toast/RadixToast.tla",
       "result": "safety failure"
+    },
+    {
+      "spec": "examples/motion-animatepresence/AnimatePresence.tla",
+      "result": "safety failure"
+    },
+    {
+      "spec": "examples/motion-animatepresence/AnimatePresenceLayout.tla",
+      "result": "safety failure"
+    },
+    {
+      "spec": "examples/motion-animatepresence/AnimatePresenceFixed.tla"
+    },
+    {
+      "spec": "examples/motion-animatepresence/AnimatePresenceFixedLayout.tla"
     }
   ]
 }
