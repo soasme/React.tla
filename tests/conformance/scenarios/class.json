@@ -1,0 +1,44 @@
+{
+  "about": "Class lifecycles beside function components: order, setState in componentDidMount, this read late, Suspense hide.",
+  "root": "App",
+  "components": {
+    "App": {
+      "state": {"o": 1, "v": 0},
+      "events": [["hide", [["set", "o", 0]]], ["load", [["set", "v", 1], ["task", "data"]]]],
+      "children": [
+        {"suspense": [{"type": "Box", "if": ["o", 1]}, {"type": "Kid", "key": "b"}, {"type": "Data", "props": [["v", "v"]]}], "fallback": []}
+      ]
+    },
+    "Box": {
+      "class": {
+        "didMount": [["set", "n", 5]],
+        "didUpdate": ["n", [["add", "m", 1]]],
+        "willUnmount": []
+      },
+      "state": {"n": 0, "m": 0},
+      "events": [
+        ["same", [["set", "n", 5]]],
+        ["bump", [["add", "n", 1], ["add", "n", 1]]],
+        ["later", [["task", "read"]]]
+      ],
+      "tasks": [["read", [["from", "n", 100]]]],
+      "children": [{"type": "Kid", "key": "a"}]
+    },
+    "Kid": {
+      "effects": [
+        {"id": "l", "kind": "layout", "deps": []},
+        {"id": "p", "kind": "passive", "deps": []}
+      ]
+    },
+    "Data": {"suspends": {"resource": "data", "when": ["v", 1]}}
+  },
+  "steps": [
+    {"event": ["Box", "", "same"]},
+    {"event": ["Box", "", "later"]},
+    {"event": ["Box", "", "bump"]},
+    {"task": true},
+    {"event": ["App", "", "load"]},
+    {"task": true},
+    {"event": ["App", "", "hide"]}
+  ]
+}

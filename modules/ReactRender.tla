@@ -193,7 +193,11 @@ Component(acc, path, element, forced, lanes, stop) ==
         init == InitState(element.type, element.props)
         declared == "$hooks" \in DOMAIN init
         hooks == IF declared THEN init["$hooks"] ELSE <<>>
-        queued == IF declared THEN [h \in DOMAIN init \ {"$hooks"} |-> init[h]] ELSE init
+        class == "$class" \in DOMAIN init
+        methods == IF class THEN init["$class"] ELSE {}
+        queued == IF declared \/ class
+                  THEN [h \in DOMAIN init \ {"$hooks", "$class"} |-> init[h]]
+                  ELSE init
         old == IF mount THEN [blank EXCEPT !.state = queued, !.base = queued]
                ELSE tree[path]
         P == Queue!Process(old.base, old.q, lanes)
@@ -213,7 +217,9 @@ Component(acc, path, element, forced, lanes, stop) ==
         caught == ~mount /\ "transition" \in lanes /\ \E i \in DOMAIN hooks :
                       /\ hooks[i].kind = "deferred"
                       /\ old.state[hooks[i].name] # Field(old.state, element.props, hooks[i].of)
+        \* A class renders for any setState, even one that changes nothing.
         need == \/ mount \/ changed \/ provided \/ torn \/ caught \/ (~mount /\ opt # old.opt)
+                \/ class /\ P.processed
                 \/ element.props # old.el.props
                 \/ forced /\ ~element.memo
         derived == Derive(hooks, element.props, old,
@@ -221,7 +227,18 @@ Component(acc, path, element, forced, lanes, stop) ==
                            opt |-> opt],
                           [state |-> P.state, deps |-> EmptyFn, run |-> <<>>,
                            behind |-> FALSE])
-        state == IF need THEN derived.state ELSE P.state @@ old.state
+        state == IF ~need THEN P.state @@ old.state
+                 ELSE IF "getDerivedStateFromProps" \in methods
+                 THEN Apply("getDerivedStateFromProps", P.state,
+                            [type |-> element.type, props |-> element.props])
+                 ELSE derived.state
+        \* shouldComponentUpdate: the instance takes the new props and state
+        \* all the same, and does not render.
+        skip == /\ ~mount /\ need /\ "shouldComponentUpdate" \in methods
+                /\ ~Apply("shouldComponentUpdate",
+                          [type |-> element.type, props |-> old.el.props, state |-> old.state],
+                          [props |-> element.props, state |-> state])
+        lifecycle == <<ClassEffect(IF mount THEN <<>> ELSE <<old.el.props, old.state>>)>>
         self == [path |-> path, gen |-> gen]
         ctx == [self |-> self, props |-> element.props, state |-> state]
         rendered == Render(element.type, element.props, state, acc.world)
@@ -238,12 +255,14 @@ Component(acc, path, element, forced, lanes, stop) ==
         catchUp == CatchUp(self)
         q == IF need /\ derived.behind /\ \A n \in DOMAIN P.queue : P.queue[n] # catchUp
              THEN Append(P.queue, catchUp) ELSE P.queue
-        node == [old EXCEPT !.el = element, !.state = state, !.base = P.base, !.opt = opt,
+        \* getDerivedStateFromProps also writes the base of the update queue.
+        base == IF class /\ need /\ P.queue = <<>> THEN state ELSE P.base
+        node == [old EXCEPT !.el = element, !.state = state, !.base = base, !.opt = opt,
                             !.deps = IF need THEN derived.deps ELSE @,
                             !.q = q, !.hidden = FALSE, !.fresh = FALSE,
                             !.reattach = reshown]
         started == IF mount THEN [acc EXCEPT !.gens = Put(@, path, gen)] ELSE acc
-    IN IF need THEN
+    IN IF need /\ ~skip THEN
            \* A render that suspends never gets to StrictMode's second call.
            IF out.suspend THEN
                [started EXCEPT !.susp = TRUE,
@@ -256,17 +275,22 @@ Component(acc, path, element, forced, lanes, stop) ==
                                       path, out.children,
                                       TRUE, lanes, 1, stop)
                     done == [node EXCEPT
-                                !.fx = Effects(old, subscriptions \o out.effects, ctx),
+                                !.fx = Effects(old, IF class THEN lifecycle
+                                                   ELSE subscriptions \o out.effects, ctx),
                                 !.events = out.events,
                                 !.alt = IF changed THEN TRUE ELSE @,
                                 !.kids = ChildPaths(below, path, out.children, 1)]
                 IN [below EXCEPT !.nodes = Put(@, path, done)]
        ELSE LET \* An update that left the state as it was: render, then stop.
-                seen == IF P.processed THEN Done(RenderLog(started, element, <<>>), path)
+                seen == IF P.processed /\ ~skip THEN Done(RenderLog(started, element, <<>>), path)
                         ELSE started
                 below == FoldSeq(LAMBDA a, c : Bail(a, c, lanes, stop), seen, old.kids)
                 done == [node EXCEPT
-                            !.fx = Quiet(@),
+                            \* this is the latest, also after a skip.
+                            !.fx = IF skip
+                                   THEN [n \in DOMAIN @ |->
+                                            [@[n] EXCEPT !.go = FALSE, !.ctx = ctx]]
+                                   ELSE Quiet(@),
                             !.alt = IF P.processed THEN FALSE ELSE @,
                             !.kids = SelectSeq(old.kids, LAMBDA c : c \in DOMAIN below.nodes)]
             IN [below EXCEPT !.nodes = Put(@, path, done)]

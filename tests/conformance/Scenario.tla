@@ -61,7 +61,17 @@ ScnInitState(c, props) ==
         hopes == Opt(Type(c), "optimistic", <<>>)
         optimistic == [i \in DOMAIN hopes |-> UseOptimistic(hopes[i][1], hopes[i][2])]
         hooks == contexts \o external \o deferred \o optimistic \o memos
-    IN IF hooks = <<>> THEN plain ELSE WithHooks(plain, hooks)
+        \* class: the lifecycle methods by their short names, "derive" for
+        \* getDerivedStateFromProps and "skip" for shouldComponentUpdate.
+        short == <<<<"derive", "getDerivedStateFromProps">>,
+                   <<"skip", "shouldComponentUpdate">>,
+                   <<"didMount", "componentDidMount">>,
+                   <<"didUpdate", "componentDidUpdate">>,
+                   <<"willUnmount", "componentWillUnmount">>>>
+    IN IF Has(Type(c), "class")
+       THEN ClassState(plain, {short[i][2] : i \in {j \in DOMAIN short :
+                                                      Has(Type(c).class, short[j][1])}})
+       ELSE IF hooks = <<>> THEN plain ELSE WithHooks(plain, hooks)
 
 Deps(names, props, state) == [i \in 1..Len(names) |-> Value(props, state, names[i])]
 
@@ -183,9 +193,18 @@ ScnDo(c, action, ctx, w) ==
         part == IF Has(d, "callbacks") /\ action[2] \in DOMAIN d.callbacks
                 THEN IF action[1] = "setup" THEN "attach" ELSE "detach"
                 ELSE action[1]
+        method(m) == CASE m = "componentDidMount" -> d.class.didMount
+                       [] m = "componentWillUnmount" -> d.class.willUnmount
         actions ==
             IF action[1] = "action" THEN <<>> ELSE
-            CASE action[1] \in {"setup", "cleanup"} -> Opt(effect(action[2]), part, <<>>)
+            IF action[1] \in {"componentDidMount", "componentWillUnmount"}
+            THEN method(action[1]) ELSE
+            \* "didUpdate": [field, actions] runs them when the field changed.
+            IF action[1] = "componentDidUpdate"
+            THEN LET u == d.class.didUpdate
+                 IN IF Value(action[2], action[3], u[1]) # Value(ctx.props, ctx.state, u[1])
+                    THEN u[2] ELSE <<>>
+            ELSE CASE action[1] \in {"setup", "cleanup"} -> Opt(effect(action[2]), part, <<>>)
               [] action[1] = "event" -> Named(d.events, action[2])
               [] action[1] = "task" -> Named(Opt(d, "tasks", <<>>), action[2])
         seen == IF action[1] = "task" THEN [w EXCEPT !.ready = @ \cup {action[2]}] ELSE w
@@ -198,7 +217,13 @@ AllStores == UNION {{Opt(Type(c), "stores", <<>>)[i] :
                         i \in DOMAIN Opt(Type(c), "stores", <<>>)} : c \in DOMAIN S.components}
 
 ScnApply(fn, value, arg) ==
-    CASE \E s \in AllStores : s[1] = fn ->
+    CASE fn = "getDerivedStateFromProps" ->
+           LET f == Type(arg.type).class.derive
+           IN [value EXCEPT ![f[1]] = arg.props[f[2]] + 100]
+      [] fn = "shouldComponentUpdate" ->
+           LET f == Type(value.type).class.skip
+           IN arg.state[f[1]] # f[2]
+      [] \E s \in AllStores : s[1] = fn ->
            value.stores[(CHOOSE s \in AllStores : s[1] = fn)[2]]
       [] \E m \in AllMemos : m[1] = fn ->
            Sum((CHOOSE m \in AllMemos : m[1] = fn)[3], value, arg)
