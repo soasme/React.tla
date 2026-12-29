@@ -353,6 +353,13 @@
     },
     {
       "spec": "examples/floating-ui/PositionFixed.tla"
+    },
+    {
+      "spec": "examples/radix-presence/Presence.tla",
+      "result": "safety failure"
+    },
+    {
+      "spec": "examples/radix-presence/PresenceFixed.tla"
     }
   ]
 }
