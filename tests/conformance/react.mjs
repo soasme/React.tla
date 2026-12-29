@@ -21,6 +21,14 @@ const h = React.createElement;
 const SETTLE_MS = 400;
 let log, tasks, resources, activity;
 
+// React 18 rethrows an error nothing caught, and reports one that was.
+const expected = (error) => error?.message === 'thrown by the scenario';
+window.addEventListener('error', (event) => { if (expected(event.error)) event.preventDefault(); });
+process.on('uncaughtException', (error) => { if (!expected(error)) { console.log(error); process.exit(1); } });
+const report = console.error;
+console.error = (...args) => { if (!args.some((a) => expected(a) || String(a).includes('The above error'))) report(...args); };
+window.console.error = () => {};
+
 const note = (entry) => { log.push(entry); activity = Date.now(); };
 const settle = async () => {
   activity = Date.now();
@@ -151,6 +159,8 @@ function component(name) {
         return previous + x;
       }, initial);
     }
+    // A render that throws is not noted: development React 18 calls it twice.
+    if (c.throws && value(props, state, c.throws[0]) === c.throws[1]) throw new Error('thrown by the scenario');
     note({ e: 'render', c: name, k: __key });
     const refs = React.useRef({}).current;
     const ctx = { component: c, props, state, set, refs, dispatch, start, optimistic, callbacks: {} };
@@ -268,8 +278,9 @@ function classComponent(name) {
     render() {
       note({ e: 'render', c: name, k: this.props.__key });
       tearAfter(name, this.props.__key);
+      const list = c.by && this.state[c.by] === 1 ? c.alt : c.children ?? [];
       return body(name, this.props.__key, this.state, c.events ?? [], this.ctx,
-        (c.children ?? []).map((d, i) => toElement(d, this.ctx, i)), this.element);
+        list.map((d, i) => toElement(d, this.ctx, i)), this.element);
     }
   }
   if (spec.derive) {
@@ -279,6 +290,15 @@ function classComponent(name) {
   if (spec.skip) {
     const [field, stop] = spec.skip;
     Component.prototype.shouldComponentUpdate = (props, state) => state[field] !== stop;
+  }
+  if (spec.catch) {
+    const [field, to] = spec.catch;
+    Component.getDerivedStateFromError = () => ({ [field]: to });
+  }
+  if (spec.didCatch) {
+    Component.prototype.componentDidCatch = function () {
+      this.lifecycle('componentDidCatch', spec.didCatch);
+    };
   }
   if (spec.didMount) {
     Component.prototype.componentDidMount = function () {
@@ -324,7 +344,8 @@ async function run(choices) {
   tear = null;
   const widths = [];
   const container = document.body.appendChild(document.createElement('div'));
-  const root = createRoot(container);
+  // The scenario's own errors are expected, caught or not.
+  const root = createRoot(container, { onCaughtError() {}, onUncaughtError() {} });
   const app = h(typeOf(scenario.root, false), { __key: '' });
   root.render(mode === 'strict' ? h(React.StrictMode, null, app) : app);
   await settle();

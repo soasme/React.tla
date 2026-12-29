@@ -34,11 +34,17 @@ Suspense(key, fallback, children) ==
 
 \* events: the names of the handlers this render attaches.
 Output(children, effects, events) ==
-    [suspend |-> FALSE, children |-> children, effects |-> effects,
-     events |-> events]
+    [suspend |-> FALSE, error |-> FALSE, children |-> children,
+     effects |-> effects, events |-> events]
 
 \* The component reads something that is not ready (use(), React.lazy).
-Suspend == [suspend |-> TRUE, children |-> <<>>, effects |-> <<>>, events |-> {}]
+Suspend == [suspend |-> TRUE, error |-> FALSE, children |-> <<>>,
+            effects |-> <<>>, events |-> {}]
+
+(* The component throws while it renders. The nearest class with           *)
+(* "getDerivedStateFromError" above it catches: see ClassState. Without    *)
+(* one, the whole tree is removed. A render that throws is not in the log. *)
+Throw == [Suspend EXCEPT !.suspend = FALSE, !.error = TRUE]
 
 (* Effects. deps is the dependency array as a sequence: <<>> runs on mount *)
 (* only. The order in the sequence is the order of the hooks.              *)
@@ -129,6 +135,9 @@ WithHooks(state, hooks) == state @@ ("$hooks" :> hooks)
 (*   Apply("shouldComponentUpdate",                                         *)
 (*         [type |-> t, props |-> this.props, state |-> this.state],        *)
 (*         [props |-> nextProps, state |-> nextState])  is TRUE or FALSE.   *)
+(* A class is an error boundary with "getDerivedStateFromError", where     *)
+(*   Apply("getDerivedStateFromError", state, [type |-> t, props |-> p])    *)
+(* is the next state, and may define "componentDidCatch".                  *)
 (***************************************************************************)
 ClassState(state, methods) == state @@ ("$class" :> methods)
 

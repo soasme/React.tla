@@ -31,8 +31,11 @@ Segment(element, i) ==
 
 ChildPath(path, element, i) == Append(path, Segment(element, i))
 
-\* The committed instance that an element at a path updates, if any.
-Matches(path, element) ==
+\* The committed instance that an element at a path updates, if any. What
+\* was below a boundary that caught is not updated: it is removed.
+Matches(acc, path, element) ==
+    /\ \/ acc.failed = <<>> \/ Len(path) <= Len(acc.failed)
+       \/ SubSeq(path, 1, Len(acc.failed)) # acc.failed
     /\ path \in DOMAIN tree
     /\ tree[path].type = element.type
     \* The providers of two contexts are two types.
@@ -54,7 +57,10 @@ NewNode(element, gen) ==
 EmptyWalk(world, cut) ==
     [nodes |-> EmptyFn, gens |-> gens, log |-> <<>>, pre |-> <<>>,
      susp |-> FALSE, abort |-> FALSE, env |-> EmptyFn,
-     world |-> world, cut |-> cut, order |-> <<>>, mark |-> 0]
+     world |-> world, cut |-> cut, order |-> <<>>, mark |-> 0,
+     \* err: a component threw and nothing has caught it yet. errored: one
+     \* threw at all. failed: the boundary that is rendering its fallback.
+     err |-> FALSE, errored |-> FALSE, failed |-> <<>>]
 
 NoCut == [at |-> <<>>]
 
@@ -163,7 +169,9 @@ RECURSIVE Hide(_, _)
 (* React 19 does under Suspense, siblings after a suspended one wait.      *)
 Children(acc, path, elements, forced, lanes, sign, stop) ==
     LET Step(a, i) ==
-            IF elements[i].type = "$hole" \/ (stop /\ a.susp) \/ a.abort THEN a
+            IF \/ elements[i].type = "$hole" \/ a.abort \/ (stop /\ a.susp)
+               \* React 19 does not render the siblings of one that threw.
+               \/ (ReactMajor >= 19 /\ a.err) THEN a
             ELSE Walk(a, ChildPath(path, elements[i], sign * i), elements[i],
                       forced, lanes, stop)
     IN FoldSeq(Step, acc, [i \in 1..Len(elements) |-> i])
@@ -186,7 +194,7 @@ Hide(acc, path) ==
 
 (* A component. forced: its parent rendered, so it was given a new element.*)
 Component(acc, path, element, forced, lanes, stop) ==
-    LET mount == ~Matches(path, element)
+    LET mount == ~Matches(acc, path, element)
         gen == IF mount THEN (IF path \in DOMAIN acc.gens THEN acc.gens[path] ELSE 0) + 1
                ELSE tree[path].gen
         blank == NewNode(element, gen)
@@ -218,7 +226,8 @@ Component(acc, path, element, forced, lanes, stop) ==
                       /\ hooks[i].kind = "deferred"
                       /\ old.state[hooks[i].name] # Field(old.state, element.props, hooks[i].of)
         \* A class renders for any setState, even one that changes nothing.
-        need == \/ mount \/ changed \/ provided \/ torn \/ caught \/ (~mount /\ opt # old.opt)
+        catching == acc.failed = path
+        need == \/ catching \/ mount \/ changed \/ provided \/ torn \/ caught \/ (~mount /\ opt # old.opt)
                 \/ class /\ P.processed
                 \/ element.props # old.el.props
                 \/ forced /\ ~element.memo
@@ -228,19 +237,28 @@ Component(acc, path, element, forced, lanes, stop) ==
                           [state |-> P.state, deps |-> EmptyFn, run |-> <<>>,
                            behind |-> FALSE])
         state == IF ~need THEN P.state @@ old.state
+                 ELSE IF catching
+                 THEN Apply("getDerivedStateFromError", P.state,
+                            [type |-> element.type, props |-> element.props])
                  ELSE IF "getDerivedStateFromProps" \in methods
                  THEN Apply("getDerivedStateFromProps", P.state,
                             [type |-> element.type, props |-> element.props])
                  ELSE derived.state
         \* shouldComponentUpdate: the instance takes the new props and state
         \* all the same, and does not render.
-        skip == /\ ~mount /\ need /\ "shouldComponentUpdate" \in methods
+        skip == /\ ~mount /\ need /\ ~catching /\ "shouldComponentUpdate" \in methods
                 /\ ~Apply("shouldComponentUpdate",
                           [type |-> element.type, props |-> old.el.props, state |-> old.state],
                           [props |-> element.props, state |-> state])
         lifecycle == <<ClassEffect(IF mount THEN <<>> ELSE <<old.el.props, old.state>>)>>
         self == [path |-> path, gen |-> gen]
         ctx == [self |-> self, props |-> element.props, state |-> state]
+        \* componentDidCatch runs once, in the commit that shows the fallback.
+        catch == IF catching /\ "componentDidCatch" \in methods
+                 THEN <<[kind |-> "layout", tag |-> "catch", id |-> "class",
+                         deps |-> <<>>, go |-> TRUE, ctx |-> ctx, old |-> ctx,
+                         oldDeps |-> <<>>]>>
+                 ELSE <<>>
         rendered == Render(element.type, element.props, state, acc.world)
         \* React's own effect for each external store comes before the others.
         stores == SelectSeq(hooks, LAMBDA h : h.kind = "store")
@@ -264,7 +282,8 @@ Component(acc, path, element, forced, lanes, stop) ==
         started == IF mount THEN [acc EXCEPT !.gens = Put(@, path, gen)] ELSE acc
     IN IF need /\ ~skip THEN
            \* A render that suspends never gets to StrictMode's second call.
-           IF out.suspend THEN
+           IF out.error THEN [started EXCEPT !.err = TRUE, !.errored = TRUE]
+           ELSE IF out.suspend THEN
                [started EXCEPT !.susp = TRUE,
                     !.log = IF ~Trace THEN @ ELSE
                         @ \o <<Rendered(element)>> \o
@@ -276,7 +295,8 @@ Component(acc, path, element, forced, lanes, stop) ==
                                       TRUE, lanes, 1, stop)
                     done == [node EXCEPT
                                 !.fx = Effects(old, IF class THEN lifecycle
-                                                   ELSE subscriptions \o out.effects, ctx),
+                                                   ELSE subscriptions \o out.effects, ctx)
+                                       \o catch,
                                 !.events = out.events,
                                 !.alt = IF changed THEN TRUE ELSE @,
                                 !.kids = ChildPaths(below, path, out.children, 1)]
@@ -297,7 +317,7 @@ Component(acc, path, element, forced, lanes, stop) ==
 
 (* A Suspense boundary. Its kids are the content, then the fallback.       *)
 Boundary(acc, path, element, forced, lanes, stop) ==
-    LET mount == ~Matches(path, element)
+    LET mount == ~Matches(acc, path, element)
         gen == IF mount THEN (IF path \in DOMAIN acc.gens THEN acc.gens[path] ELSE 0) + 1
                ELSE tree[path].gen
         old == IF mount THEN NewNode(element, gen) ELSE tree[path]
@@ -327,7 +347,8 @@ Boundary(acc, path, element, forced, lanes, stop) ==
            \* A transition never hides what is on screen: it waits.
            LET spare == Children([probe EXCEPT !.nodes = EmptyFn], path,
                                  element.fallback, TRUE, lanes, -1, FALSE)
-           IN [started EXCEPT !.abort = TRUE, !.log = acc.log \o first.log \o spare.log]
+           IN [started EXCEPT !.abort = TRUE, !.log = acc.log \o first.log \o spare.log,
+                              !.errored = @ \/ first.errored]
        ELSE
            LET kept == IF mount THEN <<>> ELSE old.content
                hidden == FoldSeq(Hide, [probe EXCEPT !.nodes = acc.nodes], kept)
@@ -341,13 +362,15 @@ Boundary(acc, path, element, forced, lanes, stop) ==
                              THEN all.log ELSE <<>>
            IN [acc EXCEPT !.nodes = Put(spare.nodes, path, node),
                           !.gens = spare.gens,
+                          !.err = @ \/ first.err \/ spare.err,
+                          !.errored = @ \/ first.errored \/ spare.errored,
                           !.log = @ \o first.log \o spare.log,
                           !.pre = @ \o after]
 
 (* A DOM element: nothing renders, and its ref is the only effect it has.  *)
 (* A new one comes only with a render of the component that owns it.        *)
 DomNode(acc, path, element, forced, lanes, stop) ==
-    LET mount == ~Matches(path, element)
+    LET mount == ~Matches(acc, path, element)
         gen == IF mount THEN (IF path \in DOMAIN acc.gens THEN acc.gens[path] ELSE 0) + 1
                ELSE tree[path].gen
         old == IF mount THEN NewNode(element, gen) ELSE tree[path]
@@ -364,7 +387,7 @@ DomNode(acc, path, element, forced, lanes, stop) ==
 
 (* A context provider: its value holds for what is below it. *)
 Provide(acc, path, element, forced, lanes, stop) ==
-    LET mount == ~Matches(path, element)
+    LET mount == ~Matches(acc, path, element)
         gen == IF mount THEN (IF path \in DOMAIN acc.gens THEN acc.gens[path] ELSE 0) + 1
                ELSE tree[path].gen
         old == IF mount THEN NewNode(element, gen) ELSE tree[path]
@@ -376,11 +399,24 @@ Provide(acc, path, element, forced, lanes, stop) ==
                             !.kids = ChildPaths(below, path, element.children, 1)]
     IN [below EXCEPT !.nodes = Put(@, path, node), !.env = acc.env]
 
+(* A component, and if something below it threw and it is an error         *)
+(* boundary, the component again with its error state.                     *)
+Caught(acc, path, element, forced, lanes, stop) ==
+    LET first == Component([acc EXCEPT !.err = FALSE], path, element, forced, lanes, stop)
+        init == InitState(element.type, element.props)
+    IN IF ~first.err THEN [first EXCEPT !.err = acc.err]
+       ELSE IF "$class" \notin DOMAIN init THEN first
+       ELSE IF "getDerivedStateFromError" \notin init["$class"] THEN first
+       ELSE LET second == Component([acc EXCEPT !.err = FALSE, !.errored = TRUE,
+                                                !.log = first.log, !.failed = path],
+                                    path, element, forced, lanes, stop)
+            IN [second EXCEPT !.failed = acc.failed, !.err = acc.err \/ second.err]
+
 Walk(acc, path, element, forced, lanes, stop) ==
     CASE element.type = "$provider" -> Provide(acc, path, element, forced, lanes, stop)
       [] element.type = "$suspense" -> Boundary(acc, path, element, forced, lanes, stop)
       [] element.type = "$host" -> DomNode(acc, path, element, forced, lanes, stop)
-      [] OTHER -> Component(acc, path, element, forced, lanes, stop)
+      [] OTHER -> Caught(acc, path, element, forced, lanes, stop)
 
 RenderTree(root, lanes, world, cut) ==
     Walk(EmptyWalk(world, cut), Root, root, FALSE, lanes, FALSE)
