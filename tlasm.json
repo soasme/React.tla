@@ -283,6 +283,26 @@
       "spec": "examples/tanstack-query/TanstackQueryFixed.tla"
     },
     {
+      "spec": "examples/notistack/NotistackQueue.tla",
+      "result": "safety failure"
+    },
+    {
+      "spec": "examples/notistack/NotistackFixed.tla"
+    },
+    {
+      "spec": "examples/react-redux/ReduxZombie.tla"
+    },
+    {
+      "spec": "examples/react-redux/ReduxSubscription.tla"
+    },
+    {
+      "spec": "examples/react-redux/ReduxSelector.tla",
+      "result": "safety failure"
+    },
+    {
+      "spec": "examples/react-redux/ReduxSelectorFixed.tla"
+    },
+    {
       "spec": "examples/react-idle-timer/IdleTimer.tla",
       "result": "safety failure"
     },
