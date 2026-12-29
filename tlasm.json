@@ -141,6 +141,13 @@
     {
       "spec": "examples/valtio/ValtioSnapCache.tla",
       "result": "safety failure"
+    },
+    {
+      "spec": "examples/sonner/Sonner.tla",
+      "result": "safety failure"
+    },
+    {
+      "spec": "examples/sonner/SonnerHolds.tla"
     }
   ]
 }
