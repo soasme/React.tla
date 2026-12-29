@@ -74,6 +74,34 @@
     },
     {
       "spec": "examples/zustand/ZustandPersistFixed.tla"
+    },
+    {
+      "spec": "examples/react-hot-toast/SwitchShows.tla",
+      "result": "safety failure"
+    },
+    {
+      "spec": "examples/react-hot-toast/SwitchCrash.tla",
+      "result": "safety failure"
+    },
+    {
+      "spec": "examples/react-hot-toast/SwitchRemoves.tla",
+      "result": "safety failure"
+    },
+    {
+      "spec": "examples/react-hot-toast/Remount.tla",
+      "result": "safety failure"
+    },
+    {
+      "spec": "examples/react-hot-toast/TimingRemove.tla",
+      "result": "safety failure"
+    },
+    {
+      "spec": "examples/react-hot-toast/TimingPause.tla",
+      "result": "safety failure"
+    },
+    {
+      "spec": "examples/react-hot-toast/PromiseIcon.tla",
+      "result": "safety failure"
     }
   ]
 }

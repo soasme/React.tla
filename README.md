@@ -233,6 +233,11 @@ In the model that is `Fixed = TRUE`, and the check passes.
 [examples/](examples) has this one and a component that misses a change to a
 store between its render and its subscription.
 
+## Bugs found in real projects
+
+[docs/bugs-found](docs/bugs-found/index.md) lists the open-source React projects
+modelled with React.tla, and the bugs that were reproduced in them.
+
 ## Describe your component
 
 Extend `React` and give a value to each constant in the `.cfg` file.
