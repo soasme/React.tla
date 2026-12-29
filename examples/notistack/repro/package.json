@@ -1,0 +1,11 @@
+{
+  "name": "notistack-repro",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "install:all": "npm ci --prefix react-18.3.1 && npm ci --prefix react-19.3.1",
+    "test:18": "REPRO_DIR=react-18.3.1 node --test --test-force-exit --test-timeout=30000 repro.test.mjs",
+    "test:19": "REPRO_DIR=react-19.3.1 node --test --test-force-exit --test-timeout=30000 repro.test.mjs",
+    "test": "npm run test:18; npm run test:19"
+  }
+}
