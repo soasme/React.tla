@@ -176,6 +176,24 @@
     },
     {
       "spec": "examples/downshift/ComboboxControlledLenient.tla"
+    },
+    {
+      "spec": "examples/react-intersection-observer/UseInView.tla",
+      "result": "safety failure"
+    },
+    {
+      "spec": "examples/react-intersection-observer/UseInViewShared.tla",
+      "result": "safety failure"
+    },
+    {
+      "spec": "examples/react-intersection-observer/UseInViewFixed.tla"
+    },
+    {
+      "spec": "examples/react-intersection-observer/InViewClass.tla",
+      "result": "safety failure"
+    },
+    {
+      "spec": "examples/react-intersection-observer/InViewClassFixed.tla"
     }
   ]
 }
