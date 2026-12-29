@@ -21,7 +21,7 @@ and each item is an issue with a pull request.
 
 ### 0.3.0: hooks and features still missing
 
-* `useId` ([#29](https://github.com/soasme/React.tla/issues/29)), portals ([#30](https://github.com/soasme/React.tla/issues/30)), `useFormStatus` and form actions ([#31](https://github.com/soasme/React.tla/issues/31)), `<Activity>` ([#32](https://github.com/soasme/React.tla/issues/32)). `forwardRef` and `useImperativeHandle` are done.
+* Portals ([#30](https://github.com/soasme/React.tla/issues/30)), `useFormStatus` and form actions ([#31](https://github.com/soasme/React.tla/issues/31)), `<Activity>` ([#32](https://github.com/soasme/React.tla/issues/32)). `forwardRef`, `useImperativeHandle` and `useId` are done.
 * What modelling react-hot-toast showed: `InitState` reading the world ([#37](https://github.com/soasme/React.tla/issues/37)), timers and a clock ([#38](https://github.com/soasme/React.tla/issues/38)), identity of stored objects ([#39](https://github.com/soasme/React.tla/issues/39)).
 * The skill's list of what is not modelled ([#36](https://github.com/soasme/React.tla/issues/36)).
 
