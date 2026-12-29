@@ -284,7 +284,7 @@ the latest value when the code runs, also in a task that finishes after the
 component unmounted.
 
 Elements: `Element`, `KeyedElement`, `Memo`, `Hole` (a `false` child) and
-`Suspense(key, fallback, children)`. Effects: `LayoutEffect(id, deps)` and
+`Suspense(key, fallback, children)` and `Portal(key, children)`. Effects: `LayoutEffect(id, deps)` and
 `PassiveEffect(id, deps)`, where `deps` is a sequence, and `EveryRender(effect)`
 for one without a dependency array.
 
@@ -417,6 +417,9 @@ component that remounts or refetches for ever needs
 * Context: nested providers, default values, and consumers rendering through
   `React.memo`.
 * `useMemo`: recomputed when a dependency changes, twice under StrictMode.
+* `createPortal`: `Portal(key, children)`. Effects, context, errors and
+  Suspense follow the React tree. The DOM container and events that bubble
+  through a portal are not modelled.
 * `useId`: `UseId(name)` in `WithHooks`. Its value can be compared, passed down
   and listed in deps, and it survives hydration. The text of React's string is
   not modelled.

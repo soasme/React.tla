@@ -1,0 +1,21 @@
+{
+  "about": "Suspense hides what a portal holds with the rest of its boundary, and cleans up its layout effects.",
+  "root": "App",
+  "portals": ["dialog"],
+  "components": {
+    "App": {
+      "state": {"v": 0},
+      "events": [["next", [["set", "v", 1], ["task", "data"]]]],
+      "children": [
+        {"suspense": [
+          {"portal": "dialog", "children": [{"type": "Side"}]},
+          {"type": "Data", "props": [["v", "v"]]}
+        ], "fallback": [{"type": "Spinner"}]}
+      ]
+    },
+    "Side": {"effects": [{"id": "l", "kind": "layout", "deps": []}, {"id": "p", "kind": "passive", "deps": []}]},
+    "Spinner": {"effects": [{"id": "l", "kind": "layout", "deps": []}, {"id": "p", "kind": "passive", "deps": []}]},
+    "Data": {"suspends": {"resource": "data", "when": ["v", 1]}, "effects": [{"id": "p", "kind": "passive", "deps": ["v"]}]}
+  },
+  "steps": [{"event": ["App", "", "next"]}, {"task": true}]
+}
