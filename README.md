@@ -320,6 +320,21 @@ render that throws is not in the log: development React 18 calls the component
 twice and production once. Errors thrown by effects, lifecycle methods and
 handlers are not modelled.
 
+### Server rendering
+
+Make `RootElement` `Hydrate(serverWorld, element)` to render `element` to HTML
+on a server that reads `serverWorld`, and then hydrate it in a browser that
+reads `InitialWorld`. The log has the server's renders, a `"hydrate"` entry and
+the client's commit. External stores give the server's snapshot while
+hydrating.
+
+Only `Text(value)` and `Host` elements make up the HTML that is compared. If it
+differs, React renders the root again from nothing, the log gets a
+`"recoverable"` entry and `Do` gets `<<"recoverableError">>` for the root, as
+`onRecoverableError` would. The renders React throws away on the way differ
+between development and production, so compare only effects across a mismatch.
+The model has one recovery render.
+
 ### Actions
 
 An async `startTransition` callback is `StartTransition` with the updates made
@@ -368,6 +383,7 @@ component that remounts or refetches for ever needs
 * Class components: `setState`, the lifecycle methods for mount, update and
   unmount, `getDerivedStateFromProps` and `shouldComponentUpdate`.
 * Error boundaries: errors thrown while rendering.
+* Server rendering: the server's renders, hydration and a mismatch.
 * Actions: async transitions, `useOptimistic` and `useActionState`.
 * `useDeferredValue`: the lag, the catch-up render and React 19's initial value.
 * `useSyncExternalStore`, and tearing while a transition renders.
@@ -378,7 +394,8 @@ together with a pending default one, pre-renders siblings after showing a
 fallback, and replays StrictMode effects in another order and on content that
 Suspense shows again.
 
-Not modelled: server rendering. Of class components,
+Not modelled: streaming server rendering, Suspense in a server render, server
+components and `useId`. Of class components,
 `forceUpdate`, the callback of `setState`, `getSnapshotBeforeUpdate`,
 `contextType`, `PureComponent` and refs to an instance are not modelled. The world does not change while React renders inside a Suspense
 boundary or retries one. A store that changes and changes back within one
