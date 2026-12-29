@@ -1,0 +1,10 @@
+{
+  "name": "rtg-repro-react-19.3.1",
+  "private": true,
+  "dependencies": {
+    "jsdom": "26.1.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "react-transition-group": "4.4.5"
+  }
+}
