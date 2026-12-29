@@ -51,7 +51,7 @@ Bounds: 3 events (scrolls, option changes, skip, mounts), 3 mounts of each compo
 
 The numbers are for `initialInView` not given; `"false"` and `"true"` give the same results (`UseInView` with `triggerOnce` and `initialInView: true` on React 19 with StrictMode off was rerun alone: violated).
 
-With the fixes switched on (below), the hook passes all four invariants for `initialInView` of `"undefined"`, `"false"` and `"true"`, `triggerOnce` on and off, React 18 and 19, StrictMode off and on (`UseInViewFixed`, 42,000 to 170,000 states, no state left). The fixed class passes on React 18 and 19 with StrictMode off (`InViewClassFixed`, 3,136 states); with StrictMode on it still fails, because of bug 5, which that fix does not touch.
+With the fixes switched on (below), the hook passes all four invariants for `initialInView` of `"undefined"`, `"false"` and `"true"`, `triggerOnce` on and off, React 18 and 19, StrictMode off and on (`UseInViewFixed`, 42,000 to 229,000 states, no state left; 96 runs). The fixed class passes on React 18 and 19 with StrictMode off (`InViewClassFixed`, 3,136 states); with StrictMode on it still fails, because of bug 5, which that fix does not touch.
 
 ## Bugs
 
