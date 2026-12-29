@@ -67,7 +67,8 @@ and react-idle-timer ([docs/bugs-found](docs/bugs-found/index.md)).
 In progress: Radix Presence, Radix Toast, dnd-kit, Motion AnimatePresence and
 Floating UI.
 
-Queue, in order:
+No new scans are being started after those. The queue below is kept, in order,
+for later ones.
 
 | project | stars | what to check |
 |---|---|---|
