@@ -76,6 +76,12 @@ RefCallback(id, deps) == [LayoutEffect(id, deps) EXCEPT !.tag = "ref"]
 \* React 19 only: ReactMajor = 18 fails the check.
 RefCallbackWithCleanup(id, deps) == [RefCallback(id, deps) EXCEPT !.tag = "ref+cleanup"]
 
+(* createPortal(children, container, key). The children are part of this   *)
+(* tree: effects, context, errors and Suspense follow it as for any other. *)
+(* Which container they are in is not modelled; the key names it.          *)
+Portal(key, children) ==
+    [KeyedElement("$portal", key, NoProps) EXCEPT !.children = children]
+
 \* <Context.Provider value={value}>{children}</Context.Provider>
 Provider(context, value, children) ==
     [KeyedElement("$provider", NoKey, [context |-> context, value |-> value])

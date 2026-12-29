@@ -1,0 +1,23 @@
+{
+  "about": "A render error inside a portal is caught by the boundary above the portal in the React tree.",
+  "root": "App",
+  "portals": ["dialog"],
+  "components": {
+    "App": {"children": [{"type": "Box"}]},
+    "Box": {
+      "class": {"catch": ["e", 1], "didCatch": [], "didMount": [], "didUpdate": ["e", []], "willUnmount": []},
+      "state": {"e": 0},
+      "by": "e",
+      "alt": [{"type": "Side", "key": "f"}],
+      "children": [{"portal": "dialog", "children": [{"type": "Side", "key": "a"}, {"type": "Bad"}]}]
+    },
+    "Bad": {
+      "state": {"t": 0},
+      "throws": ["t", 1],
+      "events": [["break", [["set", "t", 1]]]],
+      "effects": [{"id": "l", "kind": "layout", "deps": []}, {"id": "p", "kind": "passive", "deps": []}]
+    },
+    "Side": {"effects": [{"id": "l", "kind": "layout", "deps": []}, {"id": "p", "kind": "passive", "deps": []}]}
+  },
+  "steps": [{"event": ["Bad", "", "break"]}]
+}

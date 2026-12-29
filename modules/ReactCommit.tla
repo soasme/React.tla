@@ -245,7 +245,7 @@ FinishAction(s, task, result) ==
 (* The instances whose external store now gives another snapshot than the  *)
 (* one they rendered get an urgent render.                                 *)
 Stale(node, world) ==
-    /\ node.type \notin {"$suspense", "$host", "$provider", "$text"}
+    /\ node.type \notin {"$suspense", "$host", "$provider", "$text", "$portal"}
     /\ LET init == InitState(node.type, node.el.props)
        IN /\ "$hooks" \in DOMAIN init
           /\ \E i \in DOMAIN init["$hooks"] :
