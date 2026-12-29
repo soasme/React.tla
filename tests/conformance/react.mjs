@@ -13,7 +13,8 @@ const { window } = new JSDOM('');
 globalThis.window = window;
 globalThis.document = window.document;
 const React = load('react');
-const { createRoot } = load('react-dom/client');
+const { createRoot, hydrateRoot } = load('react-dom/client');
+const { renderToString } = load('react-dom/server');
 const h = React.createElement;
 
 // A run is quiescent once nothing was logged for this long. Suspense holds a
@@ -48,6 +49,9 @@ const value = (props, state, name) => (name in state ? state[name] : props[name]
 
 // The external stores, their listeners, and the change a render is to make.
 let stores, listeners, tear;
+// Rendering to HTML: development React 18 calls a component with a layout
+// effect twice there, so a server has useEffect instead.
+let serving = false;
 const setStore = (name, v) => {
   stores[name] = v;
   for (const listener of [...listeners]) listener();
@@ -125,6 +129,7 @@ function toElement(d, ctx, position) {
     return h(contexts[d.provide].Provider, { key: position, value: value(props, state, d.value) },
       ...list(d.children));
   }
+  if (d.text) return h('x-t', { key: position }, String(value(props, state, d.text)));
   if (d.host) return h('x-h', { key: position, ref: ctx.callbacks[d.host] }, ...list(d.children ?? []));
   if (d.suspense) {
     return h(React.Suspense, { key: d.key, fallback: h(React.Fragment, null, ...list(d.fallback)) },
@@ -201,7 +206,8 @@ function component(name) {
           listeners.delete(listener);
         };
       }, deps);
-      state[field] = React.useSyncExternalStore(subscribe, () => stores[store]);
+      state[field] = React.useSyncExternalStore(subscribe, () => stores[store],
+        scenario.server && (() => scenario.server.stores[store]));
     }
     // useDeferredValue: [field, of, initial]. React 18 ignores the initial value.
     for (const [field, of, ...initial] of c.deferred ?? []) {
@@ -215,7 +221,7 @@ function component(name) {
       }, deps.map((n) => value(props, state, n)));
     }
     for (const effect of c.effects ?? []) {
-      const use = effect.kind === 'layout' ? React.useLayoutEffect : React.useEffect;
+      const use = effect.kind === 'layout' && !serving ? React.useLayoutEffect : React.useEffect;
       const deps = effect.deps?.map((n) => value(props, state, n));
       use(() => {
         const d = deps ?? [];
@@ -344,10 +350,34 @@ async function run(choices) {
   tear = null;
   const widths = [];
   const container = document.body.appendChild(document.createElement('div'));
-  // The scenario's own errors are expected, caught or not.
-  const root = createRoot(container, { onCaughtError() {}, onUncaughtError() {} });
   const app = h(typeOf(scenario.root, false), { __key: '' });
-  root.render(mode === 'strict' ? h(React.StrictMode, null, app) : app);
+  const element = mode === 'strict' ? h(React.StrictMode, null, app) : app;
+  // The scenario's own errors are expected, caught or not.
+  const options = { onCaughtError() {}, onUncaughtError() {} };
+  let root;
+  if (scenario.server) {
+    const client = stores;
+    stores = { ...scenario.server.stores };
+    serving = true;
+    container.innerHTML = renderToString(element);
+    serving = false;
+    stores = client;
+    note({ e: 'hydrate', c: '', k: '' });
+    // React 18 reports a mismatch several times over.
+    let reported = false;
+    root = hydrateRoot(container, element, {
+      ...options,
+      onRecoverableError() {
+        if (reported) return;
+        reported = true;
+        note({ e: 'recoverable', c: '', k: '' });
+        act(scenario.recovered ?? [], {});
+      },
+    });
+  } else {
+    root = createRoot(container, options);
+    root.render(element);
+  }
   await settle();
   // Takes one action; false if the screen or the tasks do not allow it.
   const perform = ({ event, task, unmount }) => {

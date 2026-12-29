@@ -34,8 +34,7 @@ ChildPath(path, element, i) == Append(path, Segment(element, i))
 \* The committed instance that an element at a path updates, if any. What
 \* was below a boundary that caught is not updated: it is removed.
 Matches(acc, path, element) ==
-    /\ \/ acc.failed = <<>> \/ Len(path) <= Len(acc.failed)
-       \/ SubSeq(path, 1, Len(acc.failed)) # acc.failed
+    /\ \A f \in acc.failed : Len(path) <= Len(f) \/ SubSeq(path, 1, Len(f)) # f
     /\ path \in DOMAIN tree
     /\ tree[path].type = element.type
     \* The providers of two contexts are two types.
@@ -59,8 +58,13 @@ EmptyWalk(world, cut) ==
      susp |-> FALSE, abort |-> FALSE, env |-> EmptyFn,
      world |-> world, cut |-> cut, order |-> <<>>, mark |-> 0,
      \* err: a component threw and nothing has caught it yet. errored: one
-     \* threw at all. failed: the boundary that is rendering its fallback.
-     err |-> FALSE, errored |-> FALSE, failed |-> <<>>]
+     \* threw at all. failed: the boundaries that are rendering fallbacks.
+     err |-> FALSE, errored |-> FALSE, failed |-> {},
+     \* server: a render to HTML. snapshot: the world external stores give,
+     \* which while hydrating is the server's.
+     server |-> FALSE, snapshot |-> world,
+     \* What hydration adds: the log before the render, and a mismatch.
+     before |-> <<>>, mismatch |-> FALSE]
 
 NoCut == [at |-> <<>>]
 
@@ -148,17 +152,19 @@ CatchUp(self) ==
 (* The log of one render of a component. StrictMode calls it twice; React  *)
 (* 18 computes the memos in each call, React 19 computes each twice in the *)
 (* first call and reuses it in the second.                                 *)
-CallLog(element, memos) ==
+CallLog(element, memos, strict) ==
     LET call == <<Rendered(element)>>
         ran(times) == [i \in 1..(Len(memos) * times) |->
                           [e |-> "memo", c |-> element.type, k |-> element.key,
                            id |-> memos[(i + times - 1) \div times]]]
-    IN IF ~StrictMode THEN call \o ran(1)
+    IN IF ~strict THEN call \o ran(1)
        ELSE IF ReactMajor = 18 THEN call \o ran(1) \o call \o ran(1)
        ELSE call \o ran(2) \o call
 
 RenderLog(acc, element, memos) ==
-    [acc EXCEPT !.log = IF Trace THEN @ \o CallLog(element, memos) ELSE @]
+    [acc EXCEPT !.log =
+        IF Trace THEN @ \o CallLog(element, memos, StrictMode /\ ~acc.server)
+        ELSE @]
 
 RECURSIVE Walk(_, _, _, _, _, _)
 RECURSIVE Children(_, _, _, _, _, _, _)
@@ -226,23 +232,24 @@ Component(acc, path, element, forced, lanes, stop) ==
                       /\ hooks[i].kind = "deferred"
                       /\ old.state[hooks[i].name] # Field(old.state, element.props, hooks[i].of)
         \* A class renders for any setState, even one that changes nothing.
-        catching == acc.failed = path
+        catching == path \in acc.failed
         need == \/ catching \/ mount \/ changed \/ provided \/ torn \/ caught \/ (~mount /\ opt # old.opt)
                 \/ class /\ P.processed
                 \/ element.props # old.el.props
                 \/ forced /\ ~element.memo
         derived == Derive(hooks, element.props, old,
-                          [env |-> acc.env, world |-> acc.world, lanes |-> lanes,
+                          [env |-> acc.env, world |-> acc.snapshot, lanes |-> lanes,
                            opt |-> opt],
                           [state |-> P.state, deps |-> EmptyFn, run |-> <<>>,
                            behind |-> FALSE])
+        about == [type |-> element.type, props |-> element.props]
+        \* An error is one more update; getDerivedStateFromProps follows it.
+        next == IF catching THEN Apply("getDerivedStateFromError", P.state, about)
+                ELSE P.state
         state == IF ~need THEN P.state @@ old.state
-                 ELSE IF catching
-                 THEN Apply("getDerivedStateFromError", P.state,
-                            [type |-> element.type, props |-> element.props])
                  ELSE IF "getDerivedStateFromProps" \in methods
-                 THEN Apply("getDerivedStateFromProps", P.state,
-                            [type |-> element.type, props |-> element.props])
+                 THEN Apply("getDerivedStateFromProps", next, about)
+                 ELSE IF catching THEN next
                  ELSE derived.state
         \* shouldComponentUpdate: the instance takes the new props and state
         \* all the same, and does not render.
@@ -317,6 +324,8 @@ Component(acc, path, element, forced, lanes, stop) ==
 
 (* A Suspense boundary. Its kids are the content, then the fallback.       *)
 Boundary(acc, path, element, forced, lanes, stop) ==
+    IF acc.server /\ Assert(FALSE, "Suspense is not modelled in server rendering")
+    THEN acc ELSE
     LET mount == ~Matches(acc, path, element)
         gen == IF mount THEN (IF path \in DOMAIN acc.gens THEN acc.gens[path] ELSE 0) + 1
                ELSE tree[path].gen
@@ -385,6 +394,15 @@ DomNode(acc, path, element, forced, lanes, stop) ==
                             !.kids = ChildPaths(below, path, element.children, 1)]
     IN [below EXCEPT !.nodes = Put(@, path, node)]
 
+TextNode(acc, path, element) ==
+    LET mount == ~Matches(acc, path, element)
+        gen == IF mount THEN (IF path \in DOMAIN acc.gens THEN acc.gens[path] ELSE 0) + 1
+               ELSE tree[path].gen
+        old == IF mount THEN NewNode(element, gen) ELSE tree[path]
+        started == IF mount THEN [acc EXCEPT !.gens = Put(@, path, gen)] ELSE acc
+    IN [started EXCEPT !.nodes = Put(@, path,
+            [old EXCEPT !.el = element, !.hidden = FALSE, !.fresh = FALSE])]
+
 (* A context provider: its value holds for what is below it. *)
 Provide(acc, path, element, forced, lanes, stop) ==
     LET mount == ~Matches(acc, path, element)
@@ -406,18 +424,40 @@ Caught(acc, path, element, forced, lanes, stop) ==
         init == InitState(element.type, element.props)
     IN IF ~first.err THEN [first EXCEPT !.err = acc.err]
        ELSE IF "$class" \notin DOMAIN init THEN first
+       ELSE IF /\ "componentDidCatch" \in init["$class"]
+               /\ "getDerivedStateFromError" \notin init["$class"]
+               /\ Assert(FALSE, "An error boundary needs getDerivedStateFromError: componentDidCatch alone is not modelled")
+       THEN first
        ELSE IF "getDerivedStateFromError" \notin init["$class"] THEN first
        ELSE LET second == Component([acc EXCEPT !.err = FALSE, !.errored = TRUE,
-                                                !.log = first.log, !.failed = path],
+                                                !.log = first.log, !.failed = @ \cup {path}],
                                     path, element, forced, lanes, stop)
             IN [second EXCEPT !.failed = acc.failed, !.err = acc.err \/ second.err]
 
 Walk(acc, path, element, forced, lanes, stop) ==
     CASE element.type = "$provider" -> Provide(acc, path, element, forced, lanes, stop)
       [] element.type = "$suspense" -> Boundary(acc, path, element, forced, lanes, stop)
+      [] element.type = "$text" -> TextNode(acc, path, element)
       [] element.type = "$host" -> DomNode(acc, path, element, forced, lanes, stop)
       [] OTHER -> Caught(acc, path, element, forced, lanes, stop)
 
 RenderTree(root, lanes, world, cut) ==
     Walk(EmptyWalk(world, cut), Root, root, FALSE, lanes, FALSE)
+
+(* Server rendering and hydration *)
+ServerRender(root, world) ==
+    Walk([EmptyWalk(world, NoCut) EXCEPT !.server = TRUE],
+         Root, root, FALSE, {"default"}, FALSE)
+
+HydrationRender(root, world, snapshot) ==
+    Walk([EmptyWalk(world, NoCut) EXCEPT !.snapshot = snapshot],
+         Root, root, FALSE, {"default"}, FALSE)
+
+RECURSIVE Html(_, _)
+Html(nodes, path) ==
+    LET node == nodes[path]
+        below == FoldSeq(LAMBDA a, c : a \o Html(nodes, c), <<>>, node.kids)
+    IN CASE node.type = "$text" -> <<[text |-> node.el.props.value]>>
+         [] node.type = "$host" -> <<[open |-> TRUE]>> \o below \o <<[close |-> TRUE]>>
+         [] OTHER -> below
 =============================================================================

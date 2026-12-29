@@ -18,8 +18,13 @@ NoState == [none |-> 0]
 \* A name in the scenario is a hook of the component or else a prop.
 Value(props, state, name) == IF Has(state, name) THEN state[name] ELSE props[name]
 
-ScnRoot == Element(S.root, NoProps)
 ScnWorld == [ready |-> {}, stores |-> Opt(S, "stores", NoState)]
+\* server: {"stores": ...} renders on a server with these, then hydrates.
+ScnRoot ==
+    LET app == Element(S.root, NoProps)
+    IN IF Has(S, "server")
+       THEN Hydrate([ScnWorld EXCEPT !.stores = S.server.stores], app)
+       ELSE app
 \* reducers: hook |-> <<reducer, initial>>, a useReducer.
 Reducers(c) == Opt(Type(c), "reducers", NoState)
 \* memos: <<name, deps, sum>>, a useMemo of the sum of the values named in sum.
@@ -92,6 +97,7 @@ ToElements(c, seq, props, state) ==
 
 ToElement(c, d, props, state) ==
     IF Has(d, "if") /\ Value(props, state, d["if"][1]) # d["if"][2] THEN Hole
+    ELSE IF Has(d, "text") THEN Text(Value(props, state, d.text))
     ELSE IF Has(d, "provide") THEN
         Provider(d.provide, Value(props, state, d.value),
                  ToElements(c, d.children, props, state))
@@ -202,6 +208,7 @@ ScnDo(c, action, ctx, w) ==
                        [] m = "componentWillUnmount" -> d.class.willUnmount
                        [] m = "componentDidCatch" -> d.class.didCatch
         actions ==
+            IF action[1] = "recoverableError" THEN Opt(S, "recovered", <<>>) ELSE
             IF action[1] = "action" THEN <<>> ELSE
             IF action[1] \in {"componentDidMount", "componentWillUnmount",
                               "componentDidCatch"}
@@ -250,7 +257,7 @@ Concat(ss) == IF ss = <<>> THEN <<>> ELSE Head(ss) \o Concat(Tail(ss))
 RECURSIVE Visible(_)
 Visible(p) ==
     IF tree[p].hidden THEN <<>>
-    ELSE (IF tree[p].type \in {"$suspense", "$host", "$provider"} THEN <<>>
+    ELSE (IF tree[p].type \in {"$suspense", "$host", "$provider", "$text"} THEN <<>>
           ELSE <<[c |-> tree[p].type, k |-> tree[p].key, s |-> tree[p].state]>>)
          \o Concat([i \in 1..Len(tree[p].kids) |-> Visible(tree[p].kids[i])])
 

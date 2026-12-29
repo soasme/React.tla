@@ -29,6 +29,19 @@ Suspense(key, fallback, children) ==
     [KeyedElement("$suspense", key, NoProps) EXCEPT
         !.fallback = fallback, !.children = children]
 
+\* Text on the page. Only Text and Host elements make up the HTML that server
+\* rendering and hydration compare.
+Text(value) == KeyedElement("$text", NoKey, [value |-> value])
+
+(* RootElement <- Hydrate(serverWorld, element): the server renders element *)
+(* to HTML reading serverWorld, and hydrateRoot() then takes it over, with  *)
+(* InitialWorld. A store's server snapshot is that of serverWorld. If the   *)
+(* HTML differs, React renders the root again from nothing and calls        *)
+(* onRecoverableError: Do gets <<"recoverableError">> for the root.         *)
+Hydrate(serverWorld, element) ==
+    [KeyedElement("$hydrate", NoKey, [world |-> serverWorld])
+        EXCEPT !.children = <<element>>]
+
 ----------------------------------------------------------------------------
 (* What Render returns. *)
 

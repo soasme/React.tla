@@ -1,0 +1,103 @@
+{
+  "about": "A boundary with getDerivedStateFromProps runs it on the error state too.",
+  "root": "App",
+  "components": {
+    "App": {
+      "state": {
+        "x": 0
+      },
+      "events": [
+        [
+          "throw",
+          [
+            [
+              "set",
+              "x",
+              1
+            ]
+          ]
+        ]
+      ],
+      "children": [
+        {
+          "type": "Box",
+          "props": [
+            [
+              "x",
+              "x"
+            ]
+          ]
+        }
+      ]
+    },
+    "Box": {
+      "class": {
+        "catch": [
+          "e",
+          1
+        ],
+        "derive": [
+          "d",
+          "x"
+        ],
+        "didUpdate": [
+          "d",
+          []
+        ]
+      },
+      "state": {
+        "e": 0,
+        "d": 0
+      },
+      "by": "e",
+      "alt": [
+        {
+          "type": "Show",
+          "props": [
+            [
+              "d",
+              "d"
+            ]
+          ]
+        }
+      ],
+      "children": [
+        {
+          "type": "Bad",
+          "props": [
+            [
+              "x",
+              "x"
+            ]
+          ]
+        }
+      ]
+    },
+    "Bad": {
+      "throws": [
+        "x",
+        1
+      ]
+    },
+    "Show": {
+      "effects": [
+        {
+          "id": "l",
+          "kind": "layout",
+          "deps": [
+            "d"
+          ]
+        }
+      ]
+    }
+  },
+  "steps": [
+    {
+      "event": [
+        "App",
+        "",
+        "throw"
+      ]
+    }
+  ]
+}

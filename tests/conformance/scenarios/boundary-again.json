@@ -1,0 +1,147 @@
+{
+  "about": "A boundary in the fallback of another, where one of its type was, is a new instance.",
+  "root": "App",
+  "components": {
+    "App": {
+      "children": [
+        {
+          "type": "Outer"
+        }
+      ]
+    },
+    "Outer": {
+      "class": {
+        "catch": [
+          "e",
+          1
+        ]
+      },
+      "state": {
+        "e": 0,
+        "z": 0
+      },
+      "by": "e",
+      "alt": [
+        {
+          "type": "Inner",
+          "props": [
+            [
+              "e",
+              "e"
+            ]
+          ]
+        }
+      ],
+      "children": [
+        {
+          "type": "Inner",
+          "props": [
+            [
+              "e",
+              "z"
+            ]
+          ]
+        },
+        {
+          "type": "Bad"
+        }
+      ]
+    },
+    "Inner": {
+      "class": {
+        "catch": [
+          "f",
+          1
+        ],
+        "didMount": [],
+        "willUnmount": []
+      },
+      "state": {
+        "f": 0,
+        "n": 0
+      },
+      "by": "f",
+      "alt": [
+        {
+          "type": "Side",
+          "key": "f"
+        }
+      ],
+      "events": [
+        [
+          "inc",
+          [
+            [
+              "add",
+              "n",
+              1
+            ]
+          ]
+        ]
+      ],
+      "children": [
+        {
+          "type": "Worse",
+          "props": [
+            [
+              "e",
+              "e"
+            ]
+          ]
+        }
+      ]
+    },
+    "Worse": {
+      "throws": [
+        "e",
+        1
+      ]
+    },
+    "Bad": {
+      "state": {
+        "t": 0
+      },
+      "events": [
+        [
+          "break",
+          [
+            [
+              "set",
+              "t",
+              1
+            ]
+          ]
+        ]
+      ],
+      "throws": [
+        "t",
+        1
+      ]
+    },
+    "Side": {
+      "effects": [
+        {
+          "id": "l",
+          "kind": "layout",
+          "deps": []
+        }
+      ]
+    }
+  },
+  "steps": [
+    {
+      "event": [
+        "Inner",
+        "",
+        "inc"
+      ]
+    },
+    {
+      "event": [
+        "Bad",
+        "",
+        "break"
+      ]
+    }
+  ]
+}
