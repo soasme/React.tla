@@ -88,6 +88,13 @@ Reduce(self, hook, reducer, action) ==
 \* The same update made inside startTransition.
 Transition(update) == [update EXCEPT !.trans = TRUE]
 
+\* const [isPending, startTransition] = useTransition(): isPending is a field
+\* of InitState that starts FALSE, and this is startTransition(() => updates).
+StartTransition(self, isPending, updates) ==
+    <<Set(self, isPending, TRUE),
+      Transition(Set(self, isPending, FALSE))>>
+    \o [i \in DOMAIN updates |-> Transition(updates[i])]
+
 ----------------------------------------------------------------------------
 (* Refs, useRef. ref.current is read when the code runs, not when the      *)
 (* component rendered: ReadRef in Do sees the latest SetRef.              *)

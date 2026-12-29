@@ -34,6 +34,9 @@ Sum(names, state, props) ==
 ScnInitState(c, props) ==
     LET plain == Opt(Type(c), "state", NoState)
                      @@ [h \in DOMAIN Reducers(c) \ {"none"} |-> Reducers(c)[h][2]]
+                     \* transitions: the isPending fields of useTransition.
+                     @@ [h \in {Opt(Type(c), "transitions", <<>>)[i] :
+                                i \in DOMAIN Opt(Type(c), "transitions", <<>>)} |-> FALSE]
         memos == [i \in DOMAIN Memos(c) |-> UseMemo(Memos(c)[i][1], Memos(c)[i][2])]
         uses == Opt(Type(c), "uses", <<>>)
         contexts == [i \in DOMAIN uses |->
@@ -141,6 +144,11 @@ Act(c, result, actions, ctx, trans) ==
                   \* setHook(ref.current)
                   [] a[1] = "fromref" -> add(Set(ctx.self, a[2], ReadRef(ctx, a[3], 0)))
                   [] a[1] = "store" -> [result EXCEPT !.world.stores[a[2]] = a[3]]
+                  \* <<"start", isPending, actions>>: startTransition of useTransition.
+                  [] a[1] = "start" ->
+                       LET inner == Act(c, [result EXCEPT !.updates = <<>>], a[3], ctx, FALSE)
+                       IN [inner EXCEPT !.updates = result.updates
+                              \o StartTransition(ctx.self, a[2], inner.updates)]
                   [] a[1] = "task" -> [result EXCEPT !.tasks = Append(@, Task(a[2], 0))]
                   [] a[1] = "transition" -> Act(c, result, a[2], ctx, TRUE)
          IN Act(c, next, Tail(actions), ctx, trans)

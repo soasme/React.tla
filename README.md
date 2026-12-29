@@ -248,6 +248,7 @@ returns one of these:
 | `Update(ctx.self, hook, fn, arg)` | `setHook(old => ...)` |
 | `Reduce(ctx.self, hook, reducer, action)` | `dispatch(action)` of `useReducer` |
 | `Transition(update)` | the update, inside `startTransition` |
+| `StartTransition(ctx.self, "isPending", updates)` | `startTransition` of `useTransition`; a sequence of updates |
 | `Task(name, arg)` | a fetch or timer that finishes later, in any order |
 | `SetRef(ctx.self, name, value)` | `ref.current = value`, listed with the updates |
 
@@ -323,6 +324,7 @@ component that remounts or refetches for ever needs
 * StrictMode: double render and replayed effects.
 * `useRef`, and ref callbacks on DOM elements, with their cleanups. `Render`
   cannot read a ref.
+* `useTransition`: `isPending` is a field of `InitState` that starts `FALSE`.
 * `useDeferredValue`: the lag, the catch-up render and React 19's initial value.
 * `useSyncExternalStore`, and tearing while a transition renders.
 * Suspense: fallbacks, hidden content, transitions that wait.
@@ -332,8 +334,7 @@ together with a pending default one, pre-renders siblings after showing a
 fallback, and replays StrictMode effects in another order and on content that
 Suspense shows again.
 
-Not modelled: `useTransition`'s `isPending` (set it with
-your own two updates), actions, error boundaries, class components and server
+Not modelled: actions, error boundaries, class components and server
 rendering. The world does not change while React renders inside a Suspense
 boundary or retries one. A store that changes and changes back within one
 handler renders its subscribers once more in React, and not in the model.

@@ -1,0 +1,37 @@
+{
+  "about": "useTransition: isPending renders urgently, then false with the transition; it stays while content suspends.",
+  "root": "App",
+  "components": {
+    "App": {
+      "state": {"n": 0, "v": 0, "u": 0},
+      "transitions": ["busy"],
+      "events": [
+        ["go", [["start", "busy", [["add", "n", 1]]]]],
+        ["twice", [["start", "busy", [["add", "n", 1]]], ["start", "busy", [["add", "n", 1]]]]],
+        ["later", [["task", "later"]]],
+        ["load", [["start", "busy", [["set", "v", 1]]], ["task", "data"]]],
+        ["u", [["add", "u", 1]]]
+      ],
+      "tasks": [["later", [["add", "u", 1], ["start", "busy", [["add", "n", 1]]]]]],
+      "effects": [
+        {"id": "l", "kind": "layout", "deps": ["busy", "n", "u"]},
+        {"id": "p", "kind": "passive", "deps": ["busy", "n", "v"]}
+      ],
+      "children": [
+        {"suspense": [{"type": "Data", "props": [["v", "v"]]}], "fallback": [{"type": "Spin"}]}
+      ]
+    },
+    "Data": {"suspends": {"resource": "data", "when": ["v", 1]}},
+    "Spin": {}
+  },
+  "steps": [
+    {"event": ["App", "", "go"]},
+    {"event": ["App", "", "twice"]},
+    {"event": ["App", "", "later"]},
+    {"task": true},
+    {"event": ["App", "", "load"]},
+    {"event": ["App", "", "u"]},
+    {"event": ["App", "", "go"]},
+    {"task": true}
+  ]
+}

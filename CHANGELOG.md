@@ -4,12 +4,16 @@
 
 - Model `useReducer` with `Reduce`.
 - Model `useSyncExternalStore` with `UseSyncExternalStore`, and tearing while a transition renders.
-- Fix: under StrictMode, React 19 replays each new subtree's effects on its own.
 - Model `useDeferredValue` with `UseDeferredValue` and `UseDeferredValueFrom`.
+- Model `useTransition` and `isPending` with `StartTransition`.
 - Model context with `Provider` and `UseContext`.
-- Fix: an update outside a Suspense boundary no longer renders the content behind its fallback again.
 - Model `useMemo` with `WithHooks` and `UseMemo`.
 - Model `useRef` and ref callbacks with `SetRef`, `ReadRef`, `Host` and `RefCallback`.
+
+## 0.1.1
+
+- Fix: an update outside a Suspense boundary no longer renders the content behind its fallback again.
+- Fix: under StrictMode, React 19 replays each new subtree's effects on its own.
 
 ## 0.1.0
 

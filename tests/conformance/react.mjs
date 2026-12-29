@@ -69,6 +69,7 @@ function act(actions, ctx, lane) {
     else if (kind === 'setref') ctx.refs[hook] = n;
     else if (kind === 'fromref') ctx.set[hook](ctx.refs[n] ?? 0);
     else if (kind === 'store') setStore(hook, n);
+    else if (kind === 'start') ctx.start[hook](() => act(n, ctx));
     else if (kind === 'dispatch') ctx.set[hook](n);
     else if (kind === 'from') ctx.set[hook](value(ctx.props, ctx.state, hook) + n);
     else if (kind === 'transition') React.startTransition(() => act(hook, ctx, 'transition'));
@@ -177,6 +178,9 @@ function component(name) {
         return sum.reduce((total, n) => total + value(props, state, n), 0);
       }, deps.map((n) => value(props, state, n)));
     }
+    const start = {};
+    for (const field of c.transitions ?? []) [state[field], start[field]] = React.useTransition();
+    ctx.start = start;
     for (const effect of c.effects ?? []) {
       const use = effect.kind === 'layout' ? React.useLayoutEffect : React.useEffect;
       const deps = effect.deps?.map((n) => value(props, state, n));
