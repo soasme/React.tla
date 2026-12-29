@@ -246,6 +246,13 @@
     },
     {
       "spec": "examples/cmdk/CmdkControlledFixed.tla"
+    },
+    {
+      "spec": "examples/tanstack-query/TanstackQuery.tla",
+      "result": "safety failure"
+    },
+    {
+      "spec": "examples/tanstack-query/TanstackQueryFixed.tla"
     }
   ]
 }

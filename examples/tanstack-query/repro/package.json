@@ -1,0 +1,11 @@
+{
+  "name": "tanstack-query-repro",
+  "private": true,
+  "description": "Replays the counterexamples of ../TanstackQuery.tla against @tanstack/react-query 5.109.0 in real React 18 and 19",
+  "scripts": {
+    "install:all": "npm ci --prefix react-18 && npm ci --prefix react-19",
+    "test:18": "cd react-18 && node --test --test-force-exit --test-timeout=60000 ../tanstack-query.repro.test.mjs",
+    "test:19": "cd react-19 && node --test --test-force-exit --test-timeout=60000 ../tanstack-query.repro.test.mjs",
+    "test": "npm run test:18 && npm run test:19"
+  }
+}
