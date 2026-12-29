@@ -1,0 +1,10 @@
+{
+  "name": "zustand-repro-react-18.3.1",
+  "private": true,
+  "dependencies": {
+    "jsdom": "26.1.0",
+    "react": "18.3.1",
+    "react-dom": "18.3.1",
+    "zustand": "5.1.1"
+  }
+}

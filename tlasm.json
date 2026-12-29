@@ -60,6 +60,20 @@
     },
     {
       "spec": "examples/usehooks-ts/UseIntervalTimeout.tla"
+    },
+    {
+      "spec": "examples/zustand/ZustandStore.tla"
+    },
+    {
+      "spec": "examples/zustand/ZustandPersist.tla",
+      "result": "safety failure"
+    },
+    {
+      "spec": "examples/zustand/ZustandPersistClear.tla",
+      "result": "safety failure"
+    },
+    {
+      "spec": "examples/zustand/ZustandPersistFixed.tla"
     }
   ]
 }
