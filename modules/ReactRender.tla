@@ -122,6 +122,10 @@ Derive(hooks, props, old, at, acc) ==
              next ==
                 CASE h.kind = "store" -> put(Apply(h.name, at.world, props))
                   [] h.kind = "context" -> put(Read(at.env, h))
+                  [] h.kind = "id" ->
+                       put(IF old.fresh
+                           THEN [useId |-> <<at.self.path, at.self.gen, h.name>>]
+                           ELSE old.state[h.name])
                   [] h.kind = "optimistic" ->
                        IF Assert(ReactMajor >= 19,
                              "UseOptimistic needs ReactMajor = 19: React 18 has no useOptimistic")
@@ -245,7 +249,7 @@ Component(acc, path, element, forced, lanes, stop) ==
                 \/ forced /\ ~element.memo
         derived == Derive(hooks, element.props, old,
                           [env |-> acc.env, world |-> acc.snapshot, lanes |-> lanes,
-                           opt |-> opt],
+                           opt |-> opt, self |-> [path |-> path, gen |-> gen]],
                           [state |-> P.state, deps |-> EmptyFn, run |-> <<>>,
                            behind |-> FALSE])
         about == [type |-> element.type, props |-> element.props]

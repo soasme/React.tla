@@ -415,6 +415,9 @@ component that remounts or refetches for ever needs
 * Context: nested providers, default values, and consumers rendering through
   `React.memo`.
 * `useMemo`: recomputed when a dependency changes, twice under StrictMode.
+* `useId`: `UseId(name)` in `WithHooks`. Its value can be compared, passed down
+  and listed in deps, and it survives hydration. The text of React's string is
+  not modelled.
 * `useEffect` and `useLayoutEffect`: dependencies, cleanups, when passive
   effects flush.
 * StrictMode: double render and replayed effects.
@@ -438,7 +441,7 @@ fallback, and replays StrictMode effects in another order and on content that
 Suspense shows again.
 
 Not modelled: streaming server rendering, Suspense in a server render, server
-components and `useId`. Of class components,
+components. Of class components,
 `forceUpdate`, the callback of `setState`, `getSnapshotBeforeUpdate`,
 `contextType`, `PureComponent` and refs to an instance are not modelled. The world does not change while React renders inside a Suspense
 boundary or retries one. A store that changes and changes back within one

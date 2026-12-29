@@ -207,6 +207,7 @@ function component(name) {
       const kept = React.useCallback(ref, deps ?? []);
       ctx.callbacks[id] = deps ? kept : ref;
     }
+    for (const field of c.ids ?? []) state[field] = React.useId();
     for (const [field, context] of c.uses ?? []) state[field] = React.useContext(contexts[context]);
     // useSyncExternalStore: [field, store, deps of subscribe].
     for (const [field, store, names] of c.stores ?? []) {
