@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.0
 
 - Model `useReducer` with `Reduce`.
 - Model `useSyncExternalStore` with `UseSyncExternalStore`, and tearing while a transition renders.
@@ -10,6 +10,8 @@
 - Model class components with `ClassState`.
 - Model error boundaries with `Throw`.
 - Model server rendering and hydration with `Hydrate` and `Text`.
+- Fix: TLC ran out of stack over a long run of effects.
+- Tested with Manyan 0.38.0.
 - Model context with `Provider` and `UseContext`.
 - Model `useMemo` with `WithHooks` and `UseMemo`.
 - Model `useRef` and ref callbacks with `SetRef`, `ReadRef`, `Host` and `RefCallback`.

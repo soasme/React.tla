@@ -19,7 +19,7 @@ Other patch and minor releases of 18 and 19 are not tested.
 
 ## Install
 
-You need [Manyan](https://github.com/soasme/manyan/releases) 0.37.6 and `git`.
+You need [Manyan](https://github.com/soasme/manyan/releases) 0.38.0 and `git`.
 Manyan has a TLA+ package manager,
 [tlasm](https://github.com/soasme/manyan/blob/main/docs/tlasm.md). Run this in
 your project's directory:
@@ -36,7 +36,7 @@ This writes the dependency to `tlasm.json`:
   "dependencies": {
     "React": {
       "git": "https://github.com/soasme/React.tla",
-      "version": "^0.1.0"
+      "version": "^0.2.0"
     }
   }
 }

@@ -20,7 +20,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        manyan: ${{ fromJSON((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '["0.37.6", "latest"]' || '["0.37.6"]') }}
+        manyan: ${{ fromJSON((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '["0.38.0", "latest"]' || '["0.38.0"]') }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -34,8 +34,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           MANYAN_VERSION: ${{ matrix.manyan }}
-          # Of 0.37.6. The latest release is checked against its own SHA256SUMS.
-          MANYAN_SHA256: e35b7a1fa0ab16ca7a3573bda0fa7988d50dc4f2bfc80b8171c2aea2323245a5
+          # Of 0.38.0. The latest release is checked against its own SHA256SUMS.
+          MANYAN_SHA256: 2837eff1f726e67b0e7528fb249bb409ccc09bbb29ad5f3447c7855efbd76878
         run: |
           cd "$RUNNER_TEMP"
           if [ "$MANYAN_VERSION" = latest ]; then
