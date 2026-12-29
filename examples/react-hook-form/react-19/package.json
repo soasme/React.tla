@@ -1,0 +1,12 @@
+{
+  "name": "rhf-repro-react-19",
+  "private": true,
+  "type": "module",
+  "scripts": { "test": "node --test --test-force-exit --test-timeout=30000 ../repro.test.mjs" },
+  "dependencies": {
+    "react": "19.x",
+    "react-dom": "19.x",
+    "react-hook-form": "7.94.0",
+    "jsdom": "26.1.0"
+  }
+}

@@ -110,6 +110,13 @@
     {
       "spec": "examples/use-debounce/UseDebounceActivity.tla",
       "result": "safety failure"
+    },
+    {
+      "spec": "examples/react-hook-form/FormState.tla",
+      "result": "safety failure"
+    },
+    {
+      "spec": "examples/react-hook-form/FormStateFixed.tla"
     }
   ]
 }
