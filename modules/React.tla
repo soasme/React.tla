@@ -104,6 +104,17 @@ LOCAL FlushPassive ==
     /\ flushNow' = FALSE
     /\ UNCHANGED <<gens, blocked, status>>
 
+(* React 19 holds transitions back while an async action is in flight; the *)
+(* catch-up of a deferred value is not one.                                *)
+LOCAL Held == ReactMajor >= 19 /\ \E n \in DOMAIN tasks : tasks[n].action
+
+LOCAL TransitionReady ==
+    /\ PendingLane(tree, "transition")
+    /\ Held => \E p \in DOMAIN tree : ~tree[p].hidden /\ \E n \in DOMAIN tree[p].q :
+                   tree[p].q[n].lane = "transition" /\ tree[p].q[n].hook = "$deferred"
+
+LOCAL TransitionLanes == {"transition"} \cup (IF Held THEN {"held"} ELSE {})
+
 LOCAL Mount ==
     /\ status = "new"
     /\ DoRender({"default"})
@@ -120,9 +131,9 @@ LOCAL RenderPending ==
           /\ DoRender({"default"})
        \/ /\ ~PendingLane(tree, "sync")
           /\ ~PendingLane(tree, "default")
-          /\ PendingLane(tree, "transition")
+          /\ TransitionReady
           /\ ~blocked
-          /\ DoRender({"transition"})
+          /\ DoRender(TransitionLanes)
 
 \* Suspense retries when what its content waited for is there.
 LOCAL CanRetry ==
@@ -154,18 +165,18 @@ Tear(result, At(_)) ==
     /\ status = "mounted"
     /\ passive = <<>>
     /\ ~PendingLane(tree, "sync") /\ ~PendingLane(tree, "default")
-    /\ PendingLane(tree, "transition")
+    /\ TransitionReady
     /\ ~blocked
     /\ result.world # world
-    /\ LET clean == Clean({"transition"})
+    /\ LET clean == Clean(TransitionLanes)
            heard == Committer!Absorb(State(tree, world, tasks, log), result, "",
                                      [self |-> [path |-> <<>>, gen |-> 0]], "default").tree
        IN /\ ~clean.abort
           /\ \E n \in DOMAIN clean.order :
                 LET at == clean.order[n]
                     cut == [at |-> at, world |-> result.world]
-                    walk == Renderer!RenderTree(RootElement, {"transition"}, world, cut)
-                    redo == Renderer!RenderTree(RootElement, {"transition"},
+                    walk == Renderer!RenderTree(RootElement, TransitionLanes, world, cut)
+                    redo == Renderer!RenderTree(RootElement, TransitionLanes,
                                                 result.world, Renderer!NoCut)
                     stale == \E p \in DOMAIN walk.nodes :
                                  Committer!Stale(walk.nodes[p], result.world)
@@ -210,11 +221,15 @@ FinishTask(n) ==
     /\ ~Urgent
     /\ n \in DOMAIN tasks
     /\ LET task == tasks[n]
-           result == Committer!Call(State(tree, world, tasks, log), task.type,
-                                    <<"task", task.name, task.arg>>, task.ctx)
            rest == SubSeq(tasks, 1, n - 1) \o SubSeq(tasks, n + 1, Len(tasks))
-           s == Committer!Absorb(State(tree, world, rest, log),
-                       result, task.type, task.ctx, "default")
+           before == State(tree, world, rest, log)
+           \* An action of useActionState, or any other task.
+           action == IF task.pending = "" THEN <<"task", task.name, task.arg>>
+                     ELSE <<"action", task.name, task.arg[1], task.arg[2]>>
+           result == Committer!Call(before, task.type, action, task.ctx)
+           done == IF task.pending = "" THEN [s |-> before, result |-> result]
+                   ELSE Committer!FinishAction(before, task, result)
+           s == Committer!Absorb(done.s, done.result, task.type, task.ctx, "default")
        IN /\ tree' = s.tree
           /\ world' = s.world
           /\ tasks' = s.tasks
@@ -284,7 +299,7 @@ Quiescent ==
     /\ status = "mounted" =>
           /\ ~PendingLane(tree, "sync")
           /\ ~PendingLane(tree, "default")
-          /\ PendingLane(tree, "transition") => blocked
+          /\ TransitionReady => blocked
           /\ ~CanRetry
 
 \* Every mount and every task in flight makes a new state, so a component that

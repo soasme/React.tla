@@ -31,10 +31,16 @@ Sum(names, state, props) ==
     IF names = <<>> THEN 0
     ELSE Value(props, state, Head(names)) + Sum(Tail(names), state, props)
 
+Actions1(c) == Opt(Type(c), "actions", <<>>)
+
 ScnInitState(c, props) ==
     LET plain == Opt(Type(c), "state", NoState)
                      @@ [h \in DOMAIN Reducers(c) \ {"none"} |-> Reducers(c)[h][2]]
                      \* transitions: the isPending fields of useTransition.
+                     \* actions: <<field, isPending, initial>>, a useActionState.
+                     @@ [h \in {Actions1(c)[i][1] : i \in DOMAIN Actions1(c)} |->
+                            Actions1(c)[CHOOSE i \in DOMAIN Actions1(c) : Actions1(c)[i][1] = h][3]]
+                     @@ [h \in {Actions1(c)[i][2] : i \in DOMAIN Actions1(c)} |-> FALSE]
                      @@ [h \in {Opt(Type(c), "transitions", <<>>)[i] :
                                 i \in DOMAIN Opt(Type(c), "transitions", <<>>)} |-> FALSE]
         memos == [i \in DOMAIN Memos(c) |-> UseMemo(Memos(c)[i][1], Memos(c)[i][2])]
@@ -51,7 +57,10 @@ ScnInitState(c, props) ==
                         IF Len(lag[i]) = 3 /\ ReactMajor >= 19
                         THEN UseDeferredValueFrom(lag[i][1], lag[i][2], lag[i][3])
                         ELSE UseDeferredValue(lag[i][1], lag[i][2])]
-        hooks == contexts \o external \o deferred \o memos
+        \* optimistic: <<field, of>>, a useOptimistic that adds.
+        hopes == Opt(Type(c), "optimistic", <<>>)
+        optimistic == [i \in DOMAIN hopes |-> UseOptimistic(hopes[i][1], hopes[i][2])]
+        hooks == contexts \o external \o deferred \o optimistic \o memos
     IN IF hooks = <<>> THEN plain ELSE WithHooks(plain, hooks)
 
 Deps(names, props, state) == [i \in 1..Len(names) |-> Value(props, state, names[i])]
@@ -149,6 +158,18 @@ Act(c, result, actions, ctx, trans) ==
                        LET inner == Act(c, [result EXCEPT !.updates = <<>>], a[3], ctx, FALSE)
                        IN [inner EXCEPT !.updates = result.updates
                               \o StartTransition(ctx.self, a[2], inner.updates)]
+                  \* <<"async", isPending, actions, task>>: an async startTransition
+                  \* callback that does the actions, awaits, and does the task's.
+                  [] a[1] = "async" ->
+                       LET inner == Act(c, [result EXCEPT !.updates = <<>>], a[3], ctx, FALSE)
+                       IN [inner EXCEPT
+                              !.updates = result.updates
+                                  \o StartTransition(ctx.self, a[2], inner.updates),
+                              !.tasks = Append(@, Action(a[4], 0))]
+                  [] a[1] = "optimistic" ->
+                       add(AddOptimistic(ctx.self, a[2], "add", a[3]))
+                  \* <<"act", field, isPending, arg>>: dispatch in a transition.
+                  [] a[1] = "act" -> add(DispatchAction(ctx.self, a[2], a[3], a[4]))
                   [] a[1] = "task" -> [result EXCEPT !.tasks = Append(@, Task(a[2], 0))]
                   [] a[1] = "transition" -> Act(c, result, a[2], ctx, TRUE)
          IN Act(c, next, Tail(actions), ctx, trans)
@@ -163,11 +184,15 @@ ScnDo(c, action, ctx, w) ==
                 THEN IF action[1] = "setup" THEN "attach" ELSE "detach"
                 ELSE action[1]
         actions ==
+            IF action[1] = "action" THEN <<>> ELSE
             CASE action[1] \in {"setup", "cleanup"} -> Opt(effect(action[2]), part, <<>>)
               [] action[1] = "event" -> Named(d.events, action[2])
               [] action[1] = "task" -> Named(Opt(d, "tasks", <<>>), action[2])
         seen == IF action[1] = "task" THEN [w EXCEPT !.ready = @ \cup {action[2]}] ELSE w
-    IN Act(c, Nothing(seen), actions, ctx, FALSE)
+    \* The action of useActionState adds its argument to the state.
+    IN IF action[1] = "action"
+       THEN Result(w, <<Set(ctx.self, action[2], action[3] + action[4])>>, <<>>)
+       ELSE Act(c, Nothing(seen), actions, ctx, FALSE)
 
 AllStores == UNION {{Opt(Type(c), "stores", <<>>)[i] :
                         i \in DOMAIN Opt(Type(c), "stores", <<>>)} : c \in DOMAIN S.components}

@@ -62,7 +62,7 @@ const reducers = {
 };
 
 function act(actions, ctx, lane) {
-  for (const [kind, hook, n] of actions) {
+  for (const [kind, hook, n, rest] of actions) {
     if (kind === 'set') ctx.set[hook](n);
     else if (kind === 'add') ctx.set[hook]((old) => old + n);
     else if (kind === 'mul') ctx.set[hook]((old) => old * n);
@@ -70,6 +70,15 @@ function act(actions, ctx, lane) {
     else if (kind === 'fromref') ctx.set[hook](ctx.refs[n] ?? 0);
     else if (kind === 'store') setStore(hook, n);
     else if (kind === 'start') ctx.start[hook](() => act(n, ctx));
+    else if (kind === 'async') {
+      ctx.start[hook](async () => {
+        act(n, ctx);
+        const later = (ctx.component.tasks ?? []).find(([t]) => t === rest)?.[1] ?? [];
+        await new Promise((done) => tasks.push(done));
+        act(later, ctx);
+      });
+    } else if (kind === 'optimistic') ctx.optimistic[hook](n);
+    else if (kind === 'act') React.startTransition(() => ctx.dispatch[hook](rest));
     else if (kind === 'dispatch') ctx.set[hook](n);
     else if (kind === 'from') ctx.set[hook](value(ctx.props, ctx.state, hook) + n);
     else if (kind === 'transition') React.startTransition(() => act(hook, ctx, 'transition'));
@@ -125,9 +134,26 @@ function component(name) {
     for (const [hook, initial] of Object.entries(c.state ?? {})) {
       [state[hook], set[hook]] = React.useState(initial);
     }
+    // Hooks that hold state come before the render is noted: React 19 tries a
+    // transition while its action runs, and suspends inside them.
+    const start = {};
+    for (const field of c.transitions ?? []) [state[field], start[field]] = React.useTransition();
+    // useOptimistic: [field, of].
+    const optimistic = {};
+    for (const [field, of] of c.optimistic ?? []) {
+      [state[field], optimistic[field]] = React.useOptimistic(value(props, state, of), (old, x) => old + x);
+    }
+    // useActionState: [field, isPending, initial], an action that adds.
+    const dispatch = {};
+    for (const [field, pending, initial] of c.actions ?? []) {
+      [state[field], dispatch[field], state[pending]] = React.useActionState(async (previous, x) => {
+        await new Promise((done) => tasks.push(done));
+        return previous + x;
+      }, initial);
+    }
     note({ e: 'render', c: name, k: __key });
     const refs = React.useRef({}).current;
-    const ctx = { component: c, props, state, set, refs, callbacks: {} };
+    const ctx = { component: c, props, state, set, refs, dispatch, start, optimistic, callbacks: {} };
     if (c.suspends && value(props, state, c.suspends.when[0]) === c.suspends.when[1]) {
       const r = resource(c.suspends.resource);
       if (!r.ready) throw r.promise;
@@ -178,9 +204,6 @@ function component(name) {
         return sum.reduce((total, n) => total + value(props, state, n), 0);
       }, deps.map((n) => value(props, state, n)));
     }
-    const start = {};
-    for (const field of c.transitions ?? []) [state[field], start[field]] = React.useTransition();
-    ctx.start = start;
     for (const effect of c.effects ?? []) {
       const use = effect.kind === 'layout' ? React.useLayoutEffect : React.useEffect;
       const deps = effect.deps?.map((n) => value(props, state, n));

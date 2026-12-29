@@ -150,7 +150,33 @@ Cancel(result, tasks) == [result EXCEPT !.cancel = tasks]
 \* Asynchronous work (a fetch, a timer) that finishes later, in any order.
 \* When it does, Do gets <<"task", name, arg>> with the ctx that started it,
 \* so it sees the props and state of that render: a JavaScript closure.
-Task(name, arg) == [name |-> name, arg |-> arg]
+Task(name, arg) == [name |-> name, arg |-> arg, action |-> FALSE, pending |-> ""]
+
+(* What an async startTransition callback does after its await, as a task.  *)
+(* List it beside the updates of StartTransition. While one is in flight,   *)
+(* React 19 holds every transition back. Updates made when it finishes are  *)
+(* urgent unless wrapped in Transition, as in React.                        *)
+Action(name, arg) == [Task(name, arg) EXCEPT !.action = TRUE]
+
+----------------------------------------------------------------------------
+(* useOptimistic and useActionState. React 19 only: ReactMajor = 18 fails  *)
+(* the check.                                                              *)
+
+\* useOptimistic(value) of the state or prop field `of`.
+UseOptimistic(name, of) == [kind |-> "optimistic", name |-> name, of |-> of]
+
+\* addOptimistic(arg): the value shows Apply(reducer, value, arg) until the
+\* transition around it commits.
+AddOptimistic(self, name, reducer, arg) ==
+    Update(self, name, "$optimistic", <<reducer, arg>>)
+
+(* const [name, dispatch, isPending] = useActionState(action, initial):     *)
+(* name and isPending are fields of InitState, and this is dispatch(arg)    *)
+(* inside a transition. Actions run one at a time. When one finishes, Do    *)
+(* gets <<"action", name, previous, arg>> and returns the next state as     *)
+(* Set(ctx.self, name, next).                                              *)
+DispatchAction(self, name, isPending, arg) ==
+    Update(self, name, "$action", <<isPending, arg>>)
 
 ----------------------------------------------------------------------------
 (* Defaults for constants a component does not use: Apply <- NoUpdaters,   *)

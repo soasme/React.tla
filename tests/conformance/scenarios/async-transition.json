@@ -1,0 +1,29 @@
+{
+  "about": "An async startTransition callback: React 19 holds its updates until every action has finished.",
+  "root": "App",
+  "components": {
+    "App": {
+      "state": {"n": 0},
+      "transitions": ["busy"],
+      "events": [
+        ["save", [["async", "busy", [["add", "n", 1]], "saved"]]],
+        ["load", [["async", "busy", [], "loaded"]]],
+        ["u", [["add", "n", 10]]]
+      ],
+      "tasks": [["saved", [["add", "n", 100]]], ["loaded", [["transition", [["add", "n", 1000]]]]]],
+      "effects": [
+        {"id": "l", "kind": "layout", "deps": ["busy", "n"]},
+        {"id": "p", "kind": "passive", "deps": ["busy", "n"]}
+      ]
+    }
+  },
+  "steps": [
+    {"event": ["App", "", "save"]},
+    {"event": ["App", "", "u"]},
+    {"task": true},
+    {"event": ["App", "", "save"]},
+    {"event": ["App", "", "load"]},
+    {"task": true},
+    {"task": true}
+  ]
+}

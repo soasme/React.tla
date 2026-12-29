@@ -121,7 +121,17 @@ async function check(name, version, mode) {
   return ok;
 }
 
-const jobs = names.flatMap((n) => versions.react.flatMap((v) => ['plain', 'strict', 'prod'].map((m) => [n, v, m])));
+// A scenario of what only React 19 has lists the majors it is for.
+const jobs = names.flatMap((n) => {
+  const { versions: only } = JSON.parse(readFileSync(join(here, 'scenarios', `${n}.json`), 'utf8'));
+  return versions.react.flatMap((v) => {
+    if (only && !only.includes(Number(v.split('.')[0]))) {
+      console.log(`skip ${n} on React ${v}: not in this version`);
+      return [];
+    }
+    return ['plain', 'strict', 'prod'].map((m) => [n, v, m]);
+  });
+});
 const results = [];
 let next = 0;
 await Promise.all(Array.from({ length: Math.max(1, availableParallelism() >> 1) }, async () => {

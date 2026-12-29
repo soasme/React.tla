@@ -1,0 +1,35 @@
+{
+  "about": "useActionState runs one action at a time; useOptimistic shows a value until the action commits.",
+  "versions": [19],
+  "root": "App",
+  "components": {
+    "App": {
+      "state": {"n": 0},
+      "actions": [["total", "saving", 0]],
+      "optimistic": [["hope", "n"]],
+      "transitions": ["busy"],
+      "events": [
+        ["add", [["act", "total", "saving", 1]]],
+        ["twice", [["act", "total", "saving", 2], ["act", "total", "saving", 3]]],
+        ["hope", [["async", "busy", [["optimistic", "hope", 100]], "saved"]]],
+        ["u", [["add", "n", 1]]]
+      ],
+      "tasks": [["saved", [["add", "n", 10]]]],
+      "effects": [
+        {"id": "l", "kind": "layout", "deps": ["total", "saving", "hope", "busy", "n"]},
+        {"id": "p", "kind": "passive", "deps": ["total", "saving", "hope", "busy"]}
+      ]
+    }
+  },
+  "steps": [
+    {"event": ["App", "", "add"]},
+    {"task": true},
+    {"event": ["App", "", "twice"]},
+    {"event": ["App", "", "u"]},
+    {"task": true},
+    {"task": true},
+    {"event": ["App", "", "hope"]},
+    {"event": ["App", "", "u"]},
+    {"task": true}
+  ]
+}

@@ -149,6 +149,12 @@ Alive(t, self) == self.path \in DOMAIN t /\ t[self.path].gen = self.gen
 (* nothing else pending; otherwise it queues it and finds out in render.   *)
 Enqueue(t, u, lane) ==
     IF ~Alive(t, u.to) THEN t
+    ELSE IF u.fn = "$optimistic"
+            /\ Assert(ReactMajor >= 19,
+                      "AddOptimistic needs ReactMajor = 19: React 18 has no useOptimistic")
+    THEN [t EXCEPT ![u.to.path].q = Append(@,
+            [to |-> u.to, hook |-> u.hook, fn |-> u.fn, arg |-> u.arg, trans |-> FALSE,
+             lane |-> "sync"])]
     ELSE LET node == t[u.to.path]
              l == IF u.trans THEN "transition" ELSE lane
              queued == [to |-> u.to, hook |-> u.hook, fn |-> u.fn, arg |-> u.arg,
@@ -162,12 +168,60 @@ EnqueueAll(t, updates, lane) ==
     FoldSeq(LAMBDA a, u : Enqueue(a, u, lane), t, updates)
 
 Tasks(ctx, type, started) ==
-    [n \in 1..Len(started) |->
-        [type |-> type, name |-> started[n].name, arg |-> started[n].arg, ctx |-> ctx]]
+    [n \in 1..Len(started) |-> [type |-> type, ctx |-> ctx] @@ started[n]]
 
 RefsOf(refs, self) == IF self \in DOMAIN refs THEN refs[self] ELSE EmptyFn
 
 WriteRef(refs, u) == Put(refs, u.to, Put(RefsOf(refs, u.to), u.hook, u.arg))
+
+(* useActionState. What runs and waits is kept with the instance's refs.    *)
+(* b is [s, updates, tasks]: the state, and what the dispatches add.        *)
+Queued(hook) == hook \o " actions"
+
+Busy(refs, self, hook) ==
+    Queued(hook) \in DOMAIN RefsOf(refs, self) /\ RefsOf(refs, self)[Queued(hook)].running
+
+ActionTask(hook, pending, previous, arg) ==
+    [name |-> hook, arg |-> <<previous, arg>>, action |-> TRUE, pending |-> pending]
+
+Keep(s, self, hook, entry) ==
+    [s EXCEPT !.refs = WriteRef(@, [to |-> self, hook |-> Queued(hook), arg |-> entry])]
+
+StartAction(b, u) ==
+    IF ~Assert(ReactMajor >= 19,
+               "DispatchAction needs ReactMajor = 19: React 18 has no useActionState")
+       \/ ~Alive(b.s.tree, u.to) THEN b
+    ELSE LET mine == RefsOf(b.s.refs, u.to)
+             there == Queued(u.hook) \in DOMAIN mine
+             last == IF there THEN mine[Queued(u.hook)].last
+                     ELSE b.s.tree[u.to.path].state[u.hook]
+         IN IF Busy(b.s.refs, u.to, u.hook)
+            THEN [b EXCEPT !.s = Keep(@, u.to, u.hook,
+                    [mine[Queued(u.hook)] EXCEPT !.waiting = Append(@, u.arg[2])])]
+            ELSE [s |-> Keep(b.s, u.to, u.hook,
+                            [running |-> TRUE, last |-> last, waiting |-> <<>>]),
+                  updates |-> Append(b.updates, Set(u.to, u.arg[1], TRUE)),
+                  tasks |-> Append(b.tasks,
+                                   ActionTask(u.hook, u.arg[1], last, u.arg[2]))]
+
+\* An action of useActionState returned: its Set is the next state.
+FinishAction(s, task, result) ==
+    LET self == task.ctx.self
+        hook == task.name
+        mine == SelectSeq(result.updates, LAMBDA u : u.hook = hook /\ u.fn = "set")
+        next == IF mine = <<>> THEN task.arg[1] ELSE mine[Len(mine)].arg
+        others == SelectSeq(result.updates, LAMBDA u : u.hook # hook \/ u.fn # "set")
+        entry == RefsOf(s.refs, self)[Queued(hook)]
+    IN IF entry.waiting # <<>>
+       THEN [s |-> Keep(s, self, hook,
+                        [running |-> TRUE, last |-> next, waiting |-> Tail(entry.waiting)]),
+             result |-> [result EXCEPT !.updates = others,
+                 !.tasks = Append(@, ActionTask(hook, task.pending, next, Head(entry.waiting)))]]
+       ELSE [s |-> Keep(s, self, hook,
+                        [running |-> FALSE, last |-> next, waiting |-> <<>>]),
+             result |-> [result EXCEPT !.updates = others \o
+                 <<Transition(Set(self, hook, next)),
+                   Transition(Set(self, task.pending, FALSE))>>]]
 
 \* Do, with the instance's refs as they are now.
 Call(s, type, action, ctx) ==
@@ -198,14 +252,20 @@ Notify(t, world) ==
 \* What a Result does to the state s = [tree, world, tasks, refs, log].
 \* A ref outlives its instance: a late task can still read it.
 Absorb(s, result, type, ctx, lane) ==
-    LET queued == EnqueueAll(s.tree, SelectSeq(result.updates, LAMBDA u : u.fn # "$ref"), lane)
-    IN [s EXCEPT !.world = result.world,
-              !.tree = IF result.world = s.world THEN queued ELSE Notify(queued, result.world),
-              !.refs = FoldSeq(WriteRef, @, SelectSeq(result.updates, LAMBDA u : u.fn = "$ref")),
-              !.tasks = SelectSeq(@, LAMBDA t :
-                            ~(/\ t.ctx.self = ctx.self
-                              /\ Task(t.name, t.arg) \in result.cancel))
-                        \o Tasks(ctx, type, result.tasks)]
+    LET dispatched == SelectSeq(result.updates, LAMBDA u : u.fn = "$action")
+        d == FoldSeq(StartAction, [s |-> s, updates |-> <<>>, tasks |-> <<>>], dispatched)
+        plain == SelectSeq(result.updates, LAMBDA u : u.fn \notin {"$ref", "$action"})
+        queued == EnqueueAll(d.s.tree, plain \o d.updates, lane)
+    IN [d.s EXCEPT
+            !.world = result.world,
+            !.tree = IF result.world = s.world THEN queued ELSE Notify(queued, result.world),
+            !.refs = FoldSeq(WriteRef, @,
+                             SelectSeq(result.updates, LAMBDA u : u.fn = "$ref")),
+            !.tasks = SelectSeq(@, LAMBDA t :
+                          ~(/\ t.ctx.self = ctx.self
+                            /\ [name |-> t.name, arg |-> t.arg, action |-> t.action,
+                                 pending |-> t.pending] \in result.cancel))
+                      \o Tasks(ctx, type, result.tasks \o d.tasks)]
 
 Phase(op) ==
     CASE IsRef(op) /\ op.run = "setup" -> "R+"
