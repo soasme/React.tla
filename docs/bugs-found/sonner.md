@@ -71,9 +71,10 @@ one delay fire in order; a timer waits for React), [#76](https://github.com/soas
 | `NotHeldOpenByNobody` | when no pointer is over the toasts and none has focus, the stack is not expanded |
 | `NotInteractingAfterRelease` | once the pointer is released, the Toaster is not interacting |
 
-The last three are checked at rest (`Quiescent`). Each invariant was shown able to fail:
-five fail on the real bugs below, `HeightsMatchToasts` fails when the effects that add a
-toast's height are removed from the model, and `TimerRunsWhenIdle` fails when the timer
+All are checked at rest (`Quiescent`); the first three also wait until no publication, frame
+callback or exit timeout of the store is in flight (`Settled`). Each invariant was shown able to fail:
+six fail on the real bugs below, `HeightsMatchToasts` also fails when the effects that add a
+toast's height are removed from the model, and `TimerRunsWhenIdle` also fails when the timer
 effect no longer starts the timer.
 
 ## Bugs
@@ -88,7 +89,7 @@ and without `STRICT=1`.
 ### 1. `toast(id)` right after a dismissal is removed by the dismissal's last frame · low
 
 *Invariants:* `LastCallWins` and `StoreMatchesScreen`. *Scenarios:* `frames`, `dismissall`.
-*Source:* `state.ts` `dismiss` (lines 142 to 168) and `index.tsx:670` (the Toaster's own
+*Source:* `state.ts` `dismiss` (lines 142 to 168) and `index.tsx:671` (the Toaster's own
 `requestAnimationFrame`).
 
 Steps (19 states), `toast.dismiss('x')`: the store schedules a frame; the frame runs and tells the Toaster, which

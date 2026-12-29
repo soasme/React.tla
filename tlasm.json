@@ -134,6 +134,13 @@
     },
     {
       "spec": "examples/react-transition-group/TransitionGroup.tla"
+    },
+    {
+      "spec": "examples/sonner/Sonner.tla",
+      "result": "safety failure"
+    },
+    {
+      "spec": "examples/sonner/SonnerHolds.tla"
     }
   ]
 }
