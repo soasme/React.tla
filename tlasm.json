@@ -17,6 +17,13 @@
       "spec": "tests/models/Toggle.tla"
     },
     {
+      "spec": "tests/models/Tearing.tla",
+      "result": "safety failure"
+    },
+    {
+      "spec": "tests/models/TearingFixed.tla"
+    },
+    {
       "spec": "examples/StaleSearch.tla",
       "result": "safety failure"
     },

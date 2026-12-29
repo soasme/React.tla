@@ -59,8 +59,8 @@ LOCAL State(t, w, ts, l) ==
 LOCAL PendingLane(t, lane) ==
     \E p \in DOMAIN t : ~t[p].hidden /\ \E n \in DOMAIN t[p].q : t[p].q[n].lane = lane
 
-\* Commit the walk `walk` of a render of `lanes`.
-LOCAL Commit(walk, lanes) ==
+\* Commit the walk `walk` of a render of `lanes`, with the world w.
+LOCAL Commit(walk, lanes, w) ==
     LET new == walk.nodes
         ops(kind) == (IF status = "new" THEN <<>> ELSE Committer!Cleanups(tree, new, RootPath, kind))
         layout == ops("layout") \o Committer!Setups(new, RootPath, "layout")
@@ -68,7 +68,7 @@ LOCAL Commit(walk, lanes) ==
                  \o (IF StrictMode THEN Committer!StrictOps(tree, new) ELSE <<>>)
                  \o (IF walk.pre = <<>> THEN <<>>
                      ELSE <<[run |-> "renders", log |-> walk.pre]>>)
-        s == Committer!RunOps(State(new, world, tasks, Log(walk.log)), layout, "sync")
+        s == Committer!RunOps(State(new, w, tasks, Log(walk.log)), layout, "sync")
     IN /\ tree' = Committer!Settle(s.tree)
        /\ world' = s.world
        /\ tasks' = s.tasks
@@ -81,13 +81,15 @@ LOCAL Commit(walk, lanes) ==
        /\ blocked' = FALSE
        /\ status' = "mounted"
 
+LOCAL Clean(lanes) == Renderer!RenderTree(RootElement, lanes, world, Renderer!NoCut)
+
 LOCAL DoRender(lanes) ==
-    LET walk == Renderer!RenderTree(RootElement, lanes)
+    LET walk == Clean(lanes)
     IN IF walk.abort
        THEN /\ blocked' = TRUE
             /\ log' = Log(walk.log)
             /\ UNCHANGED <<tree, gens, world, tasks, refs, passive, flushNow, status>>
-       ELSE Commit(walk, lanes)
+       ELSE Commit(walk, lanes, world)
 
 LOCAL FlushPassive ==
     /\ passive # <<>>
@@ -129,7 +131,7 @@ LOCAL CanRetry ==
     /\ \E p \in DOMAIN tree :
           /\ tree[p].showing = "fallback"
           /\ ~tree[p].hidden
-          /\ Renderer!RenderTree(RootElement, {}).nodes[p].showing = "content"
+          /\ Clean({}).nodes[p].showing = "content"
 
 LOCAL Retry == CanRetry /\ DoRender({})
 
@@ -141,6 +143,43 @@ Internal ==
     \/ IF passive # <<>> /\ (flushNow \/ PendingLane(tree, "sync"))
        THEN FlushPassive
        ELSE FlushPassive \/ RenderPending \/ Retry
+
+(* A transition's render yields between components, and the world can      *)
+(* change then: `result` is what happens, after the render of a component  *)
+(* whose node (its type and key) `At` accepts. If someone hears of it, the render is given up  *)
+(* for the urgent one. If not, what renders later reads the new world, so  *)
+(* that the screen can tear; useSyncExternalStore notices and React        *)
+(* renders everything again at once. Not inside Suspense.                  *)
+Tear(result, At(_)) ==
+    /\ status = "mounted"
+    /\ passive = <<>>
+    /\ ~PendingLane(tree, "sync") /\ ~PendingLane(tree, "default")
+    /\ PendingLane(tree, "transition")
+    /\ ~blocked
+    /\ result.world # world
+    /\ LET clean == Clean({"transition"})
+           heard == Committer!Absorb(State(tree, world, tasks, log), result, "",
+                                     [self |-> [path |-> <<>>, gen |-> 0]], "default").tree
+       IN /\ ~clean.abort
+          /\ \E n \in DOMAIN clean.order :
+                LET at == clean.order[n]
+                    cut == [at |-> at, world |-> result.world]
+                    walk == Renderer!RenderTree(RootElement, {"transition"}, world, cut)
+                    redo == Renderer!RenderTree(RootElement, {"transition"},
+                                                result.world, Renderer!NoCut)
+                    stale == \E p \in DOMAIN walk.nodes :
+                                 Committer!Stale(walk.nodes[p], result.world)
+                IN /\ n < Len(clean.order)
+                   /\ At(clean.nodes[at])
+                   /\ IF heard # tree
+                      THEN /\ tree' = heard
+                           /\ world' = result.world
+                           /\ log' = Log(SubSeq(walk.log, 1, walk.mark))
+                           /\ UNCHANGED <<gens, tasks, refs, passive, flushNow,
+                                          blocked, status>>
+                      ELSE Commit(IF stale THEN [redo EXCEPT !.log = walk.log \o @]
+                                  ELSE walk,
+                                  {"transition"}, result.world)
 
 ----------------------------------------------------------------------------
 (* What happens outside React: it waits while React has synchronous work.  *)
@@ -189,7 +228,9 @@ External ==
     /\ ~Urgent
     /\ \E result \in Env(world) :
           /\ world' = result.world
-          /\ tree' = Committer!EnqueueAll(tree, result.updates, "default")
+          /\ tree' = Committer!Notify(
+                          Committer!EnqueueAll(tree, result.updates, "default"),
+                          result.world)
     /\ blocked' = FALSE
     /\ UNCHANGED <<gens, tasks, refs, passive, flushNow, status, log>>
 
@@ -229,6 +270,7 @@ Next ==
     \/ \E p \in DOMAIN tree : \E e \in tree[p].events : Dispatch(p, e)
     \/ \E n \in DOMAIN tasks : FinishTask(n)
     \/ External
+    \/ \E result \in Env(world) : Tear(result, LAMBDA p : TRUE)
 
 Spec == Init /\ [][Next]_vars /\ WF_vars(Internal)
 

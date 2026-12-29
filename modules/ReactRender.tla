@@ -8,7 +8,7 @@ EXTENDS ReactElements, TLC
 CONSTANTS ReactMajor, StrictMode, Trace,
           Render(_, _, _, _), InitState(_, _), Apply(_, _, _)
 
-VARIABLES tree, gens, world
+VARIABLES tree, gens
 
 Queue == INSTANCE ReactQueue
 
@@ -48,8 +48,20 @@ NewNode(element, gen) ==
 (* The walk carries: the new nodes, the mount counts, what was rendered,   *)
 (* whether something suspended or the whole render has to be dropped, and  *)
 (* what React 19 renders after the commit (prerender).                     *)
-EmptyWalk == [nodes |-> EmptyFn, gens |-> gens, log |-> <<>>, pre |-> <<>>,
-              susp |-> FALSE, abort |-> FALSE, env |-> EmptyFn]
+(* world is what the render reads. With a cut, the world changes after the *)
+(* component at cut.at rendered; order lists what rendered, and mark is    *)
+(* how long the log was at the cut.                                        *)
+EmptyWalk(world, cut) ==
+    [nodes |-> EmptyFn, gens |-> gens, log |-> <<>>, pre |-> <<>>,
+     susp |-> FALSE, abort |-> FALSE, env |-> EmptyFn,
+     world |-> world, cut |-> cut, order |-> <<>>, mark |-> 0]
+
+NoCut == [at |-> <<>>]
+
+Done(acc, path) ==
+    LET a == [acc EXCEPT !.order = Append(@, path)]
+    IN IF path # a.cut.at THEN a
+       ELSE [a EXCEPT !.world = a.cut.world, !.mark = Len(a.log)]
 
 Rendered(element) == [e |-> "render", c |-> element.type, k |-> element.key]
 
@@ -59,7 +71,7 @@ Owned(element, owner) ==
     LET all(es) == [i \in DOMAIN es |-> Owned(es[i], owner)]
         below == [element EXCEPT !.children = all(@), !.fallback = all(@)]
     IN IF element.type # "$host" THEN below
-       ELSE IF Assert(ReactMajor >= 19 \/ element.props.ref.ref # "cleanup",
+       ELSE IF Assert(ReactMajor >= 19 \/ element.props.ref.tag # "ref+cleanup",
                       "RefCallbackWithCleanup needs ReactMajor = 19: React 18 ignores the cleanup a ref callback returns")
             THEN [below EXCEPT !.props = [ref |-> @.ref] @@ owner]
             ELSE below
@@ -69,7 +81,7 @@ Effects(old, effects, ctx) ==
     [n \in 1..Len(effects) |->
         LET e == effects[n]
             run == old.fresh \/ e.always \/ e.deps # old.fx[n].deps
-        IN [kind |-> e.kind, ref |-> e.ref, id |-> e.id, deps |-> e.deps, go |-> run,
+        IN [kind |-> e.kind, tag |-> e.tag, id |-> e.id, deps |-> e.deps, go |-> run,
             ctx |-> IF run THEN ctx ELSE old.fx[n].ctx,
             old |-> IF old.fresh THEN ctx ELSE old.fx[n].ctx,
             oldDeps |-> IF old.fresh THEN e.deps ELSE old.fx[n].deps]]
@@ -81,11 +93,15 @@ Quiet(fx) == [n \in DOMAIN fx |-> [fx[n] EXCEPT !.go = FALSE]]
 (* run is which memos were computed.                                       *)
 Read(env, h) == IF h.context \in DOMAIN env THEN env[h.context] ELSE h.default
 
-RECURSIVE Derive(_, _, _, _, _)
-Derive(hooks, props, old, env, acc) ==
+RECURSIVE Derive(_, _, _, _, _, _)
+Derive(hooks, props, old, env, world, acc) ==
     IF hooks = <<>> THEN acc
+    ELSE IF Head(hooks).kind = "store" THEN
+        Derive(Tail(hooks), props, old, env, world,
+            [acc EXCEPT !.state =
+                (Head(hooks).name :> Apply(Head(hooks).name, world, props)) @@ @])
     ELSE IF Head(hooks).kind = "context" THEN
-        Derive(Tail(hooks), props, old, env,
+        Derive(Tail(hooks), props, old, env, world,
             [acc EXCEPT !.state = (Head(hooks).name :> Read(env, Head(hooks))) @@ @])
     ELSE LET h == Head(hooks)
              deps == [i \in 1..Len(h.deps) |->
@@ -93,7 +109,7 @@ Derive(hooks, props, old, env, acc) ==
                         ELSE props[h.deps[i]]]
              run == old.fresh \/ deps # old.deps[h.name]
              value == IF run THEN Apply(h.name, acc.state, props) ELSE old.state[h.name]
-         IN Derive(Tail(hooks), props, old, env,
+         IN Derive(Tail(hooks), props, old, env, world,
                 [state |-> (h.name :> value) @@ acc.state,
                  deps |-> (h.name :> deps) @@ acc.deps,
                  run |-> IF run THEN Append(acc.run, h.name) ELSE acc.run])
@@ -162,14 +178,24 @@ Component(acc, path, element, forced, lanes, stop) ==
         provided == ~mount /\ \E i \in DOMAIN hooks :
                         /\ hooks[i].kind = "context"
                         /\ Read(acc.env, hooks[i]) # old.state[hooks[i].name]
-        need == \/ mount \/ changed \/ provided \/ element.props # old.el.props
+        torn == ~mount /\ \E i \in DOMAIN hooks :
+                    /\ hooks[i].kind = "store"
+                    /\ Apply(hooks[i].name, acc.world, element.props) # old.state[hooks[i].name]
+        need == \/ mount \/ changed \/ provided \/ torn \/ element.props # old.el.props
                 \/ forced /\ ~element.memo
-        derived == Derive(hooks, element.props, old, acc.env,
+        derived == Derive(hooks, element.props, old, acc.env, acc.world,
                           [state |-> P.state, deps |-> EmptyFn, run |-> <<>>])
         state == IF need THEN derived.state ELSE P.state @@ old.state
         self == [path |-> path, gen |-> gen]
         ctx == [self |-> self, props |-> element.props, state |-> state]
-        rendered == Render(element.type, element.props, state, world)
+        rendered == Render(element.type, element.props, state, acc.world)
+        \* React's own effect for each external store comes before the others.
+        stores == SelectSeq(hooks, LAMBDA h : h.kind = "store")
+        subscriptions == [i \in DOMAIN stores |->
+            [PassiveEffect(stores[i].name,
+                [j \in DOMAIN stores[i].deps |->
+                    IF stores[i].deps[j] \in DOMAIN state THEN state[stores[i].deps[j]]
+                    ELSE element.props[stores[i].deps[j]]]) EXCEPT !.tag = "store"]]
         owner == [owner |-> element.type, key |-> element.key, ctx |-> ctx]
         out == [rendered EXCEPT !.children =
                     [i \in DOMAIN @ |-> Owned(@[i], owner)]]
@@ -187,16 +213,18 @@ Component(acc, path, element, forced, lanes, stop) ==
                         [i \in DOMAIN derived.run |->
                             [e |-> "memo", c |-> element.type, k |-> element.key,
                              id |-> derived.run[i]]]]
-           ELSE LET below == Children(RenderLog(started, element, derived.run), path, out.children,
+           ELSE LET below == Children(Done(RenderLog(started, element, derived.run), path),
+                                      path, out.children,
                                       TRUE, lanes, 1, stop)
                     done == [node EXCEPT
-                                !.fx = Effects(old, out.effects, ctx),
+                                !.fx = Effects(old, subscriptions \o out.effects, ctx),
                                 !.events = out.events,
                                 !.alt = IF changed THEN TRUE ELSE @,
                                 !.kids = ChildPaths(below, path, out.children, 1)]
                 IN [below EXCEPT !.nodes = Put(@, path, done)]
        ELSE LET \* An update that left the state as it was: render, then stop.
-                seen == IF P.processed THEN RenderLog(started, element, <<>>) ELSE started
+                seen == IF P.processed THEN Done(RenderLog(started, element, <<>>), path)
+                        ELSE started
                 below == FoldSeq(LAMBDA a, c : Bail(a, c, lanes, stop), seen, old.kids)
                 done == [node EXCEPT
                             !.fx = Quiet(@),
@@ -291,5 +319,6 @@ Walk(acc, path, element, forced, lanes, stop) ==
       [] element.type = "$host" -> DomNode(acc, path, element, forced, lanes, stop)
       [] OTHER -> Component(acc, path, element, forced, lanes, stop)
 
-RenderTree(root, lanes) == Walk(EmptyWalk, Root, root, FALSE, lanes, FALSE)
+RenderTree(root, lanes, world, cut) ==
+    Walk(EmptyWalk(world, cut), Root, root, FALSE, lanes, FALSE)
 =============================================================================

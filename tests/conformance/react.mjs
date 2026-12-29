@@ -38,6 +38,23 @@ function resource(name) {
 
 const value = (props, state, name) => (name in state ? state[name] : props[name]);
 
+// The external stores, their listeners, and the change a render is to make.
+let stores, listeners, tear;
+const setStore = (name, v) => {
+  stores[name] = v;
+  for (const listener of [...listeners]) listener();
+};
+
+// Outlast the scheduler's slice, so that React yields after this component
+// and the store changes before the next one renders.
+function tearAfter(c, k) {
+  if (!tear || tear.after[0] !== c || tear.after[1] !== k) return;
+  const { store } = tear;
+  tear = null;
+  setImmediate(() => setStore(...store));
+  for (const end = Date.now() + 10; Date.now() < end;);
+}
+
 const reducers = {
   add: (old, n) => old + n,
   // Returns the same state for an action it does not take.
@@ -51,6 +68,7 @@ function act(actions, ctx, lane) {
     else if (kind === 'mul') ctx.set[hook]((old) => old * n);
     else if (kind === 'setref') ctx.refs[hook] = n;
     else if (kind === 'fromref') ctx.set[hook](ctx.refs[n] ?? 0);
+    else if (kind === 'store') setStore(hook, n);
     else if (kind === 'dispatch') ctx.set[hook](n);
     else if (kind === 'from') ctx.set[hook](value(ctx.props, ctx.state, hook) + n);
     else if (kind === 'transition') React.startTransition(() => act(hook, ctx, 'transition'));
@@ -135,6 +153,19 @@ function component(name) {
       ctx.callbacks[id] = deps ? kept : ref;
     }
     for (const [field, context] of c.uses ?? []) state[field] = React.useContext(contexts[context]);
+    // useSyncExternalStore: [field, store, deps of subscribe].
+    for (const [field, store, names] of c.stores ?? []) {
+      const deps = names.map((n) => value(props, state, n));
+      const subscribe = React.useCallback((listener) => {
+        note({ e: 'P+', c: name, k: __key, id: field, d: deps });
+        listeners.add(listener);
+        return () => {
+          note({ e: 'P-', c: name, k: __key, id: field, d: deps });
+          listeners.delete(listener);
+        };
+      }, deps);
+      state[field] = React.useSyncExternalStore(subscribe, () => stores[store]);
+    }
     // useMemo: the sum of the values named, computed again when a dep changes.
     for (const [memo, deps, sum] of c.memos ?? []) {
       state[memo] = React.useMemo(() => {
@@ -156,11 +187,14 @@ function component(name) {
         };
       }, deps);
     }
+    // reads: [field, store], read while rendering.
+    const read = Object.fromEntries((c.reads ?? []).map(([field, store]) => [field, stores[store]]));
+    tearAfter(name, __key);
     const list = c.by && value(props, state, c.by) === 1 ? c.alt : c.children ?? [];
     return h('x-c', { 'data-c': name, 'data-k': __key, 'data-s': JSON.stringify(state) },
       ...(c.events ?? []).map(([event, actions]) =>
         h('x-on', { key: `on:${event}`, 'data-ev': event, onClick: () => act(actions, ctx) })),
-      h(React.Fragment, { key: 'children' }, ...list.map((d, i) => toElement(d, ctx, i))));
+      h(React.Fragment, { key: 'children' }, ...list.map((d, i) => toElement(d, { ...ctx, state: { ...state, ...read } }, i))));
   };
 }
 
@@ -183,6 +217,9 @@ async function run(choices) {
   log = [];
   tasks = [];
   resources = new Map();
+  stores = { ...scenario.stores };
+  listeners = new Set();
+  tear = null;
   const widths = [];
   const container = document.body.appendChild(document.createElement('div'));
   const root = createRoot(container);
@@ -212,6 +249,7 @@ async function run(choices) {
   for (const step of scenario.steps) {
     screens.push(shown(container));
     // Each step is one macrotask.
+    tear = step.tear ?? null;
     const possible = await new Promise((done) =>
       setTimeout(() => done((step.now ?? [step]).every(perform)), 0));
     if (!possible) return null;

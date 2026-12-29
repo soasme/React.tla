@@ -12,9 +12,11 @@ EXTENDS Integers, Sequences
 
 CONSTANT Apply(_, _, _)
 
+\* "$force" only makes the component render: an external store changed.
 ApplyUpdate(state, u) ==
-    [state EXCEPT ![u.hook] =
-        IF u.fn = "set" THEN u.arg ELSE Apply(u.fn, @, u.arg)]
+    IF u.fn = "$force" THEN state
+    ELSE [state EXCEPT ![u.hook] =
+              IF u.fn = "set" THEN u.arg ELSE Apply(u.fn, @, u.arg)]
 
 (* A queued update is an update with a lane: "sync", "default",           *)
 (* "transition", or "done" for one that an earlier render applied.        *)

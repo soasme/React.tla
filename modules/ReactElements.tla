@@ -43,7 +43,7 @@ Suspend == [suspend |-> TRUE, children |-> <<>>, effects |-> <<>>, events |-> {}
 (* Effects. deps is the dependency array as a sequence: <<>> runs on mount *)
 (* only. The order in the sequence is the order of the hooks.              *)
 LayoutEffect(id, deps) ==
-    [kind |-> "layout", id |-> id, deps |-> deps, always |-> FALSE, ref |-> ""]
+    [kind |-> "layout", id |-> id, deps |-> deps, always |-> FALSE, tag |-> ""]
 PassiveEffect(id, deps) == [LayoutEffect(id, deps) EXCEPT !.kind = "passive"]
 \* An effect with no dependency array runs after every render.
 EveryRender(effect) == [effect EXCEPT !.always = TRUE]
@@ -52,10 +52,10 @@ EveryRender(effect) == [effect EXCEPT !.always = TRUE]
 (* effect does: Do gets <<"setup", id>> for the call with the element and  *)
 (* <<"cleanup", id>> for the call with null. deps are those of its         *)
 (* useCallback; wrap it in EveryRender for a function written inline.      *)
-RefCallback(id, deps) == [LayoutEffect(id, deps) EXCEPT !.ref = "null"]
+RefCallback(id, deps) == [LayoutEffect(id, deps) EXCEPT !.tag = "ref"]
 \* One that returns a cleanup, which <<"cleanup", id>> then stands for.
 \* React 19 only: ReactMajor = 18 fails the check.
-RefCallbackWithCleanup(id, deps) == [RefCallback(id, deps) EXCEPT !.ref = "cleanup"]
+RefCallbackWithCleanup(id, deps) == [RefCallback(id, deps) EXCEPT !.tag = "ref+cleanup"]
 
 \* <Context.Provider value={value}>{children}</Context.Provider>
 Provider(context, value, children) ==
@@ -114,6 +114,12 @@ UseMemo(name, deps) == [kind |-> "memo", name |-> name, deps |-> deps]
 \* useContext(context), where createContext(default) made the context.
 UseContext(name, context, default) ==
     [kind |-> "context", name |-> name, context |-> context, default |-> default]
+
+\* useSyncExternalStore. getSnapshot is Apply(name, world, props), and deps,
+\* as for UseMemo, are those of the useCallback around subscribe. React
+\* subscribes by itself: Do is not called, and a change of the world that
+\* gives another snapshot renders the component at once.
+UseSyncExternalStore(name, deps) == [kind |-> "store", name |-> name, deps |-> deps]
 
 ----------------------------------------------------------------------------
 (* What an effect, a cleanup or a handler does, returned by Do. *)
