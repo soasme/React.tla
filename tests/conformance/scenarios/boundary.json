@@ -1,0 +1,34 @@
+{
+  "about": "A render error: the retry, the fallback, componentDidCatch, the failed subtree's cleanups, and a reset.",
+  "root": "App",
+  "components": {
+    "App": {
+      "state": {"x": 0},
+      "events": [["throw", [["set", "x", 1]]], ["fix", [["set", "x", 0]]]],
+      "children": [{"type": "Box", "props": [["x", "x"]]}]
+    },
+    "Box": {
+      "class": {"catch": ["e", 1], "didCatch": [["add", "c", 1]], "didMount": [], "didUpdate": ["e", []], "willUnmount": []},
+      "state": {"e": 0, "c": 0},
+      "events": [["reset", [["set", "e", 0]]]],
+      "by": "e",
+      "alt": [{"type": "Side", "key": "f"}],
+      "children": [{"type": "Side", "key": "a"}, {"type": "Bad", "props": [["x", "x"]]}, {"type": "Side", "key": "b"}]
+    },
+    "Bad": {
+      "state": {"t": 0},
+      "throws": ["t", 1],
+      "events": [["break", [["set", "t", 1]]]],
+      "effects": [{"id": "l", "kind": "layout", "deps": []}, {"id": "p", "kind": "passive", "deps": []}]
+    },
+    "Side": {
+      "effects": [{"id": "l", "kind": "layout", "deps": []}, {"id": "p", "kind": "passive", "deps": []}]
+    }
+  },
+  "steps": [
+    {"event": ["Bad", "", "break"]},
+    {"event": ["Box", "", "reset"]},
+    {"event": ["App", "", "throw"]},
+    {"event": ["App", "", "fix"]}
+  ]
+}

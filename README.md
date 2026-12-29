@@ -303,12 +303,22 @@ is React 19 only, and the check fails with a message under `ReactMajor = 18`.
 `InitState` returns `this.state` as `ClassState(state, methods)`, where
 `methods` names the ones the class defines: `"getDerivedStateFromProps"`,
 `"shouldComponentUpdate"`, `"componentDidMount"`, `"componentDidUpdate"` and
-`"componentWillUnmount"`. `this.setState` is `Set` and `Update`, one for each
+`"componentWillUnmount"`. An error boundary also has
+`"getDerivedStateFromError"`, and may have `"componentDidCatch"`. `this.setState` is `Set` and `Update`, one for each
 field. `Do` gets `<<"componentDidMount">>`,
 `<<"componentDidUpdate", prevProps, prevState>>` or
 `<<"componentWillUnmount">>`, with `this.props` and `this.state` in `ctx`. The
 other two methods go through `Apply`, as
 [`ReactElements.tla`](modules/ReactElements.tla) shows.
+
+### Errors
+
+A render that returns `Throw` is a component that throws. The nearest class with
+`"getDerivedStateFromError"` above it shows its fallback, after React has tried
+the whole render once more. With no such class, the whole tree is removed. A
+render that throws is not in the log: development React 18 calls the component
+twice and production once. Errors thrown by effects, lifecycle methods and
+handlers are not modelled.
 
 ### Actions
 
@@ -357,6 +367,7 @@ component that remounts or refetches for ever needs
 * `useTransition`: `isPending` is a field of `InitState` that starts `FALSE`.
 * Class components: `setState`, the lifecycle methods for mount, update and
   unmount, `getDerivedStateFromProps` and `shouldComponentUpdate`.
+* Error boundaries: errors thrown while rendering.
 * Actions: async transitions, `useOptimistic` and `useActionState`.
 * `useDeferredValue`: the lag, the catch-up render and React 19's initial value.
 * `useSyncExternalStore`, and tearing while a transition renders.
@@ -367,7 +378,7 @@ together with a pending default one, pre-renders siblings after showing a
 fallback, and replays StrictMode effects in another order and on content that
 Suspense shows again.
 
-Not modelled: error boundaries and server rendering. Of class components,
+Not modelled: server rendering. Of class components,
 `forceUpdate`, the callback of `setState`, `getSnapshotBeforeUpdate`,
 `contextType`, `PureComponent` and refs to an instance are not modelled. The world does not change while React renders inside a Suspense
 boundary or retries one. A store that changes and changes back within one

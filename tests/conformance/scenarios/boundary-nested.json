@@ -1,0 +1,150 @@
+{
+  "about": "A fallback that throws too goes to the boundary above; a sibling of the boundaries is left alone.",
+  "root": "App",
+  "components": {
+    "App": {
+      "children": [
+        {
+          "type": "Outer"
+        }
+      ]
+    },
+    "Outer": {
+      "class": {
+        "catch": [
+          "e",
+          1
+        ],
+        "didCatch": [
+          [
+            "add",
+            "c",
+            1
+          ]
+        ]
+      },
+      "state": {
+        "e": 0,
+        "c": 0
+      },
+      "by": "e",
+      "alt": [
+        {
+          "type": "Side",
+          "key": "o"
+        }
+      ],
+      "children": [
+        {
+          "type": "Side",
+          "key": "a"
+        },
+        {
+          "type": "Inner"
+        }
+      ]
+    },
+    "Inner": {
+      "class": {
+        "catch": [
+          "e",
+          1
+        ],
+        "didCatch": [
+          [
+            "add",
+            "c",
+            1
+          ]
+        ],
+        "willUnmount": []
+      },
+      "state": {
+        "e": 0,
+        "c": 0
+      },
+      "by": "e",
+      "alt": [
+        {
+          "type": "Bad",
+          "key": "f",
+          "props": [
+            [
+              "e",
+              "e"
+            ]
+          ]
+        }
+      ],
+      "children": [
+        {
+          "type": "Bad",
+          "key": "b"
+        }
+      ]
+    },
+    "Bad": {
+      "state": {
+        "t": 0
+      },
+      "throws": [
+        "t",
+        1
+      ],
+      "events": [
+        [
+          "break",
+          [
+            [
+              "set",
+              "t",
+              1
+            ]
+          ]
+        ]
+      ],
+      "effects": [
+        {
+          "id": "l",
+          "kind": "layout",
+          "deps": []
+        },
+        {
+          "id": "p",
+          "kind": "passive",
+          "deps": []
+        }
+      ]
+    },
+    "Side": {
+      "effects": [
+        {
+          "id": "l",
+          "kind": "layout",
+          "deps": []
+        },
+        {
+          "id": "p",
+          "kind": "passive",
+          "deps": []
+        }
+      ]
+    }
+  },
+  "steps": [
+    {
+      "event": [
+        "Bad",
+        "b",
+        "break"
+      ]
+    },
+    {
+      "event": [
+        "Bad",
+        "f",
+        "break"
+      ]
+    }
+  ]
+}

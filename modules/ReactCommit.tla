@@ -76,7 +76,7 @@ Cleanups(old, new, path, kind) ==
         mine == IF node.hidden THEN <<>>
                 ELSE FxOps(path, node, kind, "cleanup",
                            \* componentWillUnmount does not run for an update.
-                           LAMBDA f : /\ known /\ f.go /\ f.tag # "class"
+                           LAMBDA f : /\ known /\ f.go /\ f.tag \notin {"class", "catch"}
                                       /\ ~(node.reattach /\ kind = "layout"),
                            LAMBDA f : f.old, LAMBDA f : f.oldDeps)
     IN deleted \o hidden \o below \o mine
@@ -136,8 +136,16 @@ StrictOps(old, new) ==
     LET Ops(paths, kind, run) ==
             Concat([n \in 1..Len(paths) |->
                 FxOps(paths[n], new[paths[n]], kind, run,
-                      \* React 18 does not replay ref callbacks.
-                      LAMBDA f : ReactMajor >= 19 \/ ~IsRef(f),
+                      \* React 18 does not replay ref callbacks, nor a class
+                      \* without componentDidMount. Neither version replays
+                      \* componentDidCatch.
+                      LAMBDA f :
+                          /\ f.tag # "catch"
+                          /\ ReactMajor >= 19 \/ ~IsRef(f)
+                          /\ ReactMajor >= 19 \/ f.tag # "class"
+                             \/ "componentDidMount" \in
+                                   InitState(new[paths[n]].type,
+                                             new[paths[n]].el.props)["$class"],
                       LAMBDA f : f.ctx,
                       LAMBDA f : IF f.tag = "class" THEN <<>> ELSE f.deps)])
         Replay(roots) ==
@@ -296,7 +304,8 @@ Phase(op) ==
 
 \* The lifecycle method an operation on a class stands for, if it has it.
 RunClass(s, op, lane) ==
-    LET method == IF op.run = "cleanup" THEN "componentWillUnmount"
+    LET method == IF op.tag = "catch" THEN "componentDidCatch"
+                  ELSE IF op.run = "cleanup" THEN "componentWillUnmount"
                   ELSE IF op.deps = <<>> THEN "componentDidMount"
                   ELSE "componentDidUpdate"
         action == IF method = "componentDidUpdate" THEN <<method>> \o op.deps
@@ -308,7 +317,7 @@ RunClass(s, op, lane) ==
 
 RunOp(s, op, lane) ==
     IF op.run = "renders" THEN [s EXCEPT !.log = @ \o op.log]
-    ELSE IF op.tag = "class" THEN RunClass(s, op, lane)
+    ELSE IF op.tag \in {"class", "catch"} THEN RunClass(s, op, lane)
     ELSE LET result == IF op.tag = "store" THEN Nothing(s.world)
                        ELSE Call(s, op.type, <<op.run, op.id>>, op.ctx)
              entry == [e |-> Phase(op), c |-> op.type, k |-> op.key, id |-> op.id,
@@ -321,8 +330,8 @@ RunOps(s, ops, lane) == FoldSeq(LAMBDA a, op : RunOp(a, op, lane), s, ops)
 Settle(t) ==
     [p \in DOMAIN t |->
         [t[p] EXCEPT !.reattach = FALSE, !.fresh = FALSE,
-            !.fx = [n \in DOMAIN t[p].fx |->
-                       LET f == t[p].fx[n]
+            !.fx = [n \in DOMAIN SelectSeq(t[p].fx, LAMBDA x : x.tag # "catch") |->
+                       LET f == SelectSeq(t[p].fx, LAMBDA x : x.tag # "catch")[n]
                            \* componentDidUpdate's arguments are used up.
                            deps == IF f.tag = "class" THEN <<>> ELSE f.deps
                        IN [f EXCEPT !.go = FALSE, !.old = f.ctx, !.deps = deps,

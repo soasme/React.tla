@@ -67,7 +67,9 @@ ScnInitState(c, props) ==
                    <<"skip", "shouldComponentUpdate">>,
                    <<"didMount", "componentDidMount">>,
                    <<"didUpdate", "componentDidUpdate">>,
-                   <<"willUnmount", "componentWillUnmount">>>>
+                   <<"willUnmount", "componentWillUnmount">>,
+                   <<"catch", "getDerivedStateFromError">>,
+                   <<"didCatch", "componentDidCatch">>>>
     IN IF Has(Type(c), "class")
        THEN ClassState(plain, {short[i][2] : i \in {j \in DOMAIN short :
                                                       Has(Type(c).class, short[j][1])}})
@@ -127,7 +129,10 @@ Suspends(c, props, state, w) ==
        /\ d.suspends.resource \notin w.ready
 
 ScnRender(c, props, state, w) ==
-    IF Suspends(c, props, state, w) THEN Suspend
+    IF /\ Has(Type(c), "throws")
+       /\ Value(props, state, Type(c).throws[1]) = Type(c).throws[2]
+    THEN Throw
+    ELSE IF Suspends(c, props, state, w) THEN Suspend
     ELSE LET d == Type(c)
              fx == Opt(d, "effects", <<>>)
              events == Opt(d, "events", <<>>)
@@ -195,9 +200,11 @@ ScnDo(c, action, ctx, w) ==
                 ELSE action[1]
         method(m) == CASE m = "componentDidMount" -> d.class.didMount
                        [] m = "componentWillUnmount" -> d.class.willUnmount
+                       [] m = "componentDidCatch" -> d.class.didCatch
         actions ==
             IF action[1] = "action" THEN <<>> ELSE
-            IF action[1] \in {"componentDidMount", "componentWillUnmount"}
+            IF action[1] \in {"componentDidMount", "componentWillUnmount",
+                              "componentDidCatch"}
             THEN method(action[1]) ELSE
             \* "didUpdate": [field, actions] runs them when the field changed.
             IF action[1] = "componentDidUpdate"
@@ -220,6 +227,9 @@ ScnApply(fn, value, arg) ==
     CASE fn = "getDerivedStateFromProps" ->
            LET f == Type(arg.type).class.derive
            IN [value EXCEPT ![f[1]] = arg.props[f[2]] + 100]
+      [] fn = "getDerivedStateFromError" ->
+           LET f == Type(arg.type).class.catch
+           IN [value EXCEPT ![f[1]] = f[2]]
       [] fn = "shouldComponentUpdate" ->
            LET f == Type(value.type).class.skip
            IN arg.state[f[1]] # f[2]

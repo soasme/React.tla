@@ -1,0 +1,76 @@
+{
+  "about": "An error nothing catches removes the whole tree.",
+  "root": "App",
+  "components": {
+    "App": {
+      "children": [
+        {
+          "type": "Side"
+        },
+        {
+          "type": "Bad"
+        },
+        {
+          "type": "Side",
+          "key": "b"
+        }
+      ],
+      "effects": [
+        {
+          "id": "l",
+          "kind": "layout",
+          "deps": []
+        },
+        {
+          "id": "p",
+          "kind": "passive",
+          "deps": []
+        }
+      ]
+    },
+    "Bad": {
+      "state": {
+        "t": 0
+      },
+      "throws": [
+        "t",
+        1
+      ],
+      "events": [
+        [
+          "break",
+          [
+            [
+              "set",
+              "t",
+              1
+            ]
+          ]
+        ]
+      ]
+    },
+    "Side": {
+      "effects": [
+        {
+          "id": "l",
+          "kind": "layout",
+          "deps": []
+        },
+        {
+          "id": "p",
+          "kind": "passive",
+          "deps": []
+        }
+      ]
+    }
+  },
+  "steps": [
+    {
+      "event": [
+        "Bad",
+        "",
+        "break"
+      ]
+    }
+  ]
+}

@@ -59,8 +59,28 @@ LOCAL State(t, w, ts, l) ==
 LOCAL PendingLane(t, lane) ==
     \E p \in DOMAIN t : ~t[p].hidden /\ \E n \in DOMAIN t[p].q : t[p].q[n].lane = lane
 
-\* Commit the walk `walk` of a render of `lanes`, with the world w.
+\* Nothing caught an error: React removes the whole tree.
+LOCAL Fail(walk, lanes, w, entries) ==
+    LET drop(kind) == IF status = "new" THEN <<>>
+                      ELSE Committer!Drop(tree, RootPath, kind)
+        s == Committer!RunOps(State(EmptyTree, w, tasks, Log(entries)),
+                              drop("layout"), "sync")
+    IN /\ tree' = EmptyTree
+       /\ world' = s.world
+       /\ tasks' = s.tasks
+       /\ refs' = s.refs
+       /\ log' = s.log
+       /\ gens' = walk.gens
+       /\ passive' = drop("passive")
+       /\ flushNow' = ("sync" \in lanes)
+       /\ blocked' = FALSE
+       /\ status' = "unmounted"
+
+\* React renders once more from the start when a component threw, before it
+\* gives in and commits.
 LOCAL Commit(walk, lanes, w) ==
+    LET entries == IF walk.errored THEN walk.log \o walk.log ELSE walk.log
+    IN IF walk.err THEN Fail(walk, lanes, w, entries) ELSE
     LET new == walk.nodes
         ops(kind) == (IF status = "new" THEN <<>> ELSE Committer!Cleanups(tree, new, RootPath, kind))
         layout == ops("layout") \o Committer!Setups(new, RootPath, "layout")
@@ -68,7 +88,7 @@ LOCAL Commit(walk, lanes, w) ==
                  \o (IF StrictMode THEN Committer!StrictOps(tree, new) ELSE <<>>)
                  \o (IF walk.pre = <<>> THEN <<>>
                      ELSE <<[run |-> "renders", log |-> walk.pre]>>)
-        s == Committer!RunOps(State(new, w, tasks, Log(walk.log)), layout, "sync")
+        s == Committer!RunOps(State(new, w, tasks, Log(entries)), layout, "sync")
     IN /\ tree' = Committer!Settle(s.tree)
        /\ world' = s.world
        /\ tasks' = s.tasks

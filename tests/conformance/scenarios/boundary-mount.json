@@ -1,0 +1,83 @@
+{
+  "about": "A component that throws as it mounts: the boundary is mounted with its fallback.",
+  "root": "App",
+  "components": {
+    "App": {
+      "children": [
+        {
+          "type": "Box"
+        }
+      ],
+      "effects": [
+        {
+          "id": "l",
+          "kind": "layout",
+          "deps": []
+        },
+        {
+          "id": "p",
+          "kind": "passive",
+          "deps": []
+        }
+      ]
+    },
+    "Box": {
+      "class": {
+        "catch": [
+          "e",
+          1
+        ],
+        "didCatch": [],
+        "didMount": [],
+        "willUnmount": []
+      },
+      "state": {
+        "e": 0
+      },
+      "by": "e",
+      "alt": [
+        {
+          "type": "Side",
+          "key": "f"
+        }
+      ],
+      "children": [
+        {
+          "type": "Side",
+          "key": "a"
+        },
+        {
+          "type": "Bad"
+        },
+        {
+          "type": "Side",
+          "key": "b"
+        }
+      ]
+    },
+    "Bad": {
+      "state": {
+        "t": 1
+      },
+      "throws": [
+        "t",
+        1
+      ]
+    },
+    "Side": {
+      "effects": [
+        {
+          "id": "l",
+          "kind": "layout",
+          "deps": []
+        },
+        {
+          "id": "p",
+          "kind": "passive",
+          "deps": []
+        }
+      ]
+    }
+  },
+  "steps": []
+}
