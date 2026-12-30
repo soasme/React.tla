@@ -27,6 +27,18 @@
       "spec": "tests/models/TearingFixed.tla"
     },
     {
+      "spec": "tests/models/BooleanState.tla"
+    },
+    {
+      "spec": "tests/models/TaskArgs.tla"
+    },
+    {
+      "spec": "tests/models/InstanceId.tla"
+    },
+    {
+      "spec": "tests/models/ClassField.tla"
+    },
+    {
       "spec": "examples/StaleSearch.tla",
       "result": "safety failure"
     },

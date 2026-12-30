@@ -93,10 +93,8 @@ Owned(element, owner) ==
     IN IF element.type = "$form" THEN [below EXCEPT !.props = @ @@ owner]
        ELSE IF "$ref" \in DOMAIN element.props
        THEN [below EXCEPT !.props =
-                [p \in (DOMAIN @ \ {"$ref"}) \cup {"ref"} |->
-                    IF p = "ref"
-                    THEN [self |-> owner.ctx.self, name |-> element.props["$ref"]]
-                    ELSE @[p]]]
+                ("ref" :> [self |-> owner.ctx.self, name |-> element.props["$ref"]])
+                @@ RestrictRecord(@, DOMAIN @ \ {"$ref"})]
        ELSE IF element.type # "$host" THEN below
        ELSE IF Assert(ReactMajor >= 19 \/ element.props.ref.tag # "ref+cleanup",
                       "RefCallbackWithCleanup needs ReactMajor = 19: React 18 ignores the cleanup a ref callback returns")
@@ -249,7 +247,7 @@ Component(acc, path, element, forced, lanes, stop) ==
         class == "$class" \in DOMAIN init
         methods == IF class THEN init["$class"] ELSE {}
         queued == IF declared \/ class
-                  THEN [h \in DOMAIN init \ {"$hooks", "$class"} |-> init[h]]
+                  THEN RestrictRecord(init, DOMAIN init \ {"$hooks", "$class"})
                   ELSE init
         old == IF mount THEN [blank EXCEPT !.state = queued, !.base = queued]
                ELSE tree[path]
@@ -328,9 +326,11 @@ Component(acc, path, element, forced, lanes, stop) ==
         owner == [owner |-> element.type, key |-> element.key, ctx |-> ctx]
         out == [rendered EXCEPT !.children =
                     [i \in DOMAIN @ |-> Owned(@[i], owner)]]
-        catchUp == CatchUp(self)
-        q == IF need /\ derived.behind /\ \A n \in DOMAIN P.queue : P.queue[n] # catchUp
-             THEN Append(P.queue, catchUp) ELSE P.queue
+        \* By hook and lane: TLC cannot compare the args of the two updates.
+        due == \E n \in DOMAIN P.queue :
+                           P.queue[n].hook = "$deferred" /\ P.queue[n].lane = "transition"
+        q == IF need /\ derived.behind /\ ~due
+             THEN Append(P.queue, CatchUp(self)) ELSE P.queue
         \* getDerivedStateFromProps also writes the base of the update queue.
         base == IF class /\ need /\ P.queue = <<>> THEN state ELSE P.base
         node == [old EXCEPT !.el = element, !.state = state, !.base = base, !.opt = opt,

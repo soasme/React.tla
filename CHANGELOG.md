@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- Add `NoInstance`, for a field of `world` or state that holds a `ctx.self`
+  later (#129). A model that defines its own `NoInstance` has to rename it.
+- Fix: a boolean, string or record update left queued no longer stops the check
+  when a store changes or a deferred value lags (#42).
+- Fix: `Cancel` no longer compares the `arg` of a task with that of a task of
+  another name, so tasks of different names may have `arg`s of different kinds
+  (#125).
+- Fix: under Manyan 0.38.0, `.field` on the state of a class or of a component
+  with `WithHooks`, or on props with a ref, could stop the check with "select
+  field from a non-record value" (#68).
 - CI checks the models of `examples/ahooks`, `examples/jotai` and `examples/swr`
   too, and fails for a `.cfg` under `examples/` that `tlasm.json` does not list.
 

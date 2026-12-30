@@ -5,6 +5,14 @@
 (***************************************************************************)
 EXTENDS Integers, Sequences, TLC
 
+(* Internal to React: f on these keys only, made without [x \in keys |-> f[x]]: *)
+(* Manyan 0.38.0 may keep that as a function it cannot select a .field of.     *)
+RECURSIVE RestrictRecord(_, _)
+RestrictRecord(f, keys) ==
+    IF keys = {} THEN <<>>
+    ELSE LET k == CHOOSE x \in keys : TRUE
+         IN (k :> f[k]) @@ RestrictRecord(f, keys \ {k})
+
 ----------------------------------------------------------------------------
 (* Elements: what Render returns as children. *)
 
@@ -111,6 +119,11 @@ Host(ref, children) ==
 
 ----------------------------------------------------------------------------
 (* State updates. self is ctx.self, the instance that owns the hook. *)
+
+\* No instance: what a field of world or state that is to hold a ctx.self holds
+\* until then. TLC compares it with one, which it cannot do with "none" or 0.
+\* No instance is ever this one, so an update to it is dropped.
+NoInstance == [path |-> <<>>, gen |-> 0]
 
 \* setHook(value)
 Set(self, hook, value) ==
