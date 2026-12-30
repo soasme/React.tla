@@ -60,13 +60,19 @@ const setStore = (name, v) => {
   for (const listener of [...listeners]) listener();
 };
 
+// The outside: what an Env result does. It has no component.
+const world = { component: scenario.world ?? {}, props: {}, state: {}, refs: {} };
+
 // Outlast the scheduler's slice, so that React yields after this component
 // and the store changes before the next one renders.
 function tearAfter(c, k) {
   if (!tear || tear.after[0] !== c || tear.after[1] !== k) return;
-  const { store } = tear;
+  const { store, task } = tear;
   tear = null;
-  setImmediate(() => setStore(...store));
+  setImmediate(() => {
+    setStore(...store);
+    if (task) startTask(task, world);
+  });
   for (const end = Date.now() + 10; Date.now() < end;);
 }
 
@@ -452,8 +458,10 @@ async function run(choices) {
   }
   await settle();
   // Takes one action; false if the screen or the tasks do not allow it.
-  const perform = ({ event, submit, task, unmount }) => {
-    if (submit) {
+  const perform = ({ event, submit, task, unmount, world: actions }) => {
+    if (actions) {
+      act(actions, world);
+    } else if (submit) {
       const [c, k, name] = submit;
       const form = find(container, `x-c[data-c="${c}"][data-k="${k}"]`).filter(visible)[0]
         ?.querySelector(`form[data-form="${name}"]`);

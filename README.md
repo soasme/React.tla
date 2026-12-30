@@ -401,6 +401,13 @@ While a transition renders, the world can change between two components, as an
 value than one rendered before it. One that uses a store cannot: React renders
 again.
 
+An `Env` result is a `Result` like any other: its updates, its `SetRef`s and its
+tasks all happen. It has no component, so its tasks belong to the world. When
+one finishes, `Do` gets `<<"task", name, arg>>` with `"$world"` as the type, and
+a `ctx` with no `props` or `state`; `Cancel` in an `Env` result gives such tasks
+up. An update or a ref names its instance, so keep `ctx.self` in the world for
+it.
+
 `UseDeferredValue(name, of)` is `useDeferredValue` of the state or prop field
 `of`. `UseDeferredValueFrom(name, of, initial)` passes `initialValue` too. That
 is React 19 only, and the check fails with a message under `ReactMajor = 18`.

@@ -1,0 +1,124 @@
+{
+  "about": "The outside starts work of its own, which changes a store when it finishes, before or after the component's own task.",
+  "root": "App",
+  "stores": {
+    "s": 0
+  },
+  "world": {
+    "tasks": [
+      [
+        "load",
+        [
+          [
+            "store",
+            "s",
+            2
+          ]
+        ]
+      ],
+      [
+        "more",
+        [
+          [
+            "store",
+            "s",
+            3
+          ],
+          [
+            "task",
+            "load"
+          ]
+        ]
+      ]
+    ]
+  },
+  "components": {
+    "App": {
+      "state": {
+        "n": 0
+      },
+      "stores": [
+        [
+          "x",
+          "s",
+          []
+        ]
+      ],
+      "events": [
+        [
+          "go",
+          [
+            [
+              "task",
+              "own"
+            ]
+          ]
+        ]
+      ],
+      "tasks": [
+        [
+          "own",
+          [
+            [
+              "add",
+              "n",
+              1
+            ]
+          ]
+        ]
+      ],
+      "effects": [
+        {
+          "id": "l",
+          "kind": "layout",
+          "deps": [
+            "x",
+            "n"
+          ]
+        }
+      ]
+    }
+  },
+  "steps": [
+    {
+      "world": [
+        [
+          "store",
+          "s",
+          1
+        ],
+        [
+          "task",
+          "load"
+        ]
+      ]
+    },
+    {
+      "event": [
+        "App",
+        "",
+        "go"
+      ]
+    },
+    {
+      "task": true
+    },
+    {
+      "task": true
+    },
+    {
+      "world": [
+        [
+          "task",
+          "more"
+        ]
+      ]
+    },
+    {
+      "task": true
+    },
+    {
+      "task": true
+    }
+  ]
+}

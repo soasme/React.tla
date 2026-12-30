@@ -12,7 +12,8 @@ VARIABLES step, screens
 
 Has(r, f) == f \in DOMAIN r
 Opt(r, f, default) == IF Has(r, f) THEN r[f] ELSE default
-Type(c) == S.components[c]
+\* "$world" is the outside: S.world has the `tasks` it starts.
+Type(c) == IF c = "$world" THEN S.world ELSE S.components[c]
 NoState == [none |-> 0]
 
 \* A name in the scenario is a hook of the component or else a prop.
@@ -352,11 +353,17 @@ Perform(a) ==
        /\ \E n \in DOMAIN tasks : FinishTask(n)
     \/ /\ Has(a, "unmount")
        /\ Unmount
+    \* world: an Env result that does these actions.
+    \/ /\ Has(a, "world")
+       /\ Happen(Act("$world", Nothing(world), a.world,
+                     [self |-> [path |-> <<>>, gen |-> 0], props |-> NoState,
+                      state |-> NoState], FALSE))
 
 \* tear: the store changes while React renders, after the component it names.
 Torn(a) ==
     LET t == a.tear
-    IN Tear(Nothing([world EXCEPT !.stores[t.store[1]] = t.store[2]]),
+        started == IF Has(t, "task") THEN <<Task(t.task, 0)>> ELSE <<>>
+    IN Tear(Result([world EXCEPT !.stores[t.store[1]] = t.store[2]], <<>>, started),
             LAMBDA node : node.type = t.after[1] /\ node.key = t.after[2])
 
 (* step = <<the step being taken, its actions taken so far>>. screens has    *)

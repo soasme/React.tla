@@ -18,7 +18,7 @@ them for anything this page only names.
 | `InitState(type, props)` | a record, a field for each state hook |
 | `Do(type, action, ctx, world)` | effects, cleanups, handlers, finished tasks |
 | `Apply(fn, value, arg)` | updaters, reducers, memos, snapshots; `NoUpdaters` if none |
-| `Env(world)` | a set of `Result`s the world can produce by itself; `NoEnv` if none |
+| `Env(world)` | a set of `Result`s the world can produce by itself; `NoEnv` if none. Their tasks belong to the world: `Do` gets them with type `"$world"` |
 
 One `Render`, `InitState` and `Do` serve every component, so branch on `type`.
 

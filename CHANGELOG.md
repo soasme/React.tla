@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- An `Env` result can start tasks and write refs. Before, both were dropped, so
+  a model whose `Env` returns tasks now runs them. They belong to the world:
+  `Do` gets `<<"task", name, arg>>` with the type `"$world"`. A model that
+  defines its own `Happen` has to rename it.
 - Add `NoInstance`, for a field of `world` or state that holds a `ctx.self`
   later (#129). A model that defines its own `NoInstance` has to rename it.
 - Fix: a boolean, string or record update left queued no longer stops the check

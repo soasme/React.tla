@@ -358,7 +358,7 @@ Cancelled(t, cancel) ==
 \* useActionState only add refs, updates and tasks.
 Absorb(s, result, type, ctx, lane) ==
     IF /\ Flushes(result)
-       /\ ~Assert(FALSE, "FlushSync is for a handler or a task. In an effect or a lifecycle method React warns and does not flush; in a form action, useActionState or a method of a handle it is not modelled")
+       /\ ~Assert(FALSE, "FlushSync is for a handler or a task. In an effect or a lifecycle method React warns and does not flush; in an Env result, a form action, useActionState or a method of a handle it is not modelled")
     THEN s ELSE
     LET dispatched == SelectSeq(result.updates, LAMBDA u : u.fn = "$action")
         d == FoldSeq(StartAction, [s |-> s, updates |-> <<>>, tasks |-> <<>>], dispatched)
