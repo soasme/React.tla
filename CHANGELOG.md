@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Fix: a boolean, string or record update left queued no longer stops the check
+  when a store changes or a deferred value lags (#42).
+
 ## 0.3.0
 
 - Run the subscribe and unsubscribe of a `useSyncExternalStore` store in `Do`,

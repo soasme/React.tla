@@ -328,9 +328,11 @@ Component(acc, path, element, forced, lanes, stop) ==
         owner == [owner |-> element.type, key |-> element.key, ctx |-> ctx]
         out == [rendered EXCEPT !.children =
                     [i \in DOMAIN @ |-> Owned(@[i], owner)]]
-        catchUp == CatchUp(self)
-        q == IF need /\ derived.behind /\ \A n \in DOMAIN P.queue : P.queue[n] # catchUp
-             THEN Append(P.queue, catchUp) ELSE P.queue
+        \* By hook and lane: TLC cannot compare the args of the two updates.
+        due == \E n \in DOMAIN P.queue :
+                           P.queue[n].hook = "$deferred" /\ P.queue[n].lane = "transition"
+        q == IF need /\ derived.behind /\ ~due
+             THEN Append(P.queue, CatchUp(self)) ELSE P.queue
         \* getDerivedStateFromProps also writes the base of the update queue.
         base == IF class /\ need /\ P.queue = <<>> THEN state ELSE P.base
         node == [old EXCEPT !.el = element, !.state = state, !.base = base, !.opt = opt,

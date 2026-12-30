@@ -290,10 +290,14 @@ Force(self) ==
     [to |-> self, hook |-> "$store", fn |-> "$force", arg |-> 0, trans |-> FALSE,
      lane |-> "sync"]
 
+\* One is queued already. A whole update is not compared with it: TLC cannot
+\* compare the arg of a user's update, which may be of any kind, with 0.
+Forced(q) == \E n \in DOMAIN q : q[n].hook = "$store" /\ q[n].lane = "sync"
+
 Notify(t, world) ==
     [p \in DOMAIN t |->
         LET f == Force([path |-> p, gen |-> t[p].gen])
-        IN IF (\E name \in Moved(t[p], world) : Heard(t[p], name)) /\ \A n \in DOMAIN t[p].q : t[p].q[n] # f
+        IN IF (\E name \in Moved(t[p], world) : Heard(t[p], name)) /\ ~Forced(t[p].q)
            THEN [t[p] EXCEPT !.q = Append(@, f)]
            ELSE t[p]]
 
