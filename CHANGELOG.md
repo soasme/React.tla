@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- `WithTasks` starts tasks before the first render, as a store created at
+  module level does. A model that defines its own `WithTasks` has to
+  rename it.
 - `Discrete` gives the updates of an `Env` result the priority of a discrete
   event. A model that defines its own `Discrete` has to rename it.
 - Model events of the world with `Listen`, `Unlisten` and `DispatchEvent`: a listener on

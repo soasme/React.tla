@@ -50,6 +50,14 @@ Hydrate(serverWorld, element) ==
     [KeyedElement("$hydrate", NoKey, [world |-> serverWorld])
         EXCEPT !.children = <<element>>]
 
+(* RootElement <- WithTasks(<<Task(name, arg), ...>>, element): work that  *)
+(* was started before root.render(), such as the storage.getItem of a      *)
+(* store created at module level. It can finish before the first render or *)
+(* at any time after. It belongs to the world: Do gets                     *)
+(* <<"task", name, arg>> with "$world" as the type.                        *)
+WithTasks(tasks, element) ==
+    [KeyedElement("$tasks", NoKey, [tasks |-> tasks]) EXCEPT !.children = <<element>>]
+
 ----------------------------------------------------------------------------
 (* What Render returns. *)
 

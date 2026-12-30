@@ -454,6 +454,22 @@ async function run(choices) {
   const element = mode === 'strict' ? h(React.StrictMode, null, app) : app;
   // The scenario's own errors are expected, caught or not.
   const options = { onCaughtError() {}, onUncaughtError() {} };
+  // startup: tasks of the world started before the first render. Each may
+  // finish before it, in any order, or after React settles.
+  for (const name of scenario.startup ?? []) startTask(name, world);
+  const startup = tasks.splice(0);
+  const pick = (width) => {
+    const n = choices[widths.length] ?? 0;
+    widths.push(width);
+    return n;
+  };
+  const beforeRender = () => {
+    while (startup.length) {
+      const n = pick(startup.length + 1);
+      if (!n) return;
+      startup.splice(n - 1, 1)[0]();
+    }
+  };
   let root;
   if (scenario.server) {
     const client = stores;
@@ -462,6 +478,7 @@ async function run(choices) {
     container.innerHTML = renderToString(element);
     serving = false;
     stores = client;
+    beforeRender();
     note({ e: 'hydrate', c: '', k: '' });
     // React 18 reports a mismatch several times over.
     let reported = false;
@@ -475,10 +492,15 @@ async function run(choices) {
       },
     });
   } else {
+    beforeRender();
     root = createRoot(container, options);
     root.render(element);
   }
   await settle();
+  while (startup.length) {
+    startup.splice(pick(startup.length), 1)[0]();
+    await settle();
+  }
   // Takes one action; false if the screen or the tasks do not allow it.
   const perform = ({ event, submit, task, unmount, world: actions }) => {
     if (actions) {

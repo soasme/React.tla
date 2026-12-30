@@ -1,0 +1,107 @@
+{
+ "about": "Work started before hydration: the store can have changed before the client's first render.", 
+ "root": "App", 
+ "stores": {
+  "s": 0
+ }, 
+ "server": {
+  "stores": {
+   "s": 0
+  }
+ }, 
+ "world": {
+  "tasks": [
+   [
+    "load", 
+    [
+     [
+      "store", 
+      "s", 
+      1
+     ], 
+     [
+      "emit", 
+      "hydrated"
+     ]
+    ]
+   ]
+  ]
+ }, 
+ "startup": [
+  "load"
+ ], 
+ "components": {
+  "App": {
+   "state": {
+    "n": 0
+   }, 
+   "stores": [
+    [
+     "x", 
+     "s", 
+     []
+    ]
+   ], 
+   "effects": [
+    {
+     "id": "sub", 
+     "kind": "passive", 
+     "deps": [], 
+     "setup": [
+      [
+       "listen", 
+       "hydrated"
+      ]
+     ], 
+     "cleanup": [
+      [
+       "unlisten", 
+       "hydrated"
+      ]
+     ]
+    }, 
+    {
+     "id": "show", 
+     "kind": "layout", 
+     "deps": [
+      "x", 
+      "n"
+     ]
+    }
+   ], 
+   "events": [
+    [
+     "go", 
+     [
+      [
+       "add", 
+       "n", 
+       10
+      ]
+     ]
+    ]
+   ], 
+   "listens": [
+    [
+     "hydrated", 
+     [
+      [
+       "add", 
+       "n", 
+       1
+      ]
+     ]
+    ]
+   ]
+  }
+ }, 
+ "steps": [
+  {
+   "event": [
+    "App", 
+    "", 
+    "go"
+   ]
+  }
+ ]
+}

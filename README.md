@@ -249,7 +249,7 @@ Extend `React` and give a value to each constant in the `.cfg` file.
 | `ReactMajor` | `18` or `19` |
 | `StrictMode` | `TRUE` for a development build under `<StrictMode>` |
 | `Trace` | `TRUE` records renders and effects in `log`; `FALSE` checks fewer states |
-| `RootElement` | what `root.render()` gets: `Element(type, props)` |
+| `RootElement` | what `root.render()` gets: `Element(type, props)`, with `Hydrate` or `WithTasks` around it |
 | `InitialWorld` | everything outside React: a server, a store |
 | `Render(type, props, state, world)` | `Output(children, effects, events)`, or `Suspend` |
 | `InitState(type, props)` | a record with one field for each `useState` and `useReducer`, with `WithHooks` for the other hooks |
@@ -455,6 +455,16 @@ In a real browser React can render between two listeners of a
 user's event; the model, like `dispatchEvent`, does not.
 `FlushSync` in a listener's `Do`, or in an `Env` result, is not modelled: the
 check fails with a message.
+
+### Work started before the first render
+
+Code that runs when a module is loaded can start work before anything renders,
+as `persist` of an asynchronous storage does. Make `RootElement`
+`WithTasks(<<Task("getItem", 0)>>, element)`. Each task can finish before the
+first render or at any time after, and `Do` gets it with `"$world"` as the
+type. A component learns of the result as it does in React: from the store it
+reads, or from a listener (`DispatchEvent` among the updates of the task reaches those
+that listen then, and no later one). `WithTasks` goes around `Hydrate`.
 
 `UseDeferredValue(name, of)` is `useDeferredValue` of the state or prop field
 `of`. `UseDeferredValueFrom(name, of, initial)` passes `initialValue` too. That

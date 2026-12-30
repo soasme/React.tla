@@ -23,9 +23,13 @@ ScnWorld == [ready |-> {}, stores |-> Opt(S, "stores", NoState)]
 \* server: {"stores": ...} renders on a server with these, then hydrates.
 ScnRoot ==
     LET app == Element(S.root, NoProps)
-    IN IF Has(S, "server")
-       THEN Hydrate([ScnWorld EXCEPT !.stores = S.server.stores], app)
-       ELSE app
+        root == IF Has(S, "server")
+                THEN Hydrate([ScnWorld EXCEPT !.stores = S.server.stores], app)
+                ELSE app
+    \* startup: the names of tasks of the world in flight at the first render.
+    IN IF Has(S, "startup")
+       THEN WithTasks([i \in DOMAIN S.startup |-> Task(S.startup[i], 0)], root)
+       ELSE root
 \* reducers: hook |-> <<reducer, initial>>, a useReducer.
 Reducers(c) == Opt(Type(c), "reducers", NoState)
 \* memos: <<name, deps, sum>>, a useMemo of the sum of the values named in sum.
@@ -389,13 +393,24 @@ ScnInit == Init /\ step = <<0, 0>> /\ screens = <<>>
 \* A step with `tear` is its event, then the render the store changes under.
 Tearing == step[1] > 0 /\ step[2] = 0 /\ Has(S.steps[step[1]], "tear")
 
-ScnNext == \/ /\ step[2] = 0 /\ Internal /\ UNCHANGED <<step, screens>>
+(* The startup tasks finish before the first render, or once React has     *)
+(* nothing left to do after it, and all before the script starts.          *)
+Starting == Has(S, "startup") /\ step = <<0, 0>>
+            /\ \E n \in DOMAIN tasks : tasks[n].type = "$world"
+Startup ==
+    /\ Starting
+    /\ status = "new" \/ Quiescent
+    /\ \E n \in DOMAIN tasks : tasks[n].type = "$world" /\ FinishTask(n)
+    /\ UNCHANGED <<step, screens>>
+
+ScnNext == \/ Startup
+           \/ /\ step[2] = 0 /\ Internal /\ UNCHANGED <<step, screens>>
               \* The transition renders only as the script says.
               /\ ~(Tearing /\ world.stores[S.steps[step[1]].tear.store[1]]
                               # S.steps[step[1]].tear.store[2]
                   /\ passive = <<>>)
            \/ /\ Tearing /\ Torn(S.steps[step[1]]) /\ UNCHANGED <<step, screens>>
-           \/ Script
+           \/ ~Starting /\ Script
 
 Report ==
     Quiescent /\ step = <<Len(S.steps), 0>> => PrintT(<<"LOG",

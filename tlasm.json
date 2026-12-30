@@ -48,6 +48,9 @@
       "spec": "tests/models/FlushSyncUnmounted.tla"
     },
     {
+      "spec": "tests/models/StartupFlush.tla"
+    },
+    {
       "spec": "tests/models/EnvResult.tla",
       "result": "safety failure"
     },

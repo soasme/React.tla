@@ -1,0 +1,114 @@
+{
+ "about": "Work started before the first render: the first render sees either state, and only a listener that was there hears the event.", 
+ "root": "App", 
+ "stores": {
+  "s": 0, 
+  "t": 0
+ }, 
+ "world": {
+  "tasks": [
+   [
+    "load", 
+    [
+     [
+      "store", 
+      "s", 
+      1
+     ], 
+     [
+      "emit", 
+      "hydrated"
+     ]
+    ]
+   ], 
+   [
+    "other", 
+    [
+     [
+      "store", 
+      "t", 
+      1
+     ]
+    ]
+   ]
+  ]
+ }, 
+ "startup": [
+  "load", 
+  "other"
+ ], 
+ "components": {
+  "App": {
+   "state": {
+    "n": 0
+   }, 
+   "stores": [
+    [
+     "x", 
+     "s", 
+     []
+    ]
+   ], 
+   "effects": [
+    {
+     "id": "sub", 
+     "kind": "passive", 
+     "deps": [], 
+     "setup": [
+      [
+       "listen", 
+       "hydrated"
+      ]
+     ], 
+     "cleanup": [
+      [
+       "unlisten", 
+       "hydrated"
+      ]
+     ]
+    }, 
+    {
+     "id": "show", 
+     "kind": "layout", 
+     "deps": [
+      "x", 
+      "n"
+     ]
+    }
+   ], 
+   "events": [
+    [
+     "go", 
+     [
+      [
+       "add", 
+       "n", 
+       10
+      ]
+     ]
+    ]
+   ], 
+   "listens": [
+    [
+     "hydrated", 
+     [
+      [
+       "add", 
+       "n", 
+       1
+      ]
+     ]
+    ]
+   ]
+  }
+ }, 
+ "steps": [
+  {
+   "event": [
+    "App", 
+    "", 
+    "go"
+   ]
+  }
+ ]
+}

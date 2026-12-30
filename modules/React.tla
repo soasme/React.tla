@@ -50,8 +50,10 @@ LOCAL Renderer == INSTANCE ReactRender
 LOCAL Committer == INSTANCE ReactCommit
 
 LOCAL EmptyTree == [x \in {} |-> 0]
-LOCAL Hydrates == RootElement.type = "$hydrate"
-LOCAL Root == IF Hydrates THEN Head(RootElement.children) ELSE RootElement
+LOCAL Started == RootElement.type = "$tasks"
+LOCAL Given == IF Started THEN Head(RootElement.children) ELSE RootElement
+LOCAL Hydrates == Given.type = "$hydrate"
+LOCAL Root == IF Hydrates THEN Head(Given.children) ELSE Given
 
 \* The path of the root element.
 RootPath == <<[k |-> "", i |-> 1]>>
@@ -174,7 +176,7 @@ LOCAL HiddenLanes == {"offscreen"} \cup (IF Held THEN {"held"} ELSE {})
 
 \* The server's render is logged, then "hydrate", then the client's.
 LOCAL HydrateRoot ==
-    LET serverWorld == RootElement.props.world
+    LET serverWorld == Given.props.world
         server == Renderer!ServerRender(Root, serverWorld)
         first == Renderer!HydrationRender(Root, world, serverWorld)
         differs == Renderer!Html(server.nodes, RootPath)
@@ -266,7 +268,9 @@ LOCAL PassiveFirst == passive # <<>> /\ (flushNow \/ PendingLane(tree, "sync"))
 \* What React does by itself. During a flushSync it does only synchronous
 \* work, and no retry or transition.
 Internal ==
-    \/ Mount /\ UNCHANGED resume
+    \* A task from before the first render can call flushSync: the render
+    \* waits for the rest of it.
+    \/ resume = <<>> /\ Mount /\ UNCHANGED resume
     \/ IF resume = <<>>
        THEN /\ IF PassiveFirst THEN FlushPassive
                ELSE FlushPassive \/ RenderPending \/ Retry
@@ -377,7 +381,6 @@ SubmitForm(path) ==
 
 \* The n-th task finishes.
 FinishTask(n) ==
-    /\ status # "new"
     /\ ~Urgent
     /\ n \in DOMAIN tasks
     /\ LET task == tasks[n]
@@ -433,7 +436,9 @@ Init ==
     /\ tree = EmptyTree
     /\ gens = EmptyTree
     /\ world = InitialWorld
-    /\ tasks = <<>>
+    /\ tasks = IF Started
+               THEN Committer!Tasks(OutsideCtx, Outsider, RootElement.props.tasks)
+               ELSE <<>>
     /\ refs = EmptyTree
     /\ eventListeners = <<>>
     /\ passive = <<>>
