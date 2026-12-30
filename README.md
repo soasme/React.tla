@@ -288,6 +288,27 @@ Each field of `world` and of a state keeps values of one kind: TLC cannot
 compare a string with a record, and stops with "Attempted to check equality".
 A field that is to hold a `ctx.self` starts as `NoInstance`, not as `"none"`.
 
+`flushSync` splits a handler in two. `Do` returns `FlushSync(result, then)`
+with what happens up to the end of the callback, and after React has rendered
+and committed it, with layout and passive effects, `Do` gets
+`<<"flushed", then>>` for the rest:
+
+```tla
+[] action = <<"event", "open">> ->
+     FlushSync(Result(w, <<Set(ctx.self, "open", TRUE)>>, <<>>), "measure")
+[] action = <<"flushed", "measure">> ->    \* the ref is attached by now
+     Nothing([w EXCEPT !.focused = ReadRef(ctx, "input", NoHandle)])
+```
+
+`ctx` is that of the handler, with the old props and state, and the refs and the
+world are those of the moment. `then` is any value, and the rest may flush
+again. If a render that `flushSync` causes throws and nothing catches it,
+React 18 throws out of `flushSync`, so the rest is skipped, and React 19 runs
+it. As in React 18, an update pending at a lower priority waits, and React 19
+renders it along. Every update in `result` is flushed, also one a task made
+before calling `flushSync`, which React 18 would leave for later. An effect or a
+lifecycle method cannot flush (React warns), and the check fails there.
+
 `ReadRef(ctx, name, initial)` is `ref.current` for a `useRef(initial)`. It reads
 the latest value when the code runs, also in a task that finishes after the
 component unmounted.
@@ -504,6 +525,8 @@ component that remounts or refetches for ever needs
   not modelled.
 * `useEffect` and `useLayoutEffect`: dependencies, cleanups, when passive
   effects flush.
+* `flushSync` in a handler or a task: the synchronous render, its effects, and
+  the rest of the handler after it.
 * `useEffectEvent`: when in a commit an effect event starts to read the new
   render.
 * `useInsertionEffect`: its order against layout effects and refs, and that

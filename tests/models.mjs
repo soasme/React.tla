@@ -46,7 +46,8 @@ for (const { spec, config = configOf(spec), result = 'success' } of listed.filte
     console.log(`exit ${run.status}\n${run.stdout}${run.stderr}`);
   }
 }
-// What React 19 added must fail under ReactMajor = 18, and say why.
+// What React 19 added must fail under ReactMajor = 18, and what is not modelled
+// must fail too, each saying why.
 for (const [spec, why] of [
   ['React18RefCleanup', 'RefCallbackWithCleanup needs ReactMajor = 19'],
   ['React18Deferred', 'UseDeferredValueFrom needs ReactMajor = 19'],
@@ -55,6 +56,7 @@ for (const [spec, why] of [
   ['React18FormStatus', 'Form needs ReactMajor = 19'],
   ['React18Activity', 'Activity needs ReactMajor = 19'],
   ['React18EffectEvent', 'UseEffectEvent needs ReactMajor = 19'],
+  ['FlushSyncInEffect', 'FlushSync is for a handler or a task'],
 ].filter(() => shard === 1)) {
   const run = check(`tests/models/${spec}.tla`);
   const ok = run.status !== 0 && (run.stdout + run.stderr).includes(why);

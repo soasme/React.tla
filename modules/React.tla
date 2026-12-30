@@ -38,10 +38,12 @@ VARIABLES
     passive,   \* passive effects (and what follows them) not yet run
     flushNow,  \* they run before anything else: the render was synchronous
     blocked,   \* the pending transition waits for something that suspended
+    resume,    \* the rest of a handler that waits for its flushSync
     status,    \* "new", "mounted" or "unmounted"
     log
 
-vars == <<tree, gens, world, tasks, refs, passive, flushNow, blocked, status, log>>
+vars == <<tree, gens, world, tasks, refs, passive, flushNow, blocked, status, log,
+          resume>>
 
 LOCAL Renderer == INSTANCE ReactRender
 LOCAL Committer == INSTANCE ReactCommit
@@ -219,14 +221,52 @@ LOCAL RenderPending ==
        \/ /\ HiddenReady
           /\ DoRender(HiddenLanes)
 
-LOCAL Urgent == status = "mounted" /\ (PendingLane(tree, "sync") \/ (passive # <<>> /\ flushNow))
+LOCAL Urgent ==
+    \/ resume # <<>>
+    \/ status = "mounted" /\ (PendingLane(tree, "sync") \/ (passive # <<>> /\ flushNow))
 
-\* What React does by itself.
+\* What a handler or a task does: flush, or what is left when it returns.
+LOCAL Flushed(before, result, type, ctx, lane) ==
+    LET s == Committer!Absorb(before, Unflushed(result), type, ctx,
+                              IF Flushes(result) THEN "sync" ELSE lane)
+    IN /\ tree' = s.tree
+       /\ world' = s.world
+       /\ tasks' = s.tasks
+       /\ refs' = s.refs
+       /\ resume' = IF Flushes(result)
+                    \* live: whether there was a tree to flush.
+                    THEN <<[type |-> type, ctx |-> ctx, lane |-> lane,
+                            live |-> status = "mounted",
+                            then |-> result["$flush"]]>>
+                    ELSE <<>>
+
+\* flushSync has returned: the rest of its handler runs.
+LOCAL Resume ==
+    LET r == Head(resume)
+        before == State(tree, world, tasks, log)
+        result == Committer!Call(before, r.type, <<"flushed", r.then>>, r.ctx)
+    IN /\ resume # <<>>
+       \* React 18 throws out of flushSync what nothing caught, so the rest
+       \* of the handler is skipped. React 19 reports it and returns.
+       /\ IF ReactMajor = 18 /\ r.live /\ status = "unmounted"
+          THEN resume' = <<>> /\ UNCHANGED <<tree, world, tasks, refs>>
+          ELSE Flushed(before, result, r.type, r.ctx, r.lane)
+       /\ UNCHANGED <<gens, passive, flushNow, blocked, status, log>>
+
+LOCAL PassiveFirst == passive # <<>> /\ (flushNow \/ PendingLane(tree, "sync"))
+
+\* What React does by itself. During a flushSync it does only synchronous
+\* work, and no retry or transition.
 Internal ==
-    \/ Mount
-    \/ IF passive # <<>> /\ (flushNow \/ PendingLane(tree, "sync"))
-       THEN FlushPassive
-       ELSE FlushPassive \/ RenderPending \/ Retry
+    \/ Mount /\ UNCHANGED resume
+    \/ IF resume = <<>>
+       THEN /\ IF PassiveFirst THEN FlushPassive
+               ELSE FlushPassive \/ RenderPending \/ Retry
+            /\ UNCHANGED resume
+       ELSE IF PassiveFirst THEN FlushPassive /\ UNCHANGED resume
+       ELSE IF status = "mounted" /\ PendingLane(tree, "sync")
+       THEN RenderPending /\ UNCHANGED resume
+       ELSE Resume
 
 (* A transition's render yields between components, and the world can      *)
 (* change then: `result` is what happens, after the render of a component  *)
@@ -235,6 +275,8 @@ Internal ==
 (* that the screen can tear; useSyncExternalStore notices and React        *)
 (* renders everything again at once. Not inside Suspense.                  *)
 Tear(result, At(_)) ==
+    /\ resume = <<>>
+    /\ UNCHANGED resume
     /\ status = "mounted"
     /\ passive = <<>>
     /\ ~PendingLane(tree, "sync") /\ ~PendingLane(tree, "default")
@@ -280,12 +322,7 @@ Dispatch(path, event) ==
                    props |-> node.el.props, state |-> node.state]
            result == Committer!Call(State(tree, world, tasks, log),
                                     node.type, <<"event", event>>, ctx)
-           s == Committer!Absorb(State(tree, world, tasks, log),
-                       result, node.type, ctx, "sync")
-       IN /\ tree' = s.tree
-          /\ world' = s.world
-          /\ tasks' = s.tasks
-          /\ refs' = s.refs
+       IN Flushed(State(tree, world, tasks, log), result, node.type, ctx, "sync")
     /\ UNCHANGED <<gens, passive, flushNow, blocked, status, log>>
 
 \* The form at `path` is submitted.
@@ -309,7 +346,7 @@ SubmitForm(path) ==
           /\ world' = s.world
           /\ tasks' = s.tasks
           /\ refs' = s.refs
-    /\ UNCHANGED <<gens, passive, flushNow, blocked, status, log>>
+    /\ UNCHANGED <<gens, passive, flushNow, blocked, status, log, resume>>
 
 \* The n-th task finishes.
 FinishTask(n) ==
@@ -325,11 +362,7 @@ FinishTask(n) ==
            result == Committer!Call(before, task.type, action, task.ctx)
            done == IF task.pending = "" THEN [s |-> before, result |-> result]
                    ELSE Committer!FinishAction(before, task, result)
-           s == Committer!Absorb(done.s, done.result, task.type, task.ctx, "default")
-       IN /\ tree' = s.tree
-          /\ world' = s.world
-          /\ tasks' = s.tasks
-          /\ refs' = s.refs
+       IN Flushed(done.s, done.result, task.type, task.ctx, "default")
     /\ blocked' = FALSE
     /\ UNCHANGED <<gens, passive, flushNow, status, log>>
 
@@ -337,6 +370,7 @@ FinishTask(n) ==
 External ==
     /\ status = "mounted"
     /\ ~Urgent
+    /\ UNCHANGED resume
     /\ \E result \in Env(world) :
           /\ world' = result.world
           /\ tree' = Committer!Notify(
@@ -361,7 +395,7 @@ Unmount ==
     /\ passive' = Committer!Drop(tree, RootPath, "passive")
     /\ flushNow' = TRUE
     /\ status' = "unmounted"
-    /\ UNCHANGED <<gens, blocked>>
+    /\ UNCHANGED <<gens, blocked, resume>>
 
 ----------------------------------------------------------------------------
 Init ==
@@ -375,6 +409,7 @@ Init ==
     /\ blocked = FALSE
     /\ status = "new"
     /\ log = <<>>
+    /\ resume = <<>>
 
 Next ==
     \/ Internal
@@ -393,6 +428,7 @@ Spec == Init /\ [][Next]_vars /\ WF_vars(Internal)
 Quiescent ==
     /\ status # "new"
     /\ passive = <<>>
+    /\ resume = <<>>
     /\ status = "mounted" =>
           /\ ~PendingLane(tree, "sync")
           /\ ~PendingLane(tree, "default")

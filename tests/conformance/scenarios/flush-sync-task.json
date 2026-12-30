@@ -1,0 +1,20 @@
+{
+  "about": "flushSync in a task: its update renders and commits, with its effects, before the rest of the task, whose updates are not flushed.",
+  "root": "App",
+  "components": {
+    "App": {
+      "state": {"n": 0, "m": 0, "seen": 0, "low": 0},
+      "events": [["wait", [["task", "data"]]]],
+      "tasks": [["data", [["flush", [["add", "n", 1]], [["fromref", "seen", "shown"], ["fromref", "low", "mshown"], ["add", "m", 1], ["add", "n", 1]]]]]],
+      "effects": [
+        {"id": "l", "kind": "layout", "deps": ["n"], "setup": [["keep", "shown", "n"]]},
+        {"id": "m", "kind": "layout", "deps": ["m"], "setup": [["keep", "mshown", "m"]]},
+        {"id": "p", "kind": "passive", "deps": ["n", "m"]}
+      ]
+    }
+  },
+  "steps": [
+    {"event": ["App", "", "wait"]},
+    {"task": true}
+  ]
+}

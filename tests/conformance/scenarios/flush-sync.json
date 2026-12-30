@@ -1,0 +1,38 @@
+{
+  "about": "flushSync in a handler: its updates render and commit, with layout and passive effects and their updates, before the rest of the handler, which keeps its closure and reads the new refs.",
+  "root": "App",
+  "stores": {"show": 1, "done": 0},
+  "components": {
+    "App": {
+      "state": {"n": 0, "m": 0, "z": 0, "w": 0, "seen": 0, "passed": 0, "later": 0, "laid": 0, "up": 0},
+      "stores": [["s", "show", []]],
+      "events": [
+        ["click", [["add", "m", 1], ["flush", [["add", "n", 1]], [
+          ["fromref", "seen", "shown"], ["fromref", "passed", "passed"], ["fromref", "later", "zed"], ["fromref", "laid", "wed"], ["from", "n", 10]]]]],
+        ["twice", [["flush", [["add", "n", 1]], [["flush", [["add", "n", 1]], [["fromref", "seen", "shown"]]]]]]],
+        ["up", [["add", "up", 1]]]
+      ],
+      "effects": [
+        {"id": "l", "kind": "layout", "deps": ["n"], "setup": [["keep", "shown", "n"]]},
+        {"id": "p", "kind": "passive", "deps": ["n"], "setup": [["keep", "passed", "n"], ["fromref", "z", "shown"]]},
+        {"id": "z", "kind": "layout", "deps": ["z"], "setup": [["keep", "zed", "z"]]},
+        {"id": "set", "kind": "layout", "deps": ["n"], "setup": [["fromref", "w", "shown"]]},
+        {"id": "w", "kind": "layout", "deps": ["w"], "setup": [["keep", "wed", "w"]]}
+      ],
+      "children": [{"type": "Kid", "if": ["s", 1]}]
+    },
+    "Kid": {
+      "state": {"k": 0},
+      "events": [["close", [["flush", [["store", "show", 0]], [["store", "done", 1]]]]]],
+      "effects": [{"id": "l", "kind": "layout"}, {"id": "p", "kind": "passive"}]
+    }
+  },
+  "steps": [
+    {"event": ["App", "", "click"]},
+    {"event": ["App", "", "twice"]},
+    {"event": ["App", "", "click"]},
+    {"event": ["App", "", "up"]},
+    {"event": ["Kid", "", "close"]},
+    {"event": ["App", "", "up"]}
+  ]
+}

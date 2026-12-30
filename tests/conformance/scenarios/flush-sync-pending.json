@@ -1,0 +1,22 @@
+{
+  "about": "flushSync with an update already pending at default priority: React 18 leaves it for later, React 19 renders it along.",
+  "root": "App",
+  "components": {
+    "App": {
+      "state": {"n": 0, "m": 0, "seen": 0},
+      "events": [
+        ["wait", [["task", "data"]]],
+        ["click", [["flush", [["add", "n", 1]], [["fromref", "seen", "mshown"]]]]]
+      ],
+      "tasks": [["data", [["add", "m", 1]]]],
+      "effects": [
+        {"id": "l", "kind": "layout", "deps": ["n"]},
+        {"id": "m", "kind": "layout", "deps": ["m"], "setup": [["keep", "mshown", "m"]]}
+      ]
+    }
+  },
+  "steps": [
+    {"event": ["App", "", "wait"]},
+    {"now": [{"task": true}, {"event": ["App", "", "click"]}]}
+  ]
+}

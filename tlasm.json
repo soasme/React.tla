@@ -39,6 +39,15 @@
       "spec": "tests/models/ClassField.tla"
     },
     {
+      "spec": "tests/models/FlushSyncThrow.tla"
+    },
+    {
+      "spec": "tests/models/FlushSyncThrow18.tla"
+    },
+    {
+      "spec": "tests/models/FlushSyncUnmounted.tla"
+    },
+    {
       "spec": "examples/StaleSearch.tla",
       "result": "safety failure"
     },

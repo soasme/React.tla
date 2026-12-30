@@ -16,6 +16,8 @@
   too, and fails for a `.cfg` under `examples/` that `tlasm.json` does not list.
 - Model `useInsertionEffect` with `InsertionEffect`.
 - Model React 19.2's `useEffectEvent` with `UseEffectEvent` and `EffectEventCtx`.
+- Model `flushSync` with `FlushSync`. `React` has a new variable, `resume`, for a
+  model with its own next-state actions to leave `UNCHANGED`.
 - Fix: when Suspense shows its content again, the fallback's cleanups run before
   those of what was removed from the content.
 

@@ -306,6 +306,18 @@ Task(name, arg) == [name |-> name, arg |-> arg, action |-> FALSE, pending |-> ""
 (* urgent unless wrapped in Transition, as in React.                        *)
 Action(name, arg) == [Task(name, arg) EXCEPT !.action = TRUE]
 
+(* flushSync(() => { updates }), in a handler or a task. Do returns         *)
+(* FlushSync(result, then), where result is what happens up to the end of   *)
+(* the callback. React renders and commits its updates, with their layout   *)
+(* and passive effects, and then Do gets <<"flushed", then>> for the rest   *)
+(* of the handler, with the same ctx: the props and state of the old        *)
+(* render, and the refs and the world as they are by then. The rest may     *)
+(* flush again. Every update in result is flushed, also one that a task     *)
+(* makes before flushSync, which React 18 would leave for later.            *)
+FlushSync(result, then) == result @@ ("$flush" :> then)
+Flushes(result) == "$flush" \in DOMAIN result
+Unflushed(result) == [f \in DOMAIN result \ {"$flush"} |-> result[f]]
+
 ----------------------------------------------------------------------------
 (* useOptimistic and useActionState. React 19 only: ReactMajor = 18 fails  *)
 (* the check.                                                              *)

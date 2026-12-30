@@ -16,7 +16,7 @@ globalThis.document = window.document;
 globalThis.FormData = window.FormData;
 const React = load('react');
 const { createRoot, hydrateRoot } = load('react-dom/client');
-const { createPortal, useFormStatus } = load('react-dom');
+const { createPortal, flushSync, useFormStatus } = load('react-dom');
 const { renderToString } = load('react-dom/server');
 const h = React.createElement;
 
@@ -105,6 +105,10 @@ function act(actions, ctx, lane) {
     else if (kind === 'from') ctx.set[hook](value(ctx.props, ctx.state, hook) + n);
     else if (kind === 'transition') React.startTransition(() => act(hook, ctx, 'transition'));
     else if (kind === 'task') startTask(hook, ctx);
+    else if (kind === 'flush') {
+      flushSync(() => act(hook, ctx));
+      act(n, ctx);
+    }
     else throw new Error(`unknown action ${kind}`);
   }
 }

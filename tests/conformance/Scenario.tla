@@ -237,6 +237,9 @@ Act(c, result, actions, ctx, trans) ==
                        LET h == ReadRef(ctx, a[3], NoHandle)
                        IN IF h = NoHandle THEN result
                           ELSE add(Set(ctx.self, a[2], h.ctx.state[a[4]]))
+                  \* <<"flush", actions, then>>: flushSync and what follows it,
+                  \* the last action of its list.
+                  [] a[1] = "flush" -> FlushSync(Act(c, result, a[2], ctx, FALSE), a[3])
                   [] a[1] = "task" -> [result EXCEPT !.tasks = Append(@, Task(a[2], 0))]
                   [] a[1] = "transition" -> Act(c, result, a[2], ctx, TRUE)
          IN Act(c, next, Tail(actions), ctx, trans)
@@ -255,6 +258,7 @@ ScnDo(c, action, ctx, w) ==
                        [] m = "componentDidCatch" -> d.class.didCatch
         actions ==
             IF action[1] = "method" THEN d.methods[action[3]] ELSE
+            IF action[1] = "flushed" THEN action[2] ELSE
             IF action[1] = "recoverableError" THEN Opt(S, "recovered", <<>>) ELSE
             IF action[1] \in {"action", "submit"} THEN <<>> ELSE
             IF action[1] \in {"componentDidMount", "componentWillUnmount",
