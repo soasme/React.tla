@@ -1,0 +1,19 @@
+{
+  "about": "Submitting a form that dispatches useActionState while an action is already running renders the owner again.",
+  "root": "App",
+  "versions": [19],
+  "components": {
+    "App": {
+      "actions": [["total", "busy", 0]],
+      "submits": [["f", [["act", "total", "busy", 1]]]],
+      "children": [{"form": "f", "children": [{"type": "Status"}]}]
+    },
+    "Status": {"statuses": ["s"], "effects": [{"id": "p", "kind": "passive", "deps": ["s"]}]}
+  },
+  "steps": [
+    {"submit": ["App", "", "f"]},
+    {"submit": ["App", "", "f"]},
+    {"task": true},
+    {"task": true}
+  ]
+}

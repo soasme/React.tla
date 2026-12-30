@@ -234,7 +234,9 @@ StartAction(b, u) ==
                      ELSE b.s.tree[u.to.path].state[u.hook]
          IN IF Busy(b.s.refs, u.to, u.hook)
             THEN [b EXCEPT !.s = Keep(@, u.to, u.hook,
-                    [mine[Queued(u.hook)] EXCEPT !.waiting = Append(@, u.arg[2])])]
+                    [mine[Queued(u.hook)] EXCEPT !.waiting = Append(@, u.arg[2])]),
+                  \* React 19 queues isPending optimistically, which never bails out.
+                  !.updates = Append(@, [Set(u.to, u.arg[1], TRUE) EXCEPT !.eager = FALSE])]
             ELSE [s |-> Keep(b.s, u.to, u.hook,
                             [running |-> TRUE, last |-> last, waiting |-> <<>>]),
                   updates |-> Append(b.updates, Set(u.to, u.arg[1], TRUE)),
