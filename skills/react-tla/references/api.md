@@ -38,6 +38,7 @@ always current.
 | ignore flag or `AbortController` in a cleanup | `Cancel(result, {Task(name, arg)})` |
 | `useRef` | `SetRef`, `ReadRef(ctx, name, initial)` |
 | `useMemo`, `useContext`, `useSyncExternalStore`, `useDeferredValue`, `useOptimistic`, `useId`, `useFormStatus` | `WithHooks(state, <<UseMemo(..), UseContext(..), UseId(..), ..>>)` |
+| a `subscribe` of `useSyncExternalStore` that does something | also `StoreSubscription(name)` among the effects, where the hook is called; `<<"setup", name>>`, `<<"cleanup", name>>` |
 | `useTransition`, `startTransition`, async actions | `StartTransition`, `Transition`, `Action` |
 | `useActionState` | `DispatchAction` |
 | children, keys, `React.memo`, `false` | `Element`, `KeyedElement`, `Memo`, `Hole` |

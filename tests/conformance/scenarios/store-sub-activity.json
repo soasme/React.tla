@@ -1,0 +1,205 @@
+{
+  "name": "store-sub-activity",
+  "about": "Activity: nothing subscribes while it is hidden from the start, hiding it unsubscribes, and showing it subscribes with the function useCallback kept, not one of the latest render, and reads the snapshot again.",
+  "root": "App",
+  "versions": [
+    19
+  ],
+  "stores": {
+    "s": 0,
+    "subs": 0
+  },
+  "components": {
+    "App": {
+      "state": {
+        "m": "hidden"
+      },
+      "events": [
+        [
+          "hide",
+          [
+            [
+              "set",
+              "m",
+              "hidden"
+            ]
+          ]
+        ],
+        [
+          "show",
+          [
+            [
+              "set",
+              "m",
+              "visible"
+            ]
+          ]
+        ],
+        [
+          "one",
+          [
+            [
+              "store",
+              "s",
+              1
+            ]
+          ]
+        ],
+        [
+          "two",
+          [
+            [
+              "store",
+              "s",
+              2
+            ]
+          ]
+        ]
+      ],
+      "children": [
+        {
+          "type": "Reader"
+        },
+        {
+          "activity": "m",
+          "children": [
+            {
+              "type": "Sub"
+            }
+          ]
+        }
+      ]
+    },
+    "Reader": {
+      "stores": [
+        [
+          "n",
+          "subs",
+          []
+        ]
+      ]
+    },
+    "Sub": {
+      "state": {
+        "v": 0
+      },
+      "events": [
+        [
+          "load",
+          [
+            [
+              "task",
+              "t"
+            ]
+          ]
+        ]
+      ],
+      "tasks": [
+        [
+          "t",
+          [
+            [
+              "add",
+              "v",
+              10
+            ]
+          ]
+        ]
+      ],
+      "stores": [
+        [
+          "x",
+          "s",
+          []
+        ]
+      ],
+      "effects": [
+        {
+          "id": "a",
+          "kind": "passive"
+        },
+        {
+          "id": "x",
+          "kind": "store",
+          "setup": [
+            [
+              "from",
+              "v",
+              1
+            ],
+            [
+              "store",
+              "subs",
+              1
+            ]
+          ],
+          "cleanup": [
+            [
+              "store",
+              "subs",
+              0
+            ]
+          ]
+        },
+        {
+          "id": "b",
+          "kind": "passive"
+        }
+      ]
+    }
+  },
+  "steps": [
+    {
+      "event": [
+        "App",
+        "",
+        "one"
+      ]
+    },
+    {
+      "event": [
+        "App",
+        "",
+        "show"
+      ]
+    },
+    {
+      "event": [
+        "Sub",
+        "",
+        "load"
+      ]
+    },
+    {
+      "event": [
+        "App",
+        "",
+        "hide"
+      ]
+    },
+    {
+      "event": [
+        "App",
+        "",
+        "two"
+      ]
+    },
+    {
+      "task": true
+    },
+    {
+      "event": [
+        "App",
+        "",
+        "show"
+      ]
+    },
+    {
+      "event": [
+        "App",
+        "",
+        "one"
+      ]
+    }
+  ]
+}

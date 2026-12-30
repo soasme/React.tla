@@ -1,0 +1,50 @@
+{
+  "name": "store-sub-not-yet",
+  "about": "Before the subscribe nothing is heard: a layout effect changes the store and a passive effect declared before the store changes it back, so React renders nothing more.",
+  "root": "Sub",
+  "stores": {
+    "s": 0
+  },
+  "components": {
+    "Sub": {
+      "stores": [
+        [
+          "x",
+          "s",
+          []
+        ]
+      ],
+      "effects": [
+        {
+          "id": "l",
+          "kind": "layout",
+          "deps": [],
+          "setup": [
+            [
+              "store",
+              "s",
+              1
+            ]
+          ]
+        },
+        {
+          "id": "a",
+          "kind": "passive",
+          "deps": [],
+          "setup": [
+            [
+              "store",
+              "s",
+              0
+            ]
+          ]
+        },
+        {
+          "id": "x",
+          "kind": "store"
+        }
+      ]
+    }
+  },
+  "steps": []
+}

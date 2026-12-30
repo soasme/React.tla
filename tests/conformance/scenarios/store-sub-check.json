@@ -1,0 +1,90 @@
+{
+  "name": "store-sub-check",
+  "about": "React reads the snapshot again after subscribing: a change by an earlier effect renders the component although nothing told it. A subscribe that changes its own store renders it too.",
+  "root": "App",
+  "stores": {
+    "s": 0,
+    "t": 0
+  },
+  "components": {
+    "App": {
+      "children": [
+        {
+          "type": "Early"
+        },
+        {
+          "type": "Own"
+        }
+      ]
+    },
+    "Early": {
+      "stores": [
+        [
+          "x",
+          "s",
+          []
+        ]
+      ],
+      "effects": [
+        {
+          "id": "a",
+          "kind": "passive",
+          "deps": [],
+          "setup": [
+            [
+              "store",
+              "s",
+              5
+            ]
+          ]
+        },
+        {
+          "id": "x",
+          "kind": "store"
+        },
+        {
+          "id": "b",
+          "kind": "passive",
+          "deps": [
+            "x"
+          ]
+        }
+      ]
+    },
+    "Own": {
+      "stores": [
+        [
+          "y",
+          "t",
+          []
+        ]
+      ],
+      "effects": [
+        {
+          "id": "a",
+          "kind": "passive",
+          "deps": []
+        },
+        {
+          "id": "y",
+          "kind": "store",
+          "setup": [
+            [
+              "store",
+              "t",
+              7
+            ]
+          ]
+        },
+        {
+          "id": "b",
+          "kind": "passive",
+          "deps": [
+            "y"
+          ]
+        }
+      ]
+    }
+  },
+  "steps": []
+}

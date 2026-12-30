@@ -1,0 +1,108 @@
+{
+  "name": "store-sub-inline",
+  "about": "A subscribe function written inline subscribes again after every render, in hook order.",
+  "root": "App",
+  "stores": {
+    "s": 0,
+    "subs": 0
+  },
+  "components": {
+    "App": {
+      "state": {
+        "k": 0
+      },
+      "events": [
+        [
+          "next",
+          [
+            [
+              "add",
+              "k",
+              1
+            ]
+          ]
+        ]
+      ],
+      "children": [
+        {
+          "type": "Sub",
+          "props": [
+            [
+              "k",
+              "k"
+            ]
+          ]
+        },
+        {
+          "type": "Reader"
+        }
+      ]
+    },
+    "Reader": {
+      "stores": [
+        [
+          "n",
+          "subs",
+          []
+        ]
+      ]
+    },
+    "Sub": {
+      "stores": [
+        [
+          "x",
+          "s",
+          []
+        ]
+      ],
+      "effects": [
+        {
+          "id": "a",
+          "kind": "passive"
+        },
+        {
+          "id": "x",
+          "kind": "store",
+          "setup": [
+            [
+              "store",
+              "subs",
+              1
+            ]
+          ],
+          "cleanup": [
+            [
+              "store",
+              "subs",
+              0
+            ]
+          ],
+          "inline": true
+        },
+        {
+          "id": "b",
+          "kind": "passive"
+        }
+      ]
+    }
+  },
+  "steps": [
+    {
+      "event": [
+        "App",
+        "",
+        "next"
+      ]
+    },
+    {
+      "event": [
+        "App",
+        "",
+        "next"
+      ]
+    },
+    {
+      "unmount": true
+    }
+  ]
+}

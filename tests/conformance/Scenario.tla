@@ -138,7 +138,13 @@ Children(c, props, state) ==
                 ELSE Opt(d, "children", <<>>)
     IN ToElements(c, list, props, state)
 
+\* "store": where the component's `stores` entry of that id is called, which
+\* then has a StoreSubscription; "inline": subscribe has no useCallback.
 ToEffect(e, props, state) ==
+    IF e.kind = "store"
+    THEN IF Has(e, "inline") THEN EveryRender(StoreSubscription(e.id))
+         ELSE StoreSubscription(e.id)
+    ELSE
     LET deps == IF Has(e, "deps") THEN Deps(e.deps, props, state) ELSE <<>>
         fx == IF e.kind = "handle" THEN ImperativeHandle(e.id, ForwardedRef(props), deps)
               ELSE IF e.kind = "layout" THEN LayoutEffect(e.id, deps)

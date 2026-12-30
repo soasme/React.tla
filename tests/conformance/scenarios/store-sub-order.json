@@ -1,0 +1,156 @@
+{
+  "name": "store-sub-order",
+  "about": "A StoreSubscription subscribes among the passive effects, in hook order, and its setup and cleanup reach another component. It subscribes again when its deps change and unsubscribes on removal. A store without one stays first.",
+  "root": "App",
+  "stores": {
+    "s": 0,
+    "subs": 0
+  },
+  "components": {
+    "App": {
+      "state": {
+        "k": 0,
+        "on": 1
+      },
+      "events": [
+        [
+          "next",
+          [
+            [
+              "add",
+              "k",
+              1
+            ]
+          ]
+        ],
+        [
+          "poke",
+          [
+            [
+              "store",
+              "s",
+              1
+            ]
+          ]
+        ],
+        [
+          "off",
+          [
+            [
+              "set",
+              "on",
+              0
+            ]
+          ]
+        ]
+      ],
+      "children": [
+        {
+          "type": "Reader"
+        },
+        {
+          "type": "Sub",
+          "if": [
+            "on",
+            1
+          ],
+          "props": [
+            [
+              "k",
+              "k"
+            ]
+          ]
+        }
+      ]
+    },
+    "Reader": {
+      "stores": [
+        [
+          "n",
+          "subs",
+          []
+        ]
+      ]
+    },
+    "Sub": {
+      "stores": [
+        [
+          "x",
+          "s",
+          [
+            "k"
+          ]
+        ],
+        [
+          "y",
+          "s",
+          []
+        ]
+      ],
+      "effects": [
+        {
+          "id": "l",
+          "kind": "layout",
+          "deps": [
+            "k"
+          ]
+        },
+        {
+          "id": "a",
+          "kind": "passive",
+          "deps": [
+            "k"
+          ]
+        },
+        {
+          "id": "x",
+          "kind": "store",
+          "setup": [
+            [
+              "store",
+              "subs",
+              1
+            ]
+          ],
+          "cleanup": [
+            [
+              "store",
+              "subs",
+              0
+            ]
+          ]
+        },
+        {
+          "id": "b",
+          "kind": "passive",
+          "deps": [
+            "k"
+          ]
+        }
+      ]
+    }
+  },
+  "steps": [
+    {
+      "event": [
+        "App",
+        "",
+        "next"
+      ]
+    },
+    {
+      "event": [
+        "App",
+        "",
+        "poke"
+      ]
+    },
+    {
+      "event": [
+        "App",
+        "",
+        "off"
+      ]
+    }
+  ]
+}

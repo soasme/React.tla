@@ -1,0 +1,43 @@
+{
+  "name": "store-sub-hydrate",
+  "about": "Hydration: React subscribes in hook order and then reads the client snapshot, which differs from the server one that was rendered.",
+  "root": "App",
+  "stores": {
+    "s": "client"
+  },
+  "server": {
+    "stores": {
+      "s": "server"
+    }
+  },
+  "components": {
+    "App": {
+      "stores": [
+        [
+          "x",
+          "s",
+          []
+        ]
+      ],
+      "effects": [
+        {
+          "id": "a",
+          "kind": "passive",
+          "deps": []
+        },
+        {
+          "id": "x",
+          "kind": "store"
+        },
+        {
+          "id": "b",
+          "kind": "passive",
+          "deps": [
+            "x"
+          ]
+        }
+      ]
+    }
+  },
+  "steps": []
+}
