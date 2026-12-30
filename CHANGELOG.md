@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- CI checks the models of `examples/ahooks`, `examples/jotai` and `examples/swr`
+  too, and fails for a `.cfg` under `examples/` that `tlasm.json` does not list.
+
 ## 0.3.0
 
 - Run the subscribe and unsubscribe of a `useSyncExternalStore` store in `Do`,

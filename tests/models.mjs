@@ -1,11 +1,12 @@
 // Checks the models that tlasm.json lists, with Manyan, or with TLC:
 //   node tests/models.mjs [--tlc TLA2TOOLS.jar]
 // SHARD=2/2 checks every second model, so that CI can run the list in parts.
+// It also fails for a .cfg under examples/ that no model in tlasm.json uses.
 // `manyan -test` does not find a package's own modules from another directory,
 // so this passes them as a library.
 import { spawnSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
-import { basename, dirname, join, resolve } from 'node:path';
+import { readdirSync, readFileSync } from 'node:fs';
+import { basename, dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -13,21 +14,33 @@ const tlc = process.argv[2] === '--tlc' ? resolve(process.argv[3]) : null;
 const library = `-DTLA-Library=${join(root, 'modules')}`;
 const exitStatus = { success: 0, 'assumption failure': 10, 'safety failure': 12 };
 
-const check = (spec) => {
+// As in tlasm, a model's config defaults to its module's path with .cfg.
+const configOf = (spec) => spec.replace(/\.tla$/, '.cfg');
+
+const check = (spec, config = configOf(spec)) => {
   const [cmd, args] = tlc
-    ? ['java', [library, '-cp', tlc, 'tlc2.TLC', '-workers', '1', '-noGenerateSpecTE', '-metadir', join(root, 'build/states', basename(spec))]]
+    ? ['java', [library, '-cp', tlc, 'tlc2.TLC', '-workers', '1', '-noGenerateSpecTE', '-metadir', join(root, 'build/states', basename(config))]]
     : [process.env.MANYAN ?? 'manyan', [library, '-noGenerateSpecTE']];
-  return spawnSync(cmd, [...args, basename(spec)], { cwd: join(root, dirname(spec)), encoding: 'utf8', maxBuffer: 1 << 26 });
+  return spawnSync(cmd, [...args, '-config', relative(dirname(spec), config), basename(spec)], { cwd: join(root, dirname(spec)), encoding: 'utf8', maxBuffer: 1 << 26 });
 };
 
 const [shard, shards] = (process.env.SHARD || '1/1').split('/').map(Number);
 const listed = JSON.parse(readFileSync(join(root, 'tlasm.json'))).models;
 
 let failed = 0;
-for (const { spec, result = 'success' } of listed.filter((_, i) => i % shards === shard - 1)) {
-  const run = check(spec);
+const used = new Set(listed.map(({ spec, config = configOf(spec) }) => config));
+for (const file of readdirSync(join(root, 'examples'), { recursive: true }).sort()) {
+  const config = `examples/${file}`;
+  if (!file.endsWith('.cfg') || /(^|\/)(node_modules|tlasm_modules)\//.test(file) || used.has(config)) continue;
+  failed++;
+  console.log(`FAIL ${config} is not the config of any model in tlasm.json`);
+}
+for (const { spec, config = configOf(spec), result = 'success' } of listed.filter((_, i) => i % shards === shard - 1)) {
+  const start = Date.now();
+  const run = check(spec, config);
   const ok = run.status === exitStatus[result];
-  console.log(`${ok ? 'ok  ' : 'FAIL'} ${spec} (${result})`);
+  const name = config === configOf(spec) ? spec : `${spec} with ${basename(config)}`;
+  console.log(`${ok ? 'ok  ' : 'FAIL'} ${name} (${result}) ${Math.round((Date.now() - start) / 1000)}s`);
   if (!ok) {
     failed++;
     console.log(`exit ${run.status}\n${run.stdout}${run.stderr}`);
