@@ -41,6 +41,7 @@ always current.
 | ignore flag or `AbortController` in a cleanup | `Cancel(result, {Task(name, arg)})` |
 | `addEventListener` on `window`, an observer's callback | `Listen(ctx.self, name)`, `Unlisten(ctx.self, name)` among the updates of setup and cleanup; `Do` gets `<<"event", name>>` |
 | the browser or your code dispatching it | `DispatchEvent(name)` among the updates of an `Env` result, or of any `Result` |
+| a discrete native event (`click`, `mouseup`, `touchend`) behind an `Env` result | `Discrete(result)` |
 | `useRef` | `SetRef`, `ReadRef(ctx, name, initial)` |
 | `forwardRef`, `useImperativeHandle` | `WithRef(element, ref)`, `ImperativeHandle(id, ForwardedRef(props), deps)`, `Invoke(handle, method, arg)` |
 | `useMemo`, `useContext`, `useSyncExternalStore`, `useDeferredValue`, `useOptimistic`, `useId`, `useFormStatus` | `WithHooks(state, <<UseMemo(..), UseContext(..), UseId(..), ..>>)` |

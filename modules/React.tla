@@ -288,8 +288,9 @@ LOCAL Outside(result) ==
                     [n \in DOMAIN @ |->
                         IF @[n].fn = "$emit" THEN [@[n] EXCEPT !.from = "world"]
                         ELSE @[n]]]
+        lane == IF "discrete" \in DOMAIN result THEN "sync" ELSE "default"
         s == Committer!Absorb(State(tree, world, tasks, log), mine, Outsider,
-                              OutsideCtx, "default")
+                              OutsideCtx, lane)
     IN [s EXCEPT !.tree = Committer!Notify(@, s.world)]
 
 (* A transition's render yields between components, and the world can      *)

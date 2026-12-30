@@ -295,6 +295,12 @@ Nothing(world) == Result(world, <<>>, <<>>)
 \* AbortController or a `let ignore` flag does in a cleanup.
 Cancel(result, tasks) == [result EXCEPT !.cancel = tasks]
 
+(* An Env result that a discrete event of the browser causes, such as a    *)
+(* click or the end of a touch: its updates, and those of its listeners,   *)
+(* are urgent, as a handler's are. Without it they have the default        *)
+(* priority, as those of a storage event, a timer or a message.            *)
+Discrete(result) == [discrete |-> TRUE] @@ result
+
 \* Asynchronous work (a fetch, a timer) that finishes later, in any order.
 \* When it does, Do gets <<"task", name, arg>> with the ctx that started it,
 \* so it sees the props and state of that render: a JavaScript closure.

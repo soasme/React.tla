@@ -440,9 +440,17 @@ that React keeps current, as `useEventListener` does, `SetRef` what it needs in
 a layout effect. A listener that is never removed stays after its instance is
 gone, as in the browser. The updates get the priority of the code that
 dispatches, except that an event that a listener of an `Env` event dispatches
-gets the default one. A task that a listener starts belongs to its instance,
-and `Cancel` in a cleanup gives it up, unlike one of the `Env` result itself.
-An event is a name, so keep its details in the world.
+gets the default one. Those of an `Env` result get the default priority, as for
+a `storage` event, a timer or a message. Wrap the result in `Discrete` when a
+discrete event of the browser causes it, such as `click`, `keydown`,
+`mouseup`, `touchend`, `popstate` or `focus`: then they are urgent, and React
+renders before anything else happens. A continuous event, such as `mousemove`,
+`touchmove` or `scroll`, needs no wrapper: the default priority stands for it.
+`resize` is discrete on React 18 and continuous on React 19, so wrap it only
+under `ReactMajor = 18`.
+
+A task that a listener starts belongs to its instance, and `Cancel` in a cleanup
+gives it up, unlike one of the `Env` result itself. An event is a name, so keep its details in the world.
 In a real browser React can render between two listeners of a
 user's event; the model, like `dispatchEvent`, does not.
 `FlushSync` in a listener's `Do`, or in an `Env` result, is not modelled: the

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `Discrete` gives the updates of an `Env` result the priority of a discrete
+  event. A model that defines its own `Discrete` has to rename it.
 - Model events of the world with `Listen`, `Unlisten` and `DispatchEvent`: a listener on
   window, an observer's callback. A model that defines its own `Listen`,
   `Unlisten`, `DispatchEvent` or `eventListeners` has to rename it.

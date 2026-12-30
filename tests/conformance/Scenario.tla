@@ -362,9 +362,11 @@ Perform(a) ==
        /\ Unmount
     \* world: an Env result that does these actions.
     \/ /\ Has(a, "world")
-       /\ Happen(Act("$world", Nothing(world), a.world,
-                     [self |-> [path |-> <<>>, gen |-> 0], props |-> NoState,
-                      state |-> NoState], FALSE))
+       /\ LET done == Act("$world", Nothing(world), a.world,
+                          [self |-> [path |-> <<>>, gen |-> 0], props |-> NoState,
+                           state |-> NoState], FALSE)
+          \* discrete: the event of the world is a discrete one in React.
+          IN Happen(IF Has(a, "discrete") THEN Discrete(done) ELSE done)
 
 \* tear: the store changes while React renders, after the component it names.
 Torn(a) ==
