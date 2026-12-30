@@ -12,8 +12,9 @@
 (* writes it by hand: hiding runs the cleanups of Host's effects, showing   *)
 (* runs their setups, and the instance and its refs stay. That is React's   *)
 (* documented behaviour, confirmed on real React in repro/. The refs and    *)
-(* the timer are in the world here, since an Env step cannot reach React's  *)
-(* refs, and the timer fires from Env once it is due.                       *)
+(* the timer are in the world here, as this was written when an Env step    *)
+(* could not reach React's refs, and the timer fires from Env once it is    *)
+(* due.                                                                     *)
 (***************************************************************************)
 EXTENDS React, DebounceLib, FiniteSets
 

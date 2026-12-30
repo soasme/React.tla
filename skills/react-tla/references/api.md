@@ -12,13 +12,13 @@ them for anything this page only names.
 | constant | what to give it |
 |---|---|
 | `ReactMajor`, `StrictMode`, `Trace` | `18` or `19`, `TRUE`/`FALSE`, `TRUE` to record `log` |
-| `RootElement` | `Element(type, props)`, or `Hydrate(serverWorld, element)` |
+| `RootElement` | `Element(type, props)`, or `Hydrate(serverWorld, element)`; `WithTasks(tasks, ..)` around it for work in flight at the first render |
 | `InitialWorld` | everything outside React |
 | `Render(type, props, state, world)` | `Output(children, effects, events)`, `Suspend` or `Throw` |
 | `InitState(type, props)` | a record, a field for each state hook |
 | `Do(type, action, ctx, world)` | effects, cleanups, handlers, finished tasks |
 | `Apply(fn, value, arg)` | updaters, reducers, memos, snapshots; `NoUpdaters` if none |
-| `Env(world)` | a set of `Result`s the world can produce by itself; `NoEnv` if none |
+| `Env(world)` | a set of `Result`s the world can produce by itself; `NoEnv` if none. Their tasks belong to the world: `Do` gets them with type `"$world"` |
 
 One `Render`, `InitState` and `Do` serve every component, so branch on `type`.
 
@@ -39,6 +39,9 @@ always current.
 | `flushSync(fn)`, in a handler or a task | `FlushSync(result of fn, then)`; the rest of the handler runs on `<<"flushed", then>>` |
 | `await`, `.then`, a timer | `Task(name, arg)`; the rest runs on `<<"task", name, arg>>` |
 | ignore flag or `AbortController` in a cleanup | `Cancel(result, {Task(name, arg)})` |
+| `addEventListener` on `window`, an observer's callback | `Listen(ctx.self, name)`, `Unlisten(ctx.self, name)` among the updates of setup and cleanup; `Do` gets `<<"event", name>>` |
+| the browser or your code dispatching it | `DispatchEvent(name)` among the updates of an `Env` result, or of any `Result` |
+| a discrete native event (`click`, `mouseup`, `touchend`) behind an `Env` result | `Discrete(result)` |
 | `useRef` | `SetRef`, `ReadRef(ctx, name, initial)` |
 | `forwardRef`, `useImperativeHandle` | `WithRef(element, ref)`, `ImperativeHandle(id, ForwardedRef(props), deps)`, `Invoke(handle, method, arg)` |
 | `useMemo`, `useContext`, `useSyncExternalStore`, `useDeferredValue`, `useOptimistic`, `useId`, `useFormStatus` | `WithHooks(state, <<UseMemo(..), UseContext(..), UseId(..), ..>>)` |

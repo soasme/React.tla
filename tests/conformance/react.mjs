@@ -60,13 +60,19 @@ const setStore = (name, v) => {
   for (const listener of [...listeners]) listener();
 };
 
+// The outside: what an Env result does. It has no component.
+const world = { component: scenario.world ?? {}, props: {}, state: {}, refs: {} };
+
 // Outlast the scheduler's slice, so that React yields after this component
 // and the store changes before the next one renders.
 function tearAfter(c, k) {
   if (!tear || tear.after[0] !== c || tear.after[1] !== k) return;
-  const { store } = tear;
+  const { store, task } = tear;
   tear = null;
-  setImmediate(() => setStore(...store));
+  setImmediate(() => {
+    setStore(...store);
+    if (task) startTask(task, world);
+  });
   for (const end = Date.now() + 10; Date.now() < end;);
 }
 
@@ -75,6 +81,22 @@ const reducers = {
   // Returns the same state for an action it does not take.
   max: (old, n) => (n > old ? n : old),
 };
+
+// The listeners on window: each instance's, by the object that is its refs.
+let added, listening;
+function listen(name, ctx) {
+  const listener = () => act(ctx.component.listens.find(([n]) => n === name)?.[1] ?? [], ctx);
+  window.addEventListener(name, listener);
+  added.push([name, listener]);
+  if (!listening.has(ctx.refs)) listening.set(ctx.refs, []);
+  listening.get(ctx.refs).push({ name, ctx, listener });
+}
+function unlisten(name, ctx) {
+  const mine = listening.get(ctx.refs) ?? [];
+  let n = mine.findIndex((l) => l.name === name && l.ctx === ctx);
+  if (n < 0) n = mine.findIndex((l) => l.name === name);
+  if (n >= 0) window.removeEventListener(name, mine.splice(n, 1)[0].listener);
+}
 
 function act(actions, ctx, lane) {
   for (const [kind, hook, n, rest] of actions) {
@@ -87,6 +109,9 @@ function act(actions, ctx, lane) {
     else if (kind === 'see') setStore(hook, ctx.event(n));
     else if (kind === 'fromref') ctx.set[hook](ctx.refs[n] ?? 0);
     else if (kind === 'store') setStore(hook, n);
+    else if (kind === 'listen') listen(hook, ctx);
+    else if (kind === 'unlisten') unlisten(hook, ctx);
+    else if (kind === 'emit') window.dispatchEvent(new window.Event(hook));
     else if (kind === 'start') ctx.start[hook](() => act(n, ctx));
     else if (kind === 'async') {
       ctx.start[hook](async () => {
@@ -417,6 +442,9 @@ async function run(choices) {
   resources = new Map();
   stores = { ...scenario.stores };
   listeners = new Set();
+  added = [];
+  listening = new Map();
+  world.refs = {};
   tear = null;
   const widths = [];
   const container = document.body.appendChild(document.createElement('div'));
@@ -426,6 +454,22 @@ async function run(choices) {
   const element = mode === 'strict' ? h(React.StrictMode, null, app) : app;
   // The scenario's own errors are expected, caught or not.
   const options = { onCaughtError() {}, onUncaughtError() {} };
+  // startup: tasks of the world started before the first render. Each may
+  // finish before it, in any order, or after React settles.
+  for (const name of scenario.startup ?? []) startTask(name, world);
+  const startup = tasks.splice(0);
+  const pick = (width) => {
+    const n = choices[widths.length] ?? 0;
+    widths.push(width);
+    return n;
+  };
+  const beforeRender = () => {
+    while (startup.length) {
+      const n = pick(startup.length + 1);
+      if (!n) return;
+      startup.splice(n - 1, 1)[0]();
+    }
+  };
   let root;
   if (scenario.server) {
     const client = stores;
@@ -434,6 +478,7 @@ async function run(choices) {
     container.innerHTML = renderToString(element);
     serving = false;
     stores = client;
+    beforeRender();
     note({ e: 'hydrate', c: '', k: '' });
     // React 18 reports a mismatch several times over.
     let reported = false;
@@ -447,13 +492,20 @@ async function run(choices) {
       },
     });
   } else {
+    beforeRender();
     root = createRoot(container, options);
     root.render(element);
   }
   await settle();
+  while (startup.length) {
+    startup.splice(pick(startup.length), 1)[0]();
+    await settle();
+  }
   // Takes one action; false if the screen or the tasks do not allow it.
-  const perform = ({ event, submit, task, unmount }) => {
-    if (submit) {
+  const perform = ({ event, submit, task, unmount, world: actions }) => {
+    if (actions) {
+      act(actions, world);
+    } else if (submit) {
       const [c, k, name] = submit;
       const form = find(container, `x-c[data-c="${c}"][data-k="${k}"]`).filter(visible)[0]
         ?.querySelector(`form[data-form="${name}"]`);
@@ -490,6 +542,7 @@ async function run(choices) {
   root.unmount();
   await settle();
   container.remove();
+  for (const [name, listener] of added) window.removeEventListener(name, listener);
   for (const target of Object.values(portals)) target.remove();
   return { log: result, widths };
 }

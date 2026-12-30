@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+- `WithTasks` starts tasks before the first render, as a store created at
+  module level does. A model that defines its own `WithTasks` has to
+  rename it.
+- `Discrete` gives the updates of an `Env` result the priority of a discrete
+  event. A model that defines its own `Discrete` has to rename it.
+- Model events of the world with `Listen`, `Unlisten` and `DispatchEvent`: a listener on
+  window, an observer's callback. A model that defines its own `Listen`,
+  `Unlisten`, `DispatchEvent` or `eventListeners` has to rename it.
+- An `Env` result can start tasks and write refs. Before, both were dropped, so
+  a model whose `Env` returns tasks now runs them. They belong to the world:
+  `Do` gets `<<"task", name, arg>>` with the type `"$world"`. A model that
+  defines its own `Happen` has to rename it.
 - Add `NoInstance`, for a field of `world` or state that holds a `ctx.self`
   later (#129). A model that defines its own `NoInstance` has to rename it.
 - Fix: a boolean, string or record update left queued no longer stops the check

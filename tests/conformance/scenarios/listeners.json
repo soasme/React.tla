@@ -1,0 +1,390 @@
+{
+ "about": "Listeners on window: their order, their closures, a cleanup, a missing cleanup, and events from the world, a handler and a layout effect.", 
+ "root": "App", 
+ "stores": {
+  "s": 0, 
+  "t": 0
+ }, 
+ "components": {
+  "App": {
+   "state": {
+    "n": 0, 
+    "o": 1, 
+    "p": 0
+   }, 
+   "stores": [
+    [
+     "x", 
+     "s", 
+     []
+    ], 
+    [
+     "y", 
+     "t", 
+     []
+    ]
+   ], 
+   "events": [
+    [
+     "bump", 
+     [
+      [
+       "add", 
+       "n", 
+       1
+      ]
+     ]
+    ], 
+    [
+     "shout", 
+     [
+      [
+       "add", 
+       "n", 
+       1
+      ], 
+      [
+       "emit", 
+       "ping"
+      ]
+     ]
+    ], 
+    [
+     "layout", 
+     [
+      [
+       "add", 
+       "p", 
+       1
+      ]
+     ]
+    ], 
+    [
+     "close", 
+     [
+      [
+       "set", 
+       "o", 
+       0
+      ]
+     ]
+    ]
+   ], 
+   "effects": [
+    {
+     "id": "show", 
+     "kind": "layout", 
+     "deps": [
+      "x", 
+      "y"
+     ]
+    }
+   ], 
+   "children": [
+    {
+     "type": "A", 
+     "if": [
+      "o", 
+      1
+     ], 
+     "props": [
+      [
+       "n", 
+       "n"
+      ]
+     ]
+    }, 
+    {
+     "type": "B", 
+     "props": [
+      [
+       "p", 
+       "p"
+      ]
+     ]
+    }, 
+    {
+     "type": "Leak", 
+     "if": [
+      "o", 
+      1
+     ]
+    }
+   ]
+  }, 
+  "A": {
+   "state": {
+    "k": 0
+   }, 
+   "effects": [
+    {
+     "id": "sub", 
+     "kind": "passive", 
+     "deps": [
+      "n"
+     ], 
+     "setup": [
+      [
+       "listen", 
+       "storage"
+      ]
+     ], 
+     "cleanup": [
+      [
+       "unlisten", 
+       "storage"
+      ]
+     ]
+    }
+   ], 
+   "listens": [
+    [
+     "storage", 
+     [
+      [
+       "store", 
+       "s", 
+       1
+      ], 
+      [
+       "add", 
+       "k", 
+       1
+      ]
+     ]
+    ]
+   ]
+  }, 
+  "B": {
+   "state": {
+    "k": 0, 
+    "m": 0, 
+    "v": 0
+   }, 
+   "effects": [
+    {
+     "id": "sub", 
+     "kind": "passive", 
+     "deps": [], 
+     "setup": [
+      [
+       "listen", 
+       "storage"
+      ], 
+      [
+       "listen", 
+       "ping"
+      ], 
+      [
+       "listen", 
+       "intersect"
+      ], 
+      [
+       "listen", 
+       "leaked"
+      ]
+     ], 
+     "cleanup": [
+      [
+       "unlisten", 
+       "storage"
+      ], 
+      [
+       "unlisten", 
+       "ping"
+      ], 
+      [
+       "unlisten", 
+       "intersect"
+      ], 
+      [
+       "unlisten", 
+       "leaked"
+      ]
+     ]
+    }, 
+    {
+     "id": "shout", 
+     "kind": "layout", 
+     "deps": [
+      "p"
+     ], 
+     "setup": [
+      [
+       "emit", 
+       "ping"
+      ]
+     ]
+    }
+   ], 
+   "listens": [
+    [
+     "storage", 
+     [
+      [
+       "store", 
+       "s", 
+       2
+      ], 
+      [
+       "from", 
+       "k", 
+       1
+      ]
+     ]
+    ], 
+    [
+     "ping", 
+     [
+      [
+       "add", 
+       "m", 
+       1
+      ]
+     ]
+    ], 
+    [
+     "intersect", 
+     [
+      [
+       "setref", 
+       "seen", 
+       5
+      ], 
+      [
+       "task", 
+       "load"
+      ]
+     ]
+    ], 
+    [
+     "leaked", 
+     [
+      [
+       "add", 
+       "m", 
+       100
+      ]
+     ]
+    ]
+   ], 
+   "tasks": [
+    [
+     "load", 
+     [
+      [
+       "fromref", 
+       "v", 
+       "seen"
+      ]
+     ]
+    ]
+   ]
+  }, 
+  "Leak": {
+   "effects": [
+    {
+     "id": "sub", 
+     "kind": "passive", 
+     "deps": [], 
+     "setup": [
+      [
+       "listen", 
+       "storage"
+      ]
+     ]
+    }
+   ], 
+   "listens": [
+    [
+     "storage", 
+     [
+      [
+       "store", 
+       "t", 
+       1
+      ], 
+      [
+       "emit", 
+       "leaked"
+      ]
+     ]
+    ]
+   ]
+  }
+ }, 
+ "steps": [
+  {
+   "world": [
+    [
+     "emit", 
+     "storage"
+    ]
+   ]
+  }, 
+  {
+   "event": [
+    "App", 
+    "", 
+    "bump"
+   ]
+  }, 
+  {
+   "world": [
+    [
+     "emit", 
+     "storage"
+    ]
+   ]
+  }, 
+  {
+   "event": [
+    "App", 
+    "", 
+    "shout"
+   ]
+  }, 
+  {
+   "event": [
+    "App", 
+    "", 
+    "layout"
+   ]
+  }, 
+  {
+   "world": [
+    [
+     "emit", 
+     "intersect"
+    ]
+   ]
+  }, 
+  {
+   "task": true
+  }, 
+  {
+   "event": [
+    "App", 
+    "", 
+    "close"
+   ]
+  }, 
+  {
+   "world": [
+    [
+     "store", 
+     "s", 
+     0
+    ]
+   ]
+  }, 
+  {
+   "world": [
+    [
+     "emit", 
+     "storage"
+    ]
+   ]
+  }
+ ]
+}

@@ -1,0 +1,270 @@
+{
+ "about": "The priority of a listener's updates: discrete events are urgent; continuous and other ones are not, nor is a custom event that a listener of a discrete one dispatches.", 
+ "root": "App", 
+ "components": {
+  "App": {
+   "state": {
+    "a": 0, 
+    "b": 0, 
+    "c": 0, 
+    "d": 0
+   }, 
+   "effects": [
+    {
+     "id": "sub", 
+     "kind": "passive", 
+     "deps": [], 
+     "setup": [
+      [
+       "listen", 
+       "storage"
+      ], 
+      [
+       "listen", 
+       "mouseup"
+      ], 
+      [
+       "listen", 
+       "mousemove"
+      ], 
+      [
+       "listen", 
+       "local"
+      ], 
+      [
+       "listen", 
+       "touchmove"
+      ], 
+      [
+       "listen", 
+       "touchend"
+      ]
+     ], 
+     "cleanup": [
+      [
+       "unlisten", 
+       "storage"
+      ], 
+      [
+       "unlisten", 
+       "mouseup"
+      ], 
+      [
+       "unlisten", 
+       "mousemove"
+      ], 
+      [
+       "unlisten", 
+       "local"
+      ], 
+      [
+       "unlisten", 
+       "touchmove"
+      ], 
+      [
+       "unlisten", 
+       "touchend"
+      ]
+     ]
+    }, 
+    {
+     "id": "seen", 
+     "kind": "layout", 
+     "deps": [
+      "a", 
+      "b", 
+      "c", 
+      "d"
+     ]
+    }, 
+    {
+     "id": "later", 
+     "kind": "passive", 
+     "deps": [
+      "b"
+     ]
+    }
+   ], 
+   "listens": [
+    [
+     "storage", 
+     [
+      [
+       "add", 
+       "a", 
+       1
+      ]
+     ]
+    ], 
+    [
+     "mouseup", 
+     [
+      [
+       "add", 
+       "b", 
+       1
+      ], 
+      [
+       "emit", 
+       "local"
+      ]
+     ]
+    ], 
+    [
+     "mousemove", 
+     [
+      [
+       "add", 
+       "c", 
+       1
+      ]
+     ]
+    ], 
+    [
+     "local", 
+     [
+      [
+       "add", 
+       "d", 
+       1
+      ]
+     ]
+    ], 
+    [
+     "touchmove", 
+     [
+      [
+       "add", 
+       "c", 
+       1
+      ]
+     ]
+    ], 
+    [
+     "touchend", 
+     [
+      [
+       "add", 
+       "b", 
+       1
+      ]
+     ]
+    ]
+   ]
+  }
+ }, 
+ "steps": [
+  {
+   "world": [
+    [
+     "emit", 
+     "mouseup"
+    ]
+   ], 
+   "discrete": true
+  }, 
+  {
+   "now": [
+    {
+     "world": [
+      [
+       "emit", 
+       "storage"
+      ]
+     ]
+    }, 
+    {
+     "world": [
+      [
+       "emit", 
+       "mouseup"
+      ]
+     ], 
+     "discrete": true
+    }
+   ]
+  }, 
+  {
+   "now": [
+    {
+     "world": [
+      [
+       "emit", 
+       "mousemove"
+      ]
+     ]
+    }, 
+    {
+     "world": [
+      [
+       "emit", 
+       "mouseup"
+      ]
+     ], 
+     "discrete": true
+    }
+   ]
+  }, 
+  {
+   "now": [
+    {
+     "world": [
+      [
+       "emit", 
+       "touchmove"
+      ]
+     ]
+    }, 
+    {
+     "world": [
+      [
+       "emit", 
+       "touchend"
+      ]
+     ], 
+     "discrete": true
+    }
+   ]
+  }, 
+  {
+   "now": [
+    {
+     "world": [
+      [
+       "emit", 
+       "mousemove"
+      ]
+     ]
+    }, 
+    {
+     "world": [
+      [
+       "emit", 
+       "storage"
+      ]
+     ]
+    }
+   ]
+  }, 
+  {
+   "now": [
+    {
+     "world": [
+      [
+       "emit", 
+       "storage"
+      ]
+     ]
+    }, 
+    {
+     "world": [
+      [
+       "emit", 
+       "mousemove"
+      ]
+     ]
+    }
+   ]
+  }
+ ]
+}

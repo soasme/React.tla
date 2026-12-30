@@ -12,7 +12,8 @@ VARIABLES step, screens
 
 Has(r, f) == f \in DOMAIN r
 Opt(r, f, default) == IF Has(r, f) THEN r[f] ELSE default
-Type(c) == S.components[c]
+\* "$world" is the outside: S.world has the `tasks` it starts.
+Type(c) == IF c = "$world" THEN S.world ELSE S.components[c]
 NoState == [none |-> 0]
 
 \* A name in the scenario is a hook of the component or else a prop.
@@ -22,9 +23,13 @@ ScnWorld == [ready |-> {}, stores |-> Opt(S, "stores", NoState)]
 \* server: {"stores": ...} renders on a server with these, then hydrates.
 ScnRoot ==
     LET app == Element(S.root, NoProps)
-    IN IF Has(S, "server")
-       THEN Hydrate([ScnWorld EXCEPT !.stores = S.server.stores], app)
-       ELSE app
+        root == IF Has(S, "server")
+                THEN Hydrate([ScnWorld EXCEPT !.stores = S.server.stores], app)
+                ELSE app
+    \* startup: the names of tasks of the world in flight at the first render.
+    IN IF Has(S, "startup")
+       THEN WithTasks([i \in DOMAIN S.startup |-> Task(S.startup[i], 0)], root)
+       ELSE root
 \* reducers: hook |-> <<reducer, initial>>, a useReducer.
 Reducers(c) == Opt(Type(c), "reducers", NoState)
 \* memos: <<name, deps, sum>>, a useMemo of the sum of the values named in sum.
@@ -240,6 +245,11 @@ Act(c, result, actions, ctx, trans) ==
                   \* <<"flush", actions, then>>: flushSync and what follows it,
                   \* the last action of its list.
                   [] a[1] = "flush" -> FlushSync(Act(c, result, a[2], ctx, FALSE), a[3])
+                  [] a[1] \in {"listen", "unlisten", "emit"} ->
+                       [result EXCEPT !.updates = Append(@,
+                            CASE a[1] = "listen" -> Listen(ctx.self, a[2])
+                              [] a[1] = "unlisten" -> Unlisten(ctx.self, a[2])
+                              [] a[1] = "emit" -> DispatchEvent(a[2]))]
                   [] a[1] = "task" -> [result EXCEPT !.tasks = Append(@, Task(a[2], 0))]
                   [] a[1] = "transition" -> Act(c, result, a[2], ctx, TRUE)
          IN Act(c, next, Tail(actions), ctx, trans)
@@ -270,7 +280,9 @@ ScnDo(c, action, ctx, w) ==
                  IN IF Value(action[2], action[3], u[1]) # Value(ctx.props, ctx.state, u[1])
                     THEN u[2] ELSE <<>>
             ELSE CASE action[1] \in {"setup", "cleanup"} -> Opt(effect(action[2]), part, <<>>)
-              [] action[1] = "event" -> Named(d.events, action[2])
+              \* listens: what an event of the world, or an DispatchEvent, makes it do.
+              [] action[1] = "event" ->
+                   Named(Opt(d, "listens", <<>>) \o Opt(d, "events", <<>>), action[2])
               [] action[1] = "task" -> Named(Opt(d, "tasks", <<>>), action[2])
         seen == IF action[1] = "task" THEN [w EXCEPT !.ready = @ \cup {action[2]}] ELSE w
     \* The action of useActionState adds its argument to the state.
@@ -352,11 +364,19 @@ Perform(a) ==
        /\ \E n \in DOMAIN tasks : FinishTask(n)
     \/ /\ Has(a, "unmount")
        /\ Unmount
+    \* world: an Env result that does these actions.
+    \/ /\ Has(a, "world")
+       /\ LET done == Act("$world", Nothing(world), a.world,
+                          [self |-> [path |-> <<>>, gen |-> 0], props |-> NoState,
+                           state |-> NoState], FALSE)
+          \* discrete: the event of the world is a discrete one in React.
+          IN Happen(IF Has(a, "discrete") THEN Discrete(done) ELSE done)
 
 \* tear: the store changes while React renders, after the component it names.
 Torn(a) ==
     LET t == a.tear
-    IN Tear(Nothing([world EXCEPT !.stores[t.store[1]] = t.store[2]]),
+        started == IF Has(t, "task") THEN <<Task(t.task, 0)>> ELSE <<>>
+    IN Tear(Result([world EXCEPT !.stores[t.store[1]] = t.store[2]], <<>>, started),
             LAMBDA node : node.type = t.after[1] /\ node.key = t.after[2])
 
 (* step = <<the step being taken, its actions taken so far>>. screens has    *)
@@ -373,13 +393,24 @@ ScnInit == Init /\ step = <<0, 0>> /\ screens = <<>>
 \* A step with `tear` is its event, then the render the store changes under.
 Tearing == step[1] > 0 /\ step[2] = 0 /\ Has(S.steps[step[1]], "tear")
 
-ScnNext == \/ /\ step[2] = 0 /\ Internal /\ UNCHANGED <<step, screens>>
+(* The startup tasks finish before the first render, or once React has     *)
+(* nothing left to do after it, and all before the script starts.          *)
+Starting == Has(S, "startup") /\ step = <<0, 0>>
+            /\ \E n \in DOMAIN tasks : tasks[n].type = "$world"
+Startup ==
+    /\ Starting
+    /\ status = "new" \/ Quiescent
+    /\ \E n \in DOMAIN tasks : tasks[n].type = "$world" /\ FinishTask(n)
+    /\ UNCHANGED <<step, screens>>
+
+ScnNext == \/ Startup
+           \/ /\ step[2] = 0 /\ Internal /\ UNCHANGED <<step, screens>>
               \* The transition renders only as the script says.
               /\ ~(Tearing /\ world.stores[S.steps[step[1]].tear.store[1]]
                               # S.steps[step[1]].tear.store[2]
                   /\ passive = <<>>)
            \/ /\ Tearing /\ Torn(S.steps[step[1]]) /\ UNCHANGED <<step, screens>>
-           \/ Script
+           \/ ~Starting /\ Script
 
 Report ==
     Quiescent /\ step = <<Len(S.steps), 0>> => PrintT(<<"LOG",

@@ -35,6 +35,7 @@ VARIABLES
     world,
     tasks,     \* asynchronous work in flight
     refs,      \* per instance, what was written to its refs
+    eventListeners, \* who listens for events of the world, in the order they started
     passive,   \* passive effects (and what follows them) not yet run
     flushNow,  \* they run before anything else: the render was synchronous
     blocked,   \* the pending transition waits for something that suspended
@@ -42,21 +43,24 @@ VARIABLES
     status,    \* "new", "mounted" or "unmounted"
     log
 
-vars == <<tree, gens, world, tasks, refs, passive, flushNow, blocked, status, log,
-          resume>>
+vars == <<tree, gens, world, tasks, refs, eventListeners, passive, flushNow, blocked,
+          status, log, resume>>
 
 LOCAL Renderer == INSTANCE ReactRender
 LOCAL Committer == INSTANCE ReactCommit
 
 LOCAL EmptyTree == [x \in {} |-> 0]
-LOCAL Hydrates == RootElement.type = "$hydrate"
-LOCAL Root == IF Hydrates THEN Head(RootElement.children) ELSE RootElement
+LOCAL Started == RootElement.type = "$tasks"
+LOCAL Given == IF Started THEN Head(RootElement.children) ELSE RootElement
+LOCAL Hydrates == Given.type = "$hydrate"
+LOCAL Root == IF Hydrates THEN Head(Given.children) ELSE Given
 
 \* The path of the root element.
 RootPath == <<[k |-> "", i |-> 1]>>
 LOCAL Log(entries) == IF Trace THEN log \o entries ELSE log
 LOCAL State(t, w, ts, l) ==
-    [tree |-> t, world |-> w, tasks |-> ts, refs |-> refs, log |-> l]
+    [tree |-> t, world |-> w, tasks |-> ts, refs |-> refs, eventListeners |-> eventListeners,
+     log |-> l]
 
 ----------------------------------------------------------------------------
 (* Steps *)
@@ -65,15 +69,16 @@ LOCAL PendingLane(t, lane) ==
     \E p \in DOMAIN t : ~t[p].hidden /\ \E n \in DOMAIN t[p].q : t[p].q[n].lane = lane
 
 \* Nothing caught an error: React removes the whole tree.
-LOCAL Fail(walk, lanes, w, entries) ==
+LOCAL Fail(walk, lanes, base, entries) ==
     LET drop(kind) == IF status = "new" THEN <<>>
                       ELSE Committer!Drop(tree, RootPath, kind)
-        s == Committer!RunOps(State(EmptyTree, w, tasks, Log(entries)),
+        s == Committer!RunOps([base EXCEPT !.tree = EmptyTree, !.log = Log(entries)],
                               drop("layout"), "sync")
     IN /\ tree' = EmptyTree
        /\ world' = s.world
        /\ tasks' = s.tasks
        /\ refs' = s.refs
+       /\ eventListeners' = s.eventListeners
        /\ log' = s.log
        /\ gens' = walk.gens
        /\ passive' = drop("passive")
@@ -83,9 +88,9 @@ LOCAL Fail(walk, lanes, w, entries) ==
 
 \* React renders once more from the start when a component threw, before it
 \* gives in and commits.
-LOCAL Commit(walk, lanes, w) ==
+LOCAL Commit(walk, lanes, base) ==
     LET entries == IF walk.errored THEN walk.log \o walk.log ELSE walk.log
-    IN IF walk.err THEN Fail(walk, lanes, w, entries) ELSE
+    IN IF walk.err THEN Fail(walk, lanes, base, entries) ELSE
     LET new == walk.nodes
         \* A first commit has nothing to clean up, and still has insertion
         \* effects to set up: Cleanups lists those.
@@ -103,12 +108,14 @@ LOCAL Commit(walk, lanes, w) ==
                  \o (IF StrictMode THEN Committer!StrictOps(tree, new) ELSE <<>>)
                  \o (IF walk.pre = <<>> THEN <<>>
                      ELSE <<[run |-> "renders", log |-> walk.pre]>>)
-        s == Committer!RunOps(State(new, w, tasks, Log(walk.before \o entries)),
+        s == Committer!RunOps([base EXCEPT !.tree = new,
+                                           !.log = Log(walk.before \o entries)],
                               layout, "sync")
     IN /\ tree' = Committer!Settle(s.tree)
        /\ world' = s.world
        /\ tasks' = s.tasks
        /\ refs' = s.refs
+       /\ eventListeners' = s.eventListeners
        /\ log' = s.log
        /\ gens' = walk.gens
        /\ passive' = later
@@ -124,8 +131,9 @@ LOCAL DoRender(lanes) ==
     IN IF walk.abort
        THEN /\ blocked' = TRUE
             /\ log' = Log(walk.log)
-            /\ UNCHANGED <<tree, gens, world, tasks, refs, passive, flushNow, status>>
-       ELSE Commit(walk, lanes, world)
+            /\ UNCHANGED <<tree, gens, world, tasks, refs, eventListeners, passive, flushNow,
+                           status>>
+       ELSE Commit(walk, lanes, State(tree, world, tasks, log))
 
 LOCAL FlushPassive ==
     /\ passive # <<>>
@@ -135,6 +143,7 @@ LOCAL FlushPassive ==
           /\ world' = s.world
           /\ tasks' = s.tasks
           /\ refs' = s.refs
+          /\ eventListeners' = s.eventListeners
           /\ log' = s.log
     /\ passive' = <<>>
     /\ flushNow' = FALSE
@@ -167,7 +176,7 @@ LOCAL HiddenLanes == {"offscreen"} \cup (IF Held THEN {"held"} ELSE {})
 
 \* The server's render is logged, then "hydrate", then the client's.
 LOCAL HydrateRoot ==
-    LET serverWorld == RootElement.props.world
+    LET serverWorld == Given.props.world
         server == Renderer!ServerRender(Root, serverWorld)
         first == Renderer!HydrationRender(Root, world, serverWorld)
         differs == Renderer!Html(server.nodes, RootPath)
@@ -179,7 +188,7 @@ LOCAL HydrateRoot ==
        Commit([client EXCEPT
                   !.mismatch = differs,
                   !.before = server.log \o <<[e |-> "hydrate", c |-> "", k |-> ""]>>],
-              {"default"}, world)
+              {"default"}, State(tree, world, tasks, log))
 
 LOCAL Mount ==
     /\ status = "new"
@@ -233,6 +242,7 @@ LOCAL Flushed(before, result, type, ctx, lane) ==
        /\ world' = s.world
        /\ tasks' = s.tasks
        /\ refs' = s.refs
+       /\ eventListeners' = s.eventListeners
        /\ resume' = IF Flushes(result)
                     \* live: whether there was a tree to flush.
                     THEN <<[type |-> type, ctx |-> ctx, lane |-> lane,
@@ -249,7 +259,7 @@ LOCAL Resume ==
        \* React 18 throws out of flushSync what nothing caught, so the rest
        \* of the handler is skipped. React 19 reports it and returns.
        /\ IF ReactMajor = 18 /\ r.live /\ status = "unmounted"
-          THEN resume' = <<>> /\ UNCHANGED <<tree, world, tasks, refs>>
+          THEN resume' = <<>> /\ UNCHANGED <<tree, world, tasks, refs, eventListeners>>
           ELSE Flushed(before, result, r.type, r.ctx, r.lane)
        /\ UNCHANGED <<gens, passive, flushNow, blocked, status, log>>
 
@@ -258,7 +268,9 @@ LOCAL PassiveFirst == passive # <<>> /\ (flushNow \/ PendingLane(tree, "sync"))
 \* What React does by itself. During a flushSync it does only synchronous
 \* work, and no retry or transition.
 Internal ==
-    \/ Mount /\ UNCHANGED resume
+    \* A task from before the first render can call flushSync: the render
+    \* waits for the rest of it.
+    \/ resume = <<>> /\ Mount /\ UNCHANGED resume
     \/ IF resume = <<>>
        THEN /\ IF PassiveFirst THEN FlushPassive
                ELSE FlushPassive \/ RenderPending \/ Retry
@@ -267,6 +279,23 @@ Internal ==
        ELSE IF status = "mounted" /\ PendingLane(tree, "sync")
        THEN RenderPending /\ UNCHANGED resume
        ELSE Resume
+
+(* What an Env result, or a task of the world, runs as: it has no          *)
+(* instance, so its tasks belong to the world.                             *)
+LOCAL Outsider == "$world"
+LOCAL OutsideCtx ==
+    [self |-> [path |-> <<>>, gen |-> 0], props |-> NoProps, state |-> NoProps]
+
+\* The state after an Env result: its world, updates, tasks and refs.
+LOCAL Outside(result) ==
+    LET mine == [result EXCEPT !.updates =
+                    [n \in DOMAIN @ |->
+                        IF @[n].fn = "$emit" THEN [@[n] EXCEPT !.from = "world"]
+                        ELSE @[n]]]
+        lane == IF "discrete" \in DOMAIN result THEN "sync" ELSE "default"
+        s == Committer!Absorb(State(tree, world, tasks, log), mine, Outsider,
+                              OutsideCtx, lane)
+    IN [s EXCEPT !.tree = Committer!Notify(@, s.world)]
 
 (* A transition's render yields between components, and the world can      *)
 (* change then: `result` is what happens, after the render of a component  *)
@@ -282,30 +311,31 @@ Tear(result, At(_)) ==
     /\ ~PendingLane(tree, "sync") /\ ~PendingLane(tree, "default")
     /\ TransitionReady
     /\ ~blocked
-    /\ result.world # world
     /\ LET clean == Clean(TransitionLanes)
-           heard == Committer!Absorb(State(tree, world, tasks, log), result, "",
-                                     [self |-> [path |-> <<>>, gen |-> 0]], "default").tree
-       IN /\ ~clean.abort
+           heard == Outside(result)
+       IN /\ heard.world # world
+          /\ ~clean.abort
           /\ \E n \in DOMAIN clean.order :
                 LET at == clean.order[n]
-                    cut == [at |-> at, world |-> result.world]
+                    cut == [at |-> at, world |-> heard.world]
                     walk == Renderer!RenderTree(Root, TransitionLanes, world, cut)
                     redo == Renderer!RenderTree(Root, TransitionLanes,
-                                                result.world, Renderer!NoCut)
+                                                heard.world, Renderer!NoCut)
                     stale == \E p \in DOMAIN walk.nodes :
-                                 Committer!Stale(walk.nodes[p], result.world)
+                                 Committer!Stale(walk.nodes[p], heard.world)
                 IN /\ n < Len(clean.order)
                    /\ At(clean.nodes[at])
-                   /\ IF heard # tree
-                      THEN /\ tree' = heard
-                           /\ world' = result.world
+                   /\ IF heard.tree # tree
+                      THEN /\ tree' = heard.tree
+                           /\ world' = heard.world
+                           /\ tasks' = heard.tasks
+                           /\ refs' = heard.refs
+                           /\ eventListeners' = heard.eventListeners
                            /\ log' = Log(SubSeq(walk.log, 1, walk.mark))
-                           /\ UNCHANGED <<gens, tasks, refs, passive, flushNow,
-                                          blocked, status>>
+                           /\ UNCHANGED <<gens, passive, flushNow, blocked, status>>
                       ELSE Commit(IF stale THEN [redo EXCEPT !.log = walk.log \o @]
                                   ELSE walk,
-                                  {"transition"}, result.world)
+                                  {"transition"}, heard)
 
 ----------------------------------------------------------------------------
 (* What happens outside React: it waits while React has synchronous work.  *)
@@ -346,11 +376,11 @@ SubmitForm(path) ==
           /\ world' = s.world
           /\ tasks' = s.tasks
           /\ refs' = s.refs
+          /\ eventListeners' = s.eventListeners
     /\ UNCHANGED <<gens, passive, flushNow, blocked, status, log, resume>>
 
 \* The n-th task finishes.
 FinishTask(n) ==
-    /\ status # "new"
     /\ ~Urgent
     /\ n \in DOMAIN tasks
     /\ LET task == tasks[n]
@@ -366,18 +396,21 @@ FinishTask(n) ==
     /\ blocked' = FALSE
     /\ UNCHANGED <<gens, passive, flushNow, status, log>>
 
-\* The world changes by itself; Env's updates are those of its subscribers.
-External ==
+\* The world changes by itself: `result` is one of those Env offers.
+Happen(result) ==
     /\ status = "mounted"
     /\ ~Urgent
     /\ UNCHANGED resume
-    /\ \E result \in Env(world) :
-          /\ world' = result.world
-          /\ tree' = Committer!Notify(
-                          Committer!EnqueueAll(tree, result.updates, "default"),
-                          result.world)
+    /\ LET s == Outside(result)
+       IN /\ tree' = s.tree
+          /\ world' = s.world
+          /\ tasks' = s.tasks
+          /\ refs' = s.refs
+          /\ eventListeners' = s.eventListeners
     /\ blocked' = FALSE
-    /\ UNCHANGED <<gens, tasks, refs, passive, flushNow, status, log>>
+    /\ UNCHANGED <<gens, passive, flushNow, status, log>>
+
+External == \E result \in Env(world) : Happen(result)
 
 \* root.unmount()
 Unmount ==
@@ -391,6 +424,7 @@ Unmount ==
           /\ world' = s.world
           /\ tasks' = s.tasks
           /\ refs' = s.refs
+          /\ eventListeners' = s.eventListeners
           /\ log' = s.log
     /\ passive' = Committer!Drop(tree, RootPath, "passive")
     /\ flushNow' = TRUE
@@ -402,8 +436,11 @@ Init ==
     /\ tree = EmptyTree
     /\ gens = EmptyTree
     /\ world = InitialWorld
-    /\ tasks = <<>>
+    /\ tasks = IF Started
+               THEN Committer!Tasks(OutsideCtx, Outsider, RootElement.props.tasks)
+               ELSE <<>>
     /\ refs = EmptyTree
+    /\ eventListeners = <<>>
     /\ passive = <<>>
     /\ flushNow = FALSE
     /\ blocked = FALSE

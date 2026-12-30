@@ -48,6 +48,17 @@
       "spec": "tests/models/FlushSyncUnmounted.tla"
     },
     {
+      "spec": "tests/models/StartupFlush.tla"
+    },
+    {
+      "spec": "tests/models/EnvResult.tla",
+      "result": "safety failure"
+    },
+    {
+      "spec": "tests/models/TearingEvent.tla",
+      "result": "safety failure"
+    },
+    {
       "spec": "examples/StaleSearch.tla",
       "result": "safety failure"
     },

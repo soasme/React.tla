@@ -50,6 +50,14 @@ Hydrate(serverWorld, element) ==
     [KeyedElement("$hydrate", NoKey, [world |-> serverWorld])
         EXCEPT !.children = <<element>>]
 
+(* RootElement <- WithTasks(<<Task(name, arg), ...>>, element): work that  *)
+(* was started before root.render(), such as the storage.getItem of a      *)
+(* store created at module level. It can finish before the first render or *)
+(* at any time after. It belongs to the world: Do gets                     *)
+(* <<"task", name, arg>> with "$world" as the type.                        *)
+WithTasks(tasks, element) ==
+    [KeyedElement("$tasks", NoKey, [tasks |-> tasks]) EXCEPT !.children = <<element>>]
+
 ----------------------------------------------------------------------------
 (* What Render returns. *)
 
@@ -295,6 +303,12 @@ Nothing(world) == Result(world, <<>>, <<>>)
 \* AbortController or a `let ignore` flag does in a cleanup.
 Cancel(result, tasks) == [result EXCEPT !.cancel = tasks]
 
+(* An Env result that a discrete event of the browser causes, such as a    *)
+(* click or the end of a touch: its updates, and those of its listeners,   *)
+(* are urgent, as a handler's are. Without it they have the default        *)
+(* priority, as those of a storage event, a timer or a message.            *)
+Discrete(result) == [discrete |-> TRUE] @@ result
+
 \* Asynchronous work (a fetch, a timer) that finishes later, in any order.
 \* When it does, Do gets <<"task", name, arg>> with the ctx that started it,
 \* so it sees the props and state of that render: a JavaScript closure.
@@ -337,6 +351,24 @@ AddOptimistic(self, name, reducer, arg) ==
 (* Set(ctx.self, name, next).                                              *)
 DispatchAction(self, name, isPending, arg) ==
     Update(self, name, "$action", <<isPending, arg>>)
+
+----------------------------------------------------------------------------
+(***************************************************************************)
+(* Events of the world that code listens for: addEventListener on window,  *)
+(* an observer's callback, a socket. Listen and Unlisten go among the      *)
+(* updates of a Result, as addEventListener and removeEventListener in a   *)
+(* setup and its cleanup, and DispatchEvent is the event: among those of an Env     *)
+(* result, or of any other, as window.dispatchEvent. Each listener's Do    *)
+(* then gets <<"event", name>>, one after the other in the order they      *)
+(* started to listen, with the ctx that listened: its props and state are  *)
+(* those of that render, as for the closure given to addEventListener. A   *)
+(* handler that React keeps current reads a ref. A listener that is not    *)
+(* removed stays, also when its instance is gone.                          *)
+(***************************************************************************)
+Listen(self, name) == [fn |-> "$listen", hook |-> "$listener", to |-> self, name |-> name]
+Unlisten(self, name) == [Listen(self, name) EXCEPT !.fn = "$unlisten"]
+\* `from` is who dispatched: React's code, the world, or a listener of the world's.
+DispatchEvent(name) == [fn |-> "$emit", hook |-> "$listener", name |-> name, from |-> "react"]
 
 ----------------------------------------------------------------------------
 (* Defaults for constants a component does not use: Apply <- NoUpdaters,   *)

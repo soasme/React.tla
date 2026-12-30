@@ -1,0 +1,119 @@
+{
+ "about": "A listener removed while the event is dispatched does not run.", 
+ "root": "App", 
+ "components": {
+  "App": {
+   "children": [
+    {
+     "type": "A"
+    }, 
+    {
+     "type": "B"
+    }
+   ]
+  }, 
+  "A": {
+   "effects": [
+    {
+     "id": "sub", 
+     "kind": "passive", 
+     "deps": [], 
+     "setup": [
+      [
+       "listen", 
+       "ping"
+      ]
+     ], 
+     "cleanup": [
+      [
+       "unlisten", 
+       "ping"
+      ]
+     ]
+    }
+   ], 
+   "listens": [
+    [
+     "ping", 
+     [
+      [
+       "emit", 
+       "stop"
+      ]
+     ]
+    ]
+   ]
+  }, 
+  "B": {
+   "state": {
+    "m": 0
+   }, 
+   "effects": [
+    {
+     "id": "sub", 
+     "kind": "passive", 
+     "deps": [], 
+     "setup": [
+      [
+       "listen", 
+       "stop"
+      ], 
+      [
+       "listen", 
+       "ping"
+      ]
+     ], 
+     "cleanup": [
+      [
+       "unlisten", 
+       "stop"
+      ], 
+      [
+       "unlisten", 
+       "ping"
+      ]
+     ]
+    }
+   ], 
+   "listens": [
+    [
+     "stop", 
+     [
+      [
+       "unlisten", 
+       "ping"
+      ]
+     ]
+    ], 
+    [
+     "ping", 
+     [
+      [
+       "add", 
+       "m", 
+       1
+      ]
+     ]
+    ]
+   ]
+  }
+ }, 
+ "steps": [
+  {
+   "world": [
+    [
+     "emit", 
+     "ping"
+    ]
+   ]
+  }, 
+  {
+   "world": [
+    [
+     "emit", 
+     "ping"
+    ]
+   ]
+  }
+ ]
+}
