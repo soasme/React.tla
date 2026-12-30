@@ -72,6 +72,14 @@ Throw == [Suspend EXCEPT !.suspend = FALSE, !.error = TRUE]
 LayoutEffect(id, deps) ==
     [kind |-> "layout", id |-> id, deps |-> deps, always |-> FALSE, tag |-> ""]
 PassiveEffect(id, deps) == [LayoutEffect(id, deps) EXCEPT !.kind = "passive"]
+(* useInsertionEffect. It runs in the commit before refs are attached and   *)
+(* layout effects are set up. The commit takes one component at a time,     *)
+(* children first: its insertion cleanups and setups, then its layout       *)
+(* cleanups. StrictMode does not replay it, and Suspense and Activity leave *)
+(* it in place when they hide the component. A deleted component's cleanups *)
+(* run before its layout cleanups on React 19, and in hook order on React   *)
+(* 18, which skips them if Suspense was hiding it. It must not update state.*)
+InsertionEffect(id, deps) == [LayoutEffect(id, deps) EXCEPT !.kind = "insertion"]
 \* An effect with no dependency array runs after every render.
 EveryRender(effect) == [effect EXCEPT !.always = TRUE]
 

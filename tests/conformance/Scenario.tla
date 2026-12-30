@@ -148,6 +148,7 @@ ToEffect(e, props, state) ==
     LET deps == IF Has(e, "deps") THEN Deps(e.deps, props, state) ELSE <<>>
         fx == IF e.kind = "handle" THEN ImperativeHandle(e.id, ForwardedRef(props), deps)
               ELSE IF e.kind = "layout" THEN LayoutEffect(e.id, deps)
+              ELSE IF e.kind = "insertion" THEN InsertionEffect(e.id, deps)
               ELSE PassiveEffect(e.id, deps)
     IN IF Has(e, "deps") THEN fx ELSE EveryRender(fx)
 

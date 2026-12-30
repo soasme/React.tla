@@ -85,7 +85,9 @@ LOCAL Commit(walk, lanes, w) ==
     LET entries == IF walk.errored THEN walk.log \o walk.log ELSE walk.log
     IN IF walk.err THEN Fail(walk, lanes, w, entries) ELSE
     LET new == walk.nodes
-        ops(kind) == (IF status = "new" THEN <<>> ELSE Committer!Cleanups(tree, new, RootPath, kind))
+        \* A first commit has nothing to clean up, and still has insertion
+        \* effects to set up: Cleanups lists those.
+        ops(kind) == Committer!Cleanups(tree, new, RootPath, kind)
         recoverable ==
             IF ~walk.mismatch THEN <<>>
             ELSE <<[run |-> "recoverable", type |-> new[RootPath].type,

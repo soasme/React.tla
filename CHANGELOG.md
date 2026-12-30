@@ -14,6 +14,9 @@
   field from a non-record value" (#68).
 - CI checks the models of `examples/ahooks`, `examples/jotai` and `examples/swr`
   too, and fails for a `.cfg` under `examples/` that `tlasm.json` does not list.
+- Model `useInsertionEffect` with `InsertionEffect`.
+- Fix: when Suspense shows its content again, the fallback's cleanups run before
+  those of what was removed from the content.
 
 ## 0.3.0
 

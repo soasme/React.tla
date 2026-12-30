@@ -298,6 +298,16 @@ Elements: `Element`, `KeyedElement`, `Memo`, `Hole` (a `false` child) and
 `PassiveEffect(id, deps)`, where `deps` is a sequence, and `EveryRender(effect)`
 for one without a dependency array.
 
+`InsertionEffect(id, deps)` is `useInsertionEffect`. The commit takes one
+component at a time, children first: its insertion cleanups and setups, then
+its layout cleanups. Refs attach and layout effects are set up after all of
+them. StrictMode does not replay it, and Suspense and Activity leave it in place
+when they hide the component. React 19 runs a deleted component's insertion
+cleanups before its layout cleanups, and React 18 in hook order, and not at all
+for one that Suspense was hiding. React warns about a state update from an
+insertion effect, and the check fails on one: `Do` may `SetRef`, change the
+world and start tasks.
+
 `Host(ref, children)` is a DOM element with a ref callback, where `ref` is
 `RefCallback(id, deps)` with the `deps` of its `useCallback`, or
 `EveryRender(RefCallback(id, <<>>))` for a function written inline. `Do` gets
@@ -473,6 +483,8 @@ component that remounts or refetches for ever needs
   not modelled.
 * `useEffect` and `useLayoutEffect`: dependencies, cleanups, when passive
   effects flush.
+* `useInsertionEffect`: its order against layout effects and refs, and that
+  hiding and StrictMode leave it alone.
 * StrictMode: double render and replayed effects.
 * `useRef`, and ref callbacks on DOM elements, with their cleanups. `Render`
   cannot read a ref.

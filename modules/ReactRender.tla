@@ -112,6 +112,10 @@ Effects(old, effects, ctx) ==
             oldDeps |-> IF old.fresh THEN e.deps ELSE old.fx[n].deps]]
 
 Quiet(fx) == [n \in DOMAIN fx |-> [fx[n] EXCEPT !.go = FALSE]]
+\* Under a hidden Activity an insertion effect still runs.
+Disconnected(fx) ==
+    [n \in DOMAIN fx |->
+        IF fx[n].kind = "insertion" THEN fx[n] ELSE [fx[n] EXCEPT !.go = FALSE]]
 
 (* The hooks a render works out, added one by one to the queued state.     *)
 (* old is the committed instance, env the values of the providers above;   *)
@@ -600,7 +604,8 @@ Concealed(nodes) ==
                 back == p \in DOMAIN tree /\ tree[p].off /\ tree[p].gen = node.gen
             IN IF \E a \in hiding : Below(a, p)
                THEN [node EXCEPT !.off = TRUE, !.hidden = TRUE, !.reattach = FALSE,
-                                 !.back = FALSE, !.fresh = FALSE, !.fx = Quiet(@)]
+                                 !.back = FALSE, !.fresh = FALSE,
+                                 !.fx = Disconnected(@)]
                ELSE IF ~back THEN [node EXCEPT !.off = FALSE, !.back = FALSE]
                ELSE [node EXCEPT !.off = FALSE, !.back = TRUE,
                         !.fx = IF node.last = EmptyFn THEN @
@@ -608,7 +613,9 @@ Concealed(nodes) ==
                                         \* A subscribe is the function that
                                         \* useCallback kept: that of the last
                                         \* render in which it had to run.
-                                        IF @[n].tag \in {"catch", "subscribe"} THEN @[n]
+                                        IF \/ @[n].tag \in {"catch", "subscribe"}
+                                           \/ @[n].kind = "insertion"
+                                        THEN @[n]
                                         ELSE [@[n] EXCEPT !.ctx = node.last]]]
     IN [p \in DOMAIN nodes |-> settle(p)]
 

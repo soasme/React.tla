@@ -272,11 +272,12 @@ function component(name) {
         }, deps);
         continue;
       }
-      const use = effect.kind === 'layout' && !serving ? React.useLayoutEffect : React.useEffect;
+      const use = effect.kind === 'insertion' ? React.useInsertionEffect
+        : effect.kind === 'layout' && !serving ? React.useLayoutEffect : React.useEffect;
       const deps = effect.deps?.map((n) => value(props, state, n));
       use(() => {
         const d = deps ?? [];
-        const phase = effect.kind === 'layout' ? 'L' : 'P';
+        const phase = { insertion: 'I', layout: 'L', passive: 'P' }[effect.kind];
         note({ e: `${phase}+`, c: name, k: __key, id: effect.id, d });
         act(effect.setup ?? [], ctx);
         return () => {
