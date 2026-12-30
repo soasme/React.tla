@@ -1,0 +1,140 @@
+{
+  "name": "store-sub-transition",
+  "about": "A store changes while a transition mounts its first subscribers: nothing tells them, and React finds it when it checks the snapshots before the commit. With a subscribed instance on screen, the change interrupts the render.",
+  "root": "App",
+  "stores": {
+    "s": 0
+  },
+  "components": {
+    "App": {
+      "state": {
+        "o": 0,
+        "p": 0
+      },
+      "events": [
+        [
+          "open",
+          [
+            [
+              "transition",
+              [
+                [
+                  "set",
+                  "o",
+                  1
+                ]
+              ]
+            ]
+          ]
+        ],
+        [
+          "more",
+          [
+            [
+              "transition",
+              [
+                [
+                  "set",
+                  "p",
+                  1
+                ]
+              ]
+            ]
+          ]
+        ]
+      ],
+      "children": [
+        {
+          "type": "Safe",
+          "key": "e",
+          "if": [
+            "o",
+            1
+          ]
+        },
+        {
+          "type": "Safe",
+          "key": "f",
+          "if": [
+            "o",
+            1
+          ]
+        },
+        {
+          "type": "Safe",
+          "key": "g",
+          "if": [
+            "p",
+            1
+          ]
+        },
+        {
+          "type": "Safe",
+          "key": "h",
+          "if": [
+            "p",
+            1
+          ]
+        }
+      ]
+    },
+    "Safe": {
+      "stores": [
+        [
+          "x",
+          "s",
+          []
+        ]
+      ],
+      "effects": [
+        {
+          "id": "x",
+          "kind": "store"
+        },
+        {
+          "id": "l",
+          "kind": "layout",
+          "deps": [
+            "x"
+          ]
+        }
+      ]
+    }
+  },
+  "steps": [
+    {
+      "event": [
+        "App",
+        "",
+        "open"
+      ],
+      "tear": {
+        "after": [
+          "Safe",
+          "e"
+        ],
+        "store": [
+          "s",
+          1
+        ]
+      }
+    },
+    {
+      "event": [
+        "App",
+        "",
+        "more"
+      ],
+      "tear": {
+        "after": [
+          "Safe",
+          "g"
+        ],
+        "store": [
+          "s",
+          2
+        ]
+      }
+    }
+  ]
+}

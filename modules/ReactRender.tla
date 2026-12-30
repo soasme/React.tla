@@ -46,6 +46,8 @@ NewNode(element, gen) ==
     [type |-> element.type, key |-> element.key, gen |-> gen, el |-> element,
      state |-> EmptyFn, base |-> EmptyFn, deps |-> EmptyFn, q |-> <<>>, opt |-> <<>>, kids |-> <<>>,
      fx |-> <<>>, events |-> {}, hidden |-> FALSE, fresh |-> TRUE,
+     \* The stores that a StoreSubscription has subscribed to.
+     subs |-> {},
      reattach |-> FALSE, alt |-> FALSE, showing |-> "content",
      content |-> <<>>, fallback |-> <<>>,
      \* Activity. off: hidden by one, with no effects set up. back: shown by
@@ -305,13 +307,24 @@ Component(acc, path, element, forced, lanes, stop) ==
                          oldDeps |-> <<>>]>>
                  ELSE <<>>
         rendered == Render(element.type, element.props, state, acc.world)
-        \* React's own effect for each external store comes before the others.
+        \* React's own effect for each external store comes before the others,
+        \* unless the render lists its StoreSubscription among them.
         stores == SelectSeq(hooks, LAMBDA h : h.kind = "store")
-        subscriptions == [i \in DOMAIN stores |->
-            [PassiveEffect(stores[i].name,
-                [j \in DOMAIN stores[i].deps |->
-                    IF stores[i].deps[j] \in DOMAIN state THEN state[stores[i].deps[j]]
-                    ELSE element.props[stores[i].deps[j]]]) EXCEPT !.tag = "store"]]
+        placed == {rendered.effects[i].id : i \in
+                      {j \in DOMAIN rendered.effects : rendered.effects[j].tag = "subscribe"}}
+        depsOf(h) == [j \in DOMAIN h.deps |-> Field(state, element.props, h.deps[j])]
+        own == SelectSeq(stores, LAMBDA h : h.name \notin placed)
+        subscriptions == [i \in DOMAIN own |->
+            [PassiveEffect(own[i].name, depsOf(own[i])) EXCEPT !.tag = "store"]]
+        effects ==
+            IF Assert(placed \subseteq {stores[i].name : i \in DOMAIN stores},
+                      "StoreSubscription names a store that UseSyncExternalStore does not declare")
+            THEN [i \in DOMAIN rendered.effects |->
+                     LET e == rendered.effects[i]
+                     IN IF e.tag # "subscribe" THEN e
+                        ELSE [e EXCEPT !.deps = depsOf(stores[CHOOSE n \in DOMAIN stores :
+                                                                  stores[n].name = e.id])]]
+            ELSE rendered.effects
         owner == [owner |-> element.type, key |-> element.key, ctx |-> ctx]
         out == [rendered EXCEPT !.children =
                     [i \in DOMAIN @ |-> Owned(@[i], owner)]]
@@ -347,7 +360,7 @@ Component(acc, path, element, forced, lanes, stop) ==
                                       TRUE, lanes, 1, stop)
                     done == [node EXCEPT
                                 !.fx = Effects(old, IF class THEN lifecycle
-                                                   ELSE subscriptions \o out.effects, ctx)
+                                                   ELSE subscriptions \o effects, ctx)
                                        \o catch,
                                 !.events = out.events,
                                 !.alt = IF changed THEN TRUE ELSE @,
@@ -592,7 +605,10 @@ Concealed(nodes) ==
                ELSE [node EXCEPT !.off = FALSE, !.back = TRUE,
                         !.fx = IF node.last = EmptyFn THEN @
                                ELSE [n \in DOMAIN @ |->
-                                        IF @[n].tag = "catch" THEN @[n]
+                                        \* A subscribe is the function that
+                                        \* useCallback kept: that of the last
+                                        \* render in which it had to run.
+                                        IF @[n].tag \in {"catch", "subscribe"} THEN @[n]
                                         ELSE [@[n] EXCEPT !.ctx = node.last]]]
     IN [p \in DOMAIN nodes |-> settle(p)]
 

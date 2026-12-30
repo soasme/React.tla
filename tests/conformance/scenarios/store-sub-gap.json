@@ -1,0 +1,99 @@
+{
+  "name": "store-sub-gap",
+  "about": "Between the unsubscribe and the next subscribe nothing is heard: the unsubscribe and a later cleanup change the store, and an earlier setup changes it back.",
+  "root": "App",
+  "stores": {
+    "s": 0
+  },
+  "components": {
+    "App": {
+      "state": {
+        "k": 0
+      },
+      "events": [
+        [
+          "next",
+          [
+            [
+              "add",
+              "k",
+              1
+            ]
+          ]
+        ]
+      ],
+      "children": [
+        {
+          "type": "Sub",
+          "props": [
+            [
+              "k",
+              "k"
+            ]
+          ]
+        }
+      ]
+    },
+    "Sub": {
+      "stores": [
+        [
+          "x",
+          "s",
+          [
+            "k"
+          ]
+        ]
+      ],
+      "effects": [
+        {
+          "id": "a",
+          "kind": "passive",
+          "deps": [
+            "k"
+          ],
+          "setup": [
+            [
+              "store",
+              "s",
+              0
+            ]
+          ]
+        },
+        {
+          "id": "x",
+          "kind": "store",
+          "cleanup": [
+            [
+              "store",
+              "s",
+              2
+            ]
+          ]
+        },
+        {
+          "id": "b",
+          "kind": "passive",
+          "deps": [
+            "k"
+          ],
+          "cleanup": [
+            [
+              "store",
+              "s",
+              1
+            ]
+          ]
+        }
+      ]
+    }
+  },
+  "steps": [
+    {
+      "event": [
+        "App",
+        "",
+        "next"
+      ]
+    }
+  ]
+}

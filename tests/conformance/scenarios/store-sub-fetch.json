@@ -1,0 +1,56 @@
+{
+  "name": "store-sub-fetch",
+  "about": "A subscribe that starts asynchronous work, as a query observer starts a fetch: StrictMode subscribes twice and starts it twice, and what it writes to the store renders the subscriber.",
+  "root": "App",
+  "stores": {
+    "s": 0
+  },
+  "components": {
+    "App": {
+      "stores": [
+        [
+          "x",
+          "s",
+          []
+        ]
+      ],
+      "tasks": [
+        [
+          "f",
+          [
+            [
+              "add",
+              "n",
+              1
+            ],
+            [
+              "store",
+              "s",
+              1
+            ]
+          ]
+        ]
+      ],
+      "state": {
+        "n": 0
+      },
+      "effects": [
+        {
+          "id": "x",
+          "kind": "store",
+          "setup": [
+            [
+              "task",
+              "f"
+            ]
+          ]
+        }
+      ]
+    }
+  },
+  "steps": [
+    {
+      "task": true
+    }
+  ]
+}

@@ -228,20 +228,26 @@ function component(name) {
     for (const field of c.statuses ?? []) state[field] = useFormStatus().pending;
     for (const field of c.ids ?? []) state[field] = React.useId();
     for (const [field, context] of c.uses ?? []) state[field] = React.useContext(contexts[context]);
-    // useSyncExternalStore: [field, store, deps of subscribe].
-    for (const [field, store, names] of c.stores ?? []) {
+    // useSyncExternalStore: [field, store, deps of subscribe]. `subscription`
+    // is the entry of `effects` that places it, if there is one.
+    const useStore = ([field, store, names], subscription = {}) => {
       const deps = names.map((n) => value(props, state, n));
-      const subscribe = React.useCallback((listener) => {
+      const subscribe = (listener) => {
         note({ e: 'P+', c: name, k: __key, id: field, d: deps });
         listeners.add(listener);
+        act(subscription.setup ?? [], ctx);
         return () => {
           note({ e: 'P-', c: name, k: __key, id: field, d: deps });
           listeners.delete(listener);
+          act(subscription.cleanup ?? [], ctx);
         };
-      }, deps);
-      state[field] = React.useSyncExternalStore(subscribe, () => stores[store],
-        scenario.server && (() => scenario.server.stores[store]));
-    }
+      };
+      const kept = React.useCallback(subscribe, deps);
+      state[field] = React.useSyncExternalStore(subscription.inline ? subscribe : kept,
+        () => stores[store], scenario.server && (() => scenario.server.stores[store]));
+    };
+    const placed = (field) => (c.effects ?? []).find((e) => e.kind === 'store' && e.id === field);
+    for (const entry of c.stores ?? []) if (!placed(entry[0])) useStore(entry);
     // useDeferredValue: [field, of, initial]. React 18 ignores the initial value.
     for (const [field, of, ...initial] of c.deferred ?? []) {
       state[field] = React.useDeferredValue(value(props, state, of), ...initial);
@@ -254,6 +260,10 @@ function component(name) {
       }, deps.map((n) => value(props, state, n)));
     }
     for (const effect of c.effects ?? []) {
+      if (effect.kind === 'store') {
+        useStore(c.stores.find(([field]) => field === effect.id), effect);
+        continue;
+      }
       if (effect.kind === 'handle') {
         const deps = effect.deps?.map((n) => value(props, state, n));
         React.useImperativeHandle(forwarded, () => {

@@ -262,16 +262,27 @@ FinishAction(s, task, result) ==
 
 (* The instances whose external store now gives another snapshot than the  *)
 (* one they rendered get an urgent render.                                 *)
-Stale(node, world) ==
-    /\ node.type \notin {"$suspense", "$host", "$provider", "$text", "$portal", "$form",
+\* The stores of an instance for which that is so.
+Moved(node, world) ==
+    IF \/ node.type \in {"$suspense", "$host", "$provider", "$text", "$portal", "$form",
                          "$activity"}
-    /\ ~node.off
-    /\ LET init == InitState(node.type, node.el.props)
-       IN /\ "$hooks" \in DOMAIN init
-          /\ \E i \in DOMAIN init["$hooks"] :
-                LET h == init["$hooks"][i]
-                IN /\ h.kind = "store"
-                   /\ Apply(h.name, world, node.el.props) # node.state[h.name]
+       \/ node.off
+    THEN {}
+    ELSE LET init == InitState(node.type, node.el.props)
+             hooks == IF "$hooks" \in DOMAIN init THEN init["$hooks"] ELSE <<>>
+         IN {hooks[i].name : i \in
+                {j \in DOMAIN hooks :
+                    /\ hooks[j].kind = "store"
+                    /\ Apply(hooks[j].name, world, node.el.props) # node.state[hooks[j].name]}}
+
+\* What React reads before a transition commits, subscribed or not.
+Stale(node, world) == Moved(node, world) # {}
+
+(* A store tells its listeners. With a StoreSubscription the instance is   *)
+(* one only between the setup and the cleanup.                             *)
+Heard(node, name) ==
+    \/ name \in node.subs
+    \/ ~\E n \in DOMAIN node.fx : node.fx[n].tag = "subscribe" /\ node.fx[n].id = name
 
 Force(self) ==
     [to |-> self, hook |-> "$store", fn |-> "$force", arg |-> 0, trans |-> FALSE,
@@ -280,7 +291,7 @@ Force(self) ==
 Notify(t, world) ==
     [p \in DOMAIN t |->
         LET f == Force([path |-> p, gen |-> t[p].gen])
-        IN IF Stale(t[p], world) /\ \A n \in DOMAIN t[p].q : t[p].q[n] # f
+        IN IF (\E name \in Moved(t[p], world) : Heard(t[p], name)) /\ \A n \in DOMAIN t[p].q : t[p].q[n] # f
            THEN [t[p] EXCEPT !.q = Append(@, f)]
            ELSE t[p]]
 
@@ -364,6 +375,20 @@ RunHandle(s, op) ==
                                              arg |-> handle]),
                       !.log = IF op.run = "setup" THEN Trail(@, entry) ELSE @]
 
+\* A StoreSubscription: the instance listens from its setup to its cleanup.
+RunSubscription(s, op, lane) ==
+    LET self == op.ctx.self
+        setup == op.run = "setup"
+        entry == [e |-> Phase(op), c |-> op.type, k |-> op.key, id |-> op.id, d |-> op.deps]
+        marked == IF ~Alive(s.tree, self) THEN s.tree
+                  ELSE [s.tree EXCEPT ![self.path].subs =
+                            IF setup THEN @ \cup {op.id} ELSE @ \ {op.id}]
+        before == [s EXCEPT !.tree = marked, !.log = Trail(@, entry)]
+        after == Absorb(before, Call(before, op.type, <<op.run, op.id>>, op.ctx),
+                        op.type, op.ctx, lane)
+    \* React reads the snapshot again: it may have changed since the render.
+    IN IF setup THEN [after EXCEPT !.tree = Notify(@, after.world)] ELSE after
+
 RunOp(s, op, lane) ==
     IF op.run = "renders" THEN [s EXCEPT !.log = @ \o op.log]
     ELSE IF op.run = "recoverable"
@@ -371,6 +396,7 @@ RunOp(s, op, lane) ==
                 Call(s, op.type, <<"recoverableError">>, op.ctx),
                 op.type, op.ctx, lane)
     ELSE IF op.tag = "handle" THEN RunHandle(s, op)
+    ELSE IF op.tag = "subscribe" THEN RunSubscription(s, op, lane)
     ELSE IF op.tag \in {"class", "catch"} THEN RunClass(s, op, lane)
     \* React checks the snapshot again when it subscribes: after hydration it
     \* may differ from the server's.

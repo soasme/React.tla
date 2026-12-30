@@ -1,0 +1,127 @@
+{
+  "name": "store-sub-suspense",
+  "about": "Content that Suspense hides stays subscribed: its layout effects are cleaned up and the unsubscribe does not run. React 19 StrictMode replays the subscription when it is shown again.",
+  "root": "App",
+  "stores": {
+    "subs": 0
+  },
+  "components": {
+    "App": {
+      "state": {
+        "v": 0
+      },
+      "events": [
+        [
+          "next",
+          [
+            [
+              "set",
+              "v",
+              1
+            ],
+            [
+              "task",
+              "data"
+            ]
+          ]
+        ]
+      ],
+      "children": [
+        {
+          "type": "Reader"
+        },
+        {
+          "suspense": [
+            {
+              "type": "Sub"
+            },
+            {
+              "type": "Data",
+              "props": [
+                [
+                  "v",
+                  "v"
+                ]
+              ]
+            }
+          ],
+          "fallback": []
+        }
+      ]
+    },
+    "Reader": {
+      "stores": [
+        [
+          "n",
+          "subs",
+          []
+        ]
+      ]
+    },
+    "Sub": {
+      "stores": [
+        [
+          "x",
+          "subs",
+          []
+        ]
+      ],
+      "effects": [
+        {
+          "id": "l",
+          "kind": "layout",
+          "deps": []
+        },
+        {
+          "id": "a",
+          "kind": "passive",
+          "deps": []
+        },
+        {
+          "id": "x",
+          "kind": "store",
+          "setup": [
+            [
+              "store",
+              "subs",
+              1
+            ]
+          ],
+          "cleanup": [
+            [
+              "store",
+              "subs",
+              0
+            ]
+          ]
+        },
+        {
+          "id": "b",
+          "kind": "passive",
+          "deps": []
+        }
+      ]
+    },
+    "Data": {
+      "suspends": {
+        "resource": "data",
+        "when": [
+          "v",
+          1
+        ]
+      }
+    }
+  },
+  "steps": [
+    {
+      "event": [
+        "App",
+        "",
+        "next"
+      ]
+    },
+    {
+      "task": true
+    }
+  ]
+}

@@ -312,6 +312,27 @@ For an external store, declare `UseSyncExternalStore(name, deps)` there too.
 `useCallback` around `subscribe`. React does the subscribing, so `Do` is not
 called for it.
 
+When subscribing does something, as a query observer that starts a fetch does,
+also list `StoreSubscription(name)` among the effects of `Output`, where the
+component calls the hook:
+
+```tla
+Output(children,
+       <<PassiveEffect("options", <<>>),
+         StoreSubscription("result"),   \* useSyncExternalStore is called here
+         PassiveEffect("after", <<>>)>>,
+       events)
+```
+
+`Do` then gets `<<"setup", name>>` to subscribe and `<<"cleanup", name>>` to
+unsubscribe, in hook order among the passive effects, with the `deps` of the
+`UseSyncExternalStore`, and StrictMode and Activity replay them like effects.
+The instance hears a change of the world only between the two. After the setup
+React reads the snapshot again, so a change before it is not lost. Wrap it in
+`EveryRender` for a `subscribe` written inline. List it in every render.
+Without `StoreSubscription` a store works as above: its effect comes before the
+others, and every change of its snapshot renders the component.
+
 While a transition renders, the world can change between two components, as an
 `Env` result. A component that reads `world` in `Render` can then show another
 value than one rendered before it. One that uses a store cannot: React renders
@@ -453,7 +474,10 @@ component that remounts or refetches for ever needs
 * Server rendering: the server's renders, hydration and a mismatch.
 * Actions: async transitions, `useOptimistic` and `useActionState`.
 * `useDeferredValue`: the lag, the catch-up render and React 19's initial value.
-* `useSyncExternalStore`, and tearing while a transition renders.
+* `useSyncExternalStore`, and tearing while a transition renders. With
+  `StoreSubscription`: what `subscribe` and unsubscribe do, their order among
+  effects, resubscribing, StrictMode, Suspense (the subscription stays), React
+  19's `<Activity>` (hiding unsubscribes), and hydration.
 * Suspense: fallbacks, hidden content, transitions that wait.
 
 Where 18 and 19 differ, `ReactMajor` chooses: 19 renders a click's update
@@ -466,7 +490,18 @@ components. Of class components,
 `forceUpdate`, the callback of `setState`, `getSnapshotBeforeUpdate`,
 `contextType`, `PureComponent` and refs to an instance are not modelled. The world does not change while React renders inside a Suspense
 boundary or retries one. A store that changes and changes back within one
-handler renders its subscribers once more in React, and not in the model.
+handler renders its subscribers once more in React, and not in the model. When
+a store changes under content that Suspense is hiding, React and the model
+render the hidden components a different number of times. React compares a
+store that calls its listeners with the snapshot it saw last, which after a
+render that changed it is the old one until the passive effects get to the hook:
+if the store calls them before that, as a `subscribe` that writes to a shared
+store does when it subscribes again, React calls the component once more than
+the model.
+
+Of `useSyncExternalStore`, a store that changes its snapshot without telling its
+listeners is not modelled: every change of the world counts as told, also with
+`StoreSubscription`.
 
 ## How the models are checked
 

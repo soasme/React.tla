@@ -227,8 +227,19 @@ UseContext(name, context, default) ==
 \* useSyncExternalStore. getSnapshot is Apply(name, world, props), and deps,
 \* as for UseMemo, are those of the useCallback around subscribe. React
 \* subscribes by itself: Do is not called, and a change of the world that
-\* gives another snapshot renders the component at once.
+\* gives another snapshot renders the component at once. When subscribing
+\* or unsubscribing does something, list StoreSubscription among the effects.
 UseSyncExternalStore(name, deps) == [kind |-> "store", name |-> name, deps |-> deps]
+
+(* The subscribe of the UseSyncExternalStore called name, listed among the  *)
+(* effects of Output where the hook is called: React subscribes in a        *)
+(* passive effect, in hook order. Do gets <<"setup", name>> for subscribe   *)
+(* and <<"cleanup", name>> for the unsubscribe it returned, at the deps the *)
+(* hook declares. A change of the world renders the instance at once only   *)
+(* between the two; after the setup React reads the snapshot again. Wrap it *)
+(* in EveryRender for a subscribe function written inline. List it in every *)
+(* render, as a hook is called in every render.                             *)
+StoreSubscription(name) == [PassiveEffect(name, <<>>) EXCEPT !.tag = "subscribe"]
 
 (* useDeferredValue of the state or prop field `of`: an urgent render      *)
 (* keeps the old value, and a transition-priority render follows.          *)
