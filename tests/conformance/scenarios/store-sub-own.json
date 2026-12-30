@@ -1,0 +1,45 @@
+{
+  "name": "store-sub-own",
+  "about": "A subscribe that changes its own store renders the component.",
+  "root": "Own",
+  "stores": {
+    "t": 0
+  },
+  "components": {
+    "Own": {
+      "stores": [
+        [
+          "y",
+          "t",
+          []
+        ]
+      ],
+      "effects": [
+        {
+          "id": "a",
+          "kind": "passive",
+          "deps": []
+        },
+        {
+          "id": "y",
+          "kind": "store",
+          "setup": [
+            [
+              "store",
+              "t",
+              7
+            ]
+          ]
+        },
+        {
+          "id": "b",
+          "kind": "passive",
+          "deps": [
+            "y"
+          ]
+        }
+      ]
+    }
+  },
+  "steps": []
+}
