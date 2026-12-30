@@ -94,7 +94,8 @@ LOCAL Commit(walk, lanes, w) ==
                     ctx |-> [self |-> [path |-> RootPath, gen |-> new[RootPath].gen],
                              props |-> new[RootPath].el.props,
                              state |-> new[RootPath].state]]>>
-        layout == ops("layout") \o Committer!Setups(new, RootPath, "layout")
+        layout == Committer!Events(new, RootPath)
+                  \o ops("layout") \o Committer!Setups(new, RootPath, "layout")
                   \o recoverable
         later == ops("passive") \o Committer!Setups(new, RootPath, "passive")
                  \o (IF StrictMode THEN Committer!StrictOps(tree, new) ELSE <<>>)

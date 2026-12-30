@@ -112,6 +112,15 @@ Cleanups(old, new, path, kind) ==
                            LAMBDA f : f.old, LAMBDA f : f.oldDeps)
     IN deleted \o hidden \o below \o inserted \o mine
 
+\* The effect events that take the closure of this render, before anything
+\* else in the commit.
+RECURSIVE Events(_, _)
+Events(new, path) ==
+    LET node == new[path]
+    IN FxOps(path, node, "event", "setup", LAMBDA f : f.go,
+             LAMBDA f : f.ctx, LAMBDA f : f.deps)
+       \o Concat([n \in 1..Len(node.kids) |-> Events(new, node.kids[n])])
+
 RECURSIVE Setups(_, _, _)
 Setups(new, path, kind) ==
     LET node == new[path]
@@ -432,6 +441,12 @@ RunOp(s, op, lane) ==
     THEN Absorb([s EXCEPT !.log = Trail(@, [e |-> "recoverable", c |-> "", k |-> ""])],
                 Call(s, op.type, <<"recoverableError">>, op.ctx),
                 op.type, op.ctx, lane)
+    ELSE IF op.kind = "event"
+    THEN IF Assert(ReactMajor >= 19,
+                   "UseEffectEvent needs ReactMajor = 19: React 18 has no useEffectEvent")
+         THEN [s EXCEPT !.refs = WriteRef(@, [to |-> op.ctx.self, hook |-> "$event",
+                                               arg |-> op.ctx])]
+         ELSE s
     ELSE IF op.tag = "handle" THEN RunHandle(s, op)
     ELSE IF op.tag = "subscribe" THEN RunSubscription(s, op, lane)
     ELSE IF op.tag \in {"class", "catch"} THEN RunClass(s, op, lane)

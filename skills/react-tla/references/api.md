@@ -34,6 +34,7 @@ always current.
 | `useState`, `useReducer` | a field of `InitState`; `Set`, `Update`, `Reduce` |
 | `useEffect`, `useLayoutEffect` | `PassiveEffect(id, deps)`, `LayoutEffect(id, deps)`, `EveryRender(effect)` |
 | `useInsertionEffect` | `InsertionEffect(id, deps)`, among the effects; its `Do` can only `SetRef` |
+| `useEffectEvent`, React 19.2 | `UseEffectEvent` among the effects; its body, where `Do` calls it, reads `EffectEventCtx(ctx).props` and `.state` |
 | an event handler | a name in `events`; `<<"event", name>>` |
 | `await`, `.then`, a timer | `Task(name, arg)`; the rest runs on `<<"task", name, arg>>` |
 | ignore flag or `AbortController` in a cleanup | `Cancel(result, {Task(name, arg)})` |

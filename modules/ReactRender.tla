@@ -112,10 +112,11 @@ Effects(old, effects, ctx) ==
             oldDeps |-> IF old.fresh THEN e.deps ELSE old.fx[n].deps]]
 
 Quiet(fx) == [n \in DOMAIN fx |-> [fx[n] EXCEPT !.go = FALSE]]
-\* Under a hidden Activity an insertion effect still runs.
+\* Under a hidden Activity an insertion effect still runs, and effect events
+\* still take the closure of each render.
 Disconnected(fx) ==
     [n \in DOMAIN fx |->
-        IF fx[n].kind = "insertion" THEN fx[n] ELSE [fx[n] EXCEPT !.go = FALSE]]
+        IF fx[n].kind \in {"insertion", "event"} THEN fx[n] ELSE [fx[n] EXCEPT !.go = FALSE]]
 
 (* The hooks a render works out, added one by one to the queued state.     *)
 (* old is the committed instance, env the values of the providers above;   *)
@@ -614,7 +615,7 @@ Concealed(nodes) ==
                                         \* useCallback kept: that of the last
                                         \* render in which it had to run.
                                         IF \/ @[n].tag \in {"catch", "subscribe"}
-                                           \/ @[n].kind = "insertion"
+                                           \/ @[n].kind \in {"insertion", "event"}
                                         THEN @[n]
                                         ELSE [@[n] EXCEPT !.ctx = node.last]]]
     IN [p \in DOMAIN nodes |-> settle(p)]

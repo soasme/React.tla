@@ -308,6 +308,21 @@ for one that Suspense was hiding. React warns about a state update from an
 insertion effect, and the check fails on one: `Do` may `SetRef`, change the
 world and start tasks.
 
+`UseEffectEvent`, listed among the effects, is `useEffectEvent`, React 19.2 and
+later. In `Do`, `EffectEventCtx(ctx)` is what the event reads when it is called:
+`props` and `state` of the latest committed render, whatever render made the
+effect or task that calls it. Write the body of the event there:
+
+```tla
+[] action = <<"setup", "connect">> ->
+     Nothing([w EXCEPT !.theme = EffectEventCtx(ctx).state.theme])
+```
+
+A commit that renders the component updates it before any of its effects and
+cleanups run, insertion effects included, and it still works in a task that
+finishes after the component is gone. The check fails with a message under
+`ReactMajor = 18`.
+
 A library that keeps the latest props in a ref, to give a callback a stable
 identity, writes it in one of these effects. Written as
 `SetRef(ctx.self, "latest", ctx.props)` in an `EveryRender(InsertionEffect(..))`,
@@ -489,6 +504,8 @@ component that remounts or refetches for ever needs
   not modelled.
 * `useEffect` and `useLayoutEffect`: dependencies, cleanups, when passive
   effects flush.
+* `useEffectEvent`: when in a commit an effect event starts to read the new
+  render.
 * `useInsertionEffect`: its order against layout effects and refs, and that
   hiding and StrictMode leave it alone.
 * StrictMode: double render and replayed effects.

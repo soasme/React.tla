@@ -141,7 +141,8 @@ Children(c, props, state) ==
 \* "store": where the component's `stores` entry of that id is called, which
 \* then has a StoreSubscription; "inline": subscribe has no useCallback.
 ToEffect(e, props, state) ==
-    IF e.kind = "store"
+    IF e.kind = "event" THEN UseEffectEvent
+    ELSE IF e.kind = "store"
     THEN IF Has(e, "inline") THEN EveryRender(StoreSubscription(e.id))
          ELSE StoreSubscription(e.id)
     ELSE
@@ -201,6 +202,11 @@ Act(c, result, actions, ctx, trans) ==
                                                             Value(ctx.props, ctx.state, a[3])))]
                   \* <<"save", store, ref>>: the store becomes ref.current
                   [] a[1] = "save" -> [result EXCEPT !.world.stores[a[2]] = ReadRef(ctx, a[3], 0)]
+                  \* <<"see", store, name>>: the store becomes what an effect
+                  \* event reads as name
+                  [] a[1] = "see" ->
+                       LET now == EffectEventCtx(ctx)
+                       IN [result EXCEPT !.world.stores[a[2]] = Value(now.props, now.state, a[3])]
                   \* setHook(ref.current)
                   [] a[1] = "fromref" -> add(Set(ctx.self, a[2], ReadRef(ctx, a[3], 0)))
                   [] a[1] = "store" -> [result EXCEPT !.world.stores[a[2]] = a[3]]

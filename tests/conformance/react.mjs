@@ -84,6 +84,7 @@ function act(actions, ctx, lane) {
     else if (kind === 'setref') ctx.refs[hook] = n;
     else if (kind === 'keep') ctx.refs[hook] = value(ctx.props, ctx.state, n);
     else if (kind === 'save') setStore(hook, ctx.refs[n] ?? 0);
+    else if (kind === 'see') setStore(hook, ctx.event(n));
     else if (kind === 'fromref') ctx.set[hook](ctx.refs[n] ?? 0);
     else if (kind === 'store') setStore(hook, n);
     else if (kind === 'start') ctx.start[hook](() => act(n, ctx));
@@ -262,6 +263,11 @@ function component(name) {
       }, deps.map((n) => value(props, state, n)));
     }
     for (const effect of c.effects ?? []) {
+      // useEffectEvent: one function that reads the value it is asked for.
+      if (effect.kind === 'event') {
+        ctx.event = React.useEffectEvent((from) => value(props, state, from));
+        continue;
+      }
       if (effect.kind === 'store') {
         useStore(c.stores.find(([field]) => field === effect.id), effect);
         continue;

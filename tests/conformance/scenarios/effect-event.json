@@ -1,0 +1,54 @@
+{
+  "about": "useEffectEvent: it reads the committed render from the start of the commit, in insertion, layout and passive effects and cleanups, for a deleted component the last one it committed, also after it is gone and below a hidden Activity.",
+  "root": "App",
+  "versions": [19],
+  "stores": {"ic": 0, "is": 0, "lc": 0, "ls": 0, "pc": 0, "ps": 0, "task": 0, "hc": 0, "hs": 0},
+  "components": {
+    "App": {
+      "state": {"n": 1, "o": 1, "m": "visible", "peek": 0},
+      "events": [
+        ["next", [["add", "n", 1]]],
+        ["drop", [["set", "o", 0], ["add", "n", 1]]],
+        ["hide", [["set", "m", "hidden"]]],
+        ["peek", [["add", "peek", 1]]]
+      ],
+      "reads": [["ic", "ic"], ["is", "is"], ["lc", "lc"], ["ls", "ls"], ["pc", "pc"], ["ps", "ps"], ["task", "task"], ["hc", "hc"], ["hs", "hs"]],
+      "children": [
+        {"type": "Kid", "if": ["o", 1], "props": [["v", "n"]]},
+        {"activity": "m", "children": [{"type": "Hid", "memo": true, "props": [["v", "n"]]}]},
+        {"type": "Show", "props": [["ic", "ic"], ["is", "is"], ["lc", "lc"], ["ls", "ls"], ["pc", "pc"], ["ps", "ps"], ["task", "task"], ["hc", "hc"], ["hs", "hs"]]}
+      ]
+    },
+    "Kid": {
+      "effects": [
+        {"id": "e", "kind": "event"},
+        {"id": "i", "kind": "insertion", "deps": ["v"], "setup": [["see", "is", "v"]], "cleanup": [["see", "ic", "v"]]},
+        {"id": "l", "kind": "layout", "deps": ["v"], "setup": [["see", "ls", "v"]], "cleanup": [["see", "lc", "v"]]},
+        {"id": "p", "kind": "passive", "deps": ["v"], "setup": [["see", "ps", "v"]], "cleanup": [["see", "pc", "v"]]},
+        {"id": "once", "kind": "passive", "deps": [], "setup": [["task", "later"]]}
+      ],
+      "tasks": [["later", [["see", "task", "v"]]]]
+    },
+    "Hid": {
+      "effects": [
+        {"id": "e", "kind": "event"},
+        {"id": "i", "kind": "insertion", "deps": ["v"], "setup": [["see", "hs", "v"]], "cleanup": [["see", "hc", "v"]]}
+      ]
+    },
+    "Show": {
+      "effects": [{"id": "saw", "kind": "layout", "deps": ["ic", "is", "lc", "ls", "pc", "ps", "task", "hc", "hs"]}]
+    }
+  },
+  "steps": [
+    {"event": ["App", "", "next"]},
+    {"event": ["App", "", "peek"]},
+    {"event": ["App", "", "hide"]},
+    {"event": ["App", "", "next"]},
+    {"event": ["App", "", "peek"]},
+    {"event": ["App", "", "drop"]},
+    {"event": ["App", "", "peek"]},
+    {"task": true},
+    {"event": ["App", "", "peek"]},
+    {"unmount": true}
+  ]
+}

@@ -15,6 +15,7 @@
 - CI checks the models of `examples/ahooks`, `examples/jotai` and `examples/swr`
   too, and fails for a `.cfg` under `examples/` that `tlasm.json` does not list.
 - Model `useInsertionEffect` with `InsertionEffect`.
+- Model React 19.2's `useEffectEvent` with `UseEffectEvent` and `EffectEventCtx`.
 - Fix: when Suspense shows its content again, the fallback's cleanups run before
   those of what was removed from the content.
 
