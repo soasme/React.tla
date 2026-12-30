@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.4.0
 
 - `WithTasks` starts tasks before the first render, as a store created at
   module level does. A model that defines its own `WithTasks` has to

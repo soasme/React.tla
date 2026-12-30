@@ -50,7 +50,7 @@ installed `react` version and `StrictMode` from whether the app uses
 
 Then check that React.tla models all of it. Read "What is modelled" in the
 README of the version `tlasm.lock` names:
-`https://raw.githubusercontent.com/soasme/React.tla/<tag>/README.md`. In 0.3.0
+`https://raw.githubusercontent.com/soasme/React.tla/<tag>/README.md`. In 0.4.0
 these are **not** modelled: streaming server rendering, Suspense in a server
 render, server components, errors thrown by effects and handlers, DOM behaviour
 such as focus and layout, and of class components `PureComponent`,
