@@ -149,6 +149,9 @@ function toElement(d, ctx, position) {
     };
     return h('form', { key: position, 'data-form': d.form, action }, ...list(d.children));
   }
+  if (d.activity) {
+    return h(React.Activity, { key: position, mode: value(props, state, d.activity) }, ...list(d.children));
+  }
   if (d.portal) return createPortal(list(d.children), portals[d.portal], d.portal);
   if (d.text) return h('x-t', { key: position }, String(value(props, state, d.text)));
   if (d.host) return h('x-h', { key: position, ref: ctx.callbacks[d.host] }, ...list(d.children ?? []));

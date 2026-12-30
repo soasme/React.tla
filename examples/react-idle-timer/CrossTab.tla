@@ -141,7 +141,7 @@ Receive(st, x, m) ==
            [] m.a = "START" -> MStart(st, x, m.from)
 
 \* The document event in tab x: eventHandler().
-Activity(st, x) ==
+UserActivity(st, x) ==
     LET s0 == [st EXCEPT !.w.lastAct[x] = st.w.now, !.w.acts = @ + 1]
         s1 == Destroy(s0, x)
     IN IF s1.w.t[x].idle
@@ -158,7 +158,7 @@ Act(type, action, ctx, w) ==
               Result([w EXCEPT !.openB = TRUE], <<Set(ctx.self, "openB", TRUE)>>, <<>>)
          [] action[1] = "event" /\ w.t[x].mgr = FALSE -> Nothing(w)   \* before the effects, or closed
          [] action = <<"event", "activity">> ->
-              IF passive # <<>> \/ w.acts >= MaxActs THEN Nothing(w) ELSE Done(Activity(S0(w), x))
+              IF passive # <<>> \/ w.acts >= MaxActs THEN Nothing(w) ELSE Done(UserActivity(S0(w), x))
          \* useEffect(() => { ...; return () => { manager.current.close(); destroyTimeout(); ... } }, [])
          [] action = <<"setup", "mount">> -> Nothing(w)
          [] action = <<"cleanup", "mount">> -> Done(Destroy(Close(S0(w), x), x))

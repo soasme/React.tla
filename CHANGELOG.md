@@ -4,6 +4,10 @@
 
 - Model `useId` with `UseId`.
 - Model `createPortal` with `Portal`.
+- Model React 19's `<Activity>` with `Activity`. A model that defines its own
+  `Activity` has to rename it.
+- Fix: under StrictMode, React 19 replays children added to Suspense content
+  that stays shown one at a time.
 - Model form actions with `Form`, and `useFormStatus` with `UseFormStatus`.
 - List the bugs found in real projects in `docs/bugs-found`, with the models in `examples`.
 - Model `forwardRef` and `useImperativeHandle` with `WithRef`, `ImperativeHandle` and `Invoke`.

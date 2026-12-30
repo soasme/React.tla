@@ -42,6 +42,7 @@ always current.
 | `useActionState` | `DispatchAction` |
 | children, keys, `React.memo`, `false` | `Element`, `KeyedElement`, `Memo`, `Hole` |
 | `<Context.Provider>`, `<Suspense>`, a DOM ref callback | `Provider`, `Suspense`, `Host(RefCallback(id, deps), children)` |
+| `<Activity mode={mode}>`, React 19 | `Activity(mode, children)` |
 | a class, an error boundary | `ClassState(state, methods)` |
 
 `Do` returns `Nothing(world)`, `Result(world, updates, tasks)` or

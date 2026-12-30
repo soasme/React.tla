@@ -31,6 +31,8 @@ Segment(element, i) ==
 
 ChildPath(path, element, i) == Append(path, Segment(element, i))
 
+Below(path, p) == Len(p) > Len(path) /\ SubSeq(p, 1, Len(path)) = path
+
 \* The committed instance that an element at a path updates, if any. What
 \* was below a boundary that caught is not updated: it is removed.
 Matches(acc, path, element) ==
@@ -45,7 +47,11 @@ NewNode(element, gen) ==
      state |-> EmptyFn, base |-> EmptyFn, deps |-> EmptyFn, q |-> <<>>, opt |-> <<>>, kids |-> <<>>,
      fx |-> <<>>, events |-> {}, hidden |-> FALSE, fresh |-> TRUE,
      reattach |-> FALSE, alt |-> FALSE, showing |-> "content",
-     content |-> <<>>, fallback |-> <<>>]
+     content |-> <<>>, fallback |-> <<>>,
+     \* Activity. off: hidden by one, with no effects set up. back: shown by
+     \* this render. owed: what its hidden subtree has still to render. last:
+     \* the ctx of the latest render of a component under one.
+     off |-> FALSE, back |-> FALSE, owed |-> "", last |-> EmptyFn]
 
 (* The walk carries: the new nodes, the mount counts, what was rendered,   *)
 (* whether something suspended or the whole render has to be dropped, and  *)
@@ -64,7 +70,9 @@ EmptyWalk(world, cut) ==
      \* which while hydrating is the server's.
      server |-> FALSE, snapshot |-> world,
      \* What hydration adds: the log before the render, and a mismatch.
-     before |-> <<>>, mismatch |-> FALSE]
+     before |-> <<>>, mismatch |-> FALSE,
+     \* Below an Activity, and below one that is hidden.
+     under |-> FALSE, off |-> FALSE]
 
 NoCut == [at |-> <<>>]
 
@@ -250,7 +258,8 @@ Component(acc, path, element, forced, lanes, stop) ==
         provided == ~mount /\ \E i \in DOMAIN hooks :
                         /\ hooks[i].kind = "context"
                         /\ Moved(acc.env, hooks[i], old)
-        torn == ~mount /\ \E i \in DOMAIN hooks :
+        \* A hidden component is not subscribed to its stores.
+        torn == ~mount /\ ~old.off /\ \E i \in DOMAIN hooks :
                     /\ hooks[i].kind = "store"
                     /\ Apply(hooks[i].name, acc.world, element.props) # old.state[hooks[i].name]
         \* Optimistic updates hold until the transition around them renders.
@@ -314,9 +323,16 @@ Component(acc, path, element, forced, lanes, stop) ==
         node == [old EXCEPT !.el = element, !.state = state, !.base = base, !.opt = opt,
                             !.deps = IF need THEN derived.deps ELSE @,
                             !.q = q, !.hidden = FALSE, !.fresh = FALSE,
-                            !.reattach = reshown]
+                            !.reattach = reshown,
+                            !.last = IF acc.under THEN ctx ELSE @]
         started == IF mount THEN [acc EXCEPT !.gens = Put(@, path, gen)] ELSE acc
-    IN IF need /\ ~skip THEN
+    IN IF /\ acc.off /\ need /\ \E i \in DOMAIN hooks : hooks[i].kind = "deferred"
+          /\ Assert(FALSE, "useDeferredValue is not modelled in a hidden Activity")
+       THEN acc
+       ELSE IF /\ acc.off /\ need /\ ~skip /\ (out.error \/ out.suspend)
+               /\ Assert(FALSE, "A component that throws or suspends is not modelled in a hidden Activity")
+       THEN acc
+       ELSE IF need /\ ~skip THEN
            \* A render that suspends never gets to StrictMode's second call.
            IF out.error THEN [started EXCEPT !.err = TRUE, !.errored = TRUE]
            ELSE IF out.suspend THEN
@@ -348,12 +364,14 @@ Component(acc, path, element, forced, lanes, stop) ==
                                             [@[n] EXCEPT !.go = FALSE, !.ctx = ctx]]
                                    ELSE Quiet(@),
                             !.alt = IF P.processed THEN FALSE ELSE @,
+                            !.last = IF skip /\ acc.under THEN ctx ELSE @,
                             !.kids = SelectSeq(old.kids, LAMBDA c : c \in DOMAIN below.nodes)]
             IN [below EXCEPT !.nodes = Put(@, path, done)]
 
 (* A Suspense boundary. Its kids are the content, then the fallback.       *)
 Boundary(acc, path, element, forced, lanes, stop) ==
-    IF acc.server /\ Assert(FALSE, "Suspense is not modelled in server rendering")
+    IF \/ acc.server /\ Assert(FALSE, "Suspense is not modelled in server rendering")
+       \/ acc.off /\ Assert(FALSE, "Suspense is not modelled in a hidden Activity")
     THEN acc ELSE
     LET mount == ~Matches(acc, path, element)
         gen == IF mount THEN (IF path \in DOMAIN acc.gens THEN acc.gens[path] ELSE 0) + 1
@@ -398,7 +416,12 @@ Boundary(acc, path, element, forced, lanes, stop) ==
                after == IF ReactMajor = 18 THEN <<>>
                         ELSE IF mount \/ old.showing = "content" \/ (~idle /\ lanes # {})
                              THEN all.log ELSE <<>>
-           IN [acc EXCEPT !.nodes = Put(spare.nodes, path, node),
+           IN IF /\ \E n \in DOMAIN kept, p \in DOMAIN tree :
+                     /\ tree[p].type = "$activity"
+                     /\ p = kept[n] \/ Below(kept[n], p)
+                 /\ Assert(FALSE, "An Activity in content that Suspense hides is not modelled")
+              THEN acc ELSE
+              [acc EXCEPT !.nodes = Put(spare.nodes, path, node),
                           !.gens = spare.gens,
                           !.err = @ \/ first.err \/ spare.err,
                           !.errored = @ \/ first.errored \/ spare.errored,
@@ -466,6 +489,51 @@ FormNode(acc, path, element, forced, lanes, stop) ==
     IN IF Assert(ReactMajor >= 19, "Form needs ReactMajor = 19: React 18 has no form actions")
        THEN [below EXCEPT !.nodes = Put(@, path, node), !.env = acc.env] ELSE acc
 
+(* The committed instances below path, copied as they are.                *)
+RECURSIVE Copy(_, _)
+Copy(acc, path) ==
+    IF /\ tree[path].type = "$suspense"
+       /\ Assert(FALSE, "Suspense is not modelled in a hidden Activity")
+    THEN acc
+    ELSE FoldSeq(Copy, [acc EXCEPT !.nodes = Put(@, path, tree[path])], tree[path].kids)
+
+(* <Activity>. A render without the "offscreen" lane leaves the subtree of *)
+(* a hidden one as it was, and remembers that it has to be rendered.       *)
+ActivityNode(acc, path, element, forced, lanes, stop) ==
+    LET mount == ~Matches(acc, path, element)
+        gen == IF mount THEN (IF path \in DOMAIN acc.gens THEN acc.gens[path] ELSE 0) + 1
+               ELSE tree[path].gen
+        old == IF mount THEN NewNode(element, gen) ELSE tree[path]
+        fresh == mount \/ forced \/ element # old.el
+        started == IF mount THEN [acc EXCEPT !.gens = Put(@, path, gen)] ELSE acc
+        hide == element.props.mode = "hidden"
+        owed == IF fresh \/ old.owed = "element" THEN "element"
+                ELSE IF acc.env # old.deps THEN "context" ELSE old.owed
+        node == [old EXCEPT !.el = element, !.hidden = FALSE, !.fresh = FALSE,
+                            !.deps = acc.env]
+        \* What was held back in a hidden subtree renders with it.
+        inner == IF hide THEN {"sync", "default", "offscreen"}
+                              \cup (IF "held" \in lanes THEN {} ELSE {"transition"})
+                 ELSE IF ~mount /\ old.el.props.mode = "hidden"
+                 THEN lanes \cup {"sync", "default"}
+                 ELSE lanes
+        inside == [started EXCEPT !.under = TRUE, !.off = @ \/ hide]
+        below == Children(inside, path, element.children, owed = "element",
+                          inner, 1, stop)
+        shown == [node EXCEPT !.owed = "",
+                              !.kids = ChildPaths(below, path, element.children, 1)]
+    IN IF \/ ~Assert(ReactMajor >= 19,
+                     "Activity needs ReactMajor = 19: React 18 has no Activity")
+          \/ ~Assert(element.props.mode \in {"visible", "hidden"},
+                     "The mode of an Activity is \"visible\" or \"hidden\"")
+          \/ acc.server /\ Assert(FALSE, "Activity is not modelled in server rendering")
+       THEN acc
+       ELSE IF hide /\ "offscreen" \notin lanes
+       THEN FoldSeq(Copy, [started EXCEPT !.nodes =
+                               Put(@, path, [node EXCEPT !.owed = owed])], old.kids)
+       ELSE [below EXCEPT !.nodes = Put(@, path, shown), !.under = acc.under,
+                          !.off = acc.off]
+
 (* A portal renders what it holds in place; only the DOM differs. *)
 PortalNode(acc, path, element, forced, lanes, stop) ==
     LET mount == ~Matches(acc, path, element)
@@ -477,7 +545,8 @@ PortalNode(acc, path, element, forced, lanes, stop) ==
         below == Children(started, path, element.children, fresh, lanes, 1, stop)
         node == [old EXCEPT !.el = element, !.hidden = FALSE, !.fresh = FALSE,
                             !.kids = ChildPaths(below, path, element.children, 1)]
-    IN IF Assert(~acc.server, "createPortal cannot be rendered on a server")
+    IN IF /\ Assert(~acc.server, "createPortal cannot be rendered on a server")
+          /\ Assert(~acc.off, "createPortal is not modelled in a hidden Activity")
        THEN [below EXCEPT !.nodes = Put(@, path, node)] ELSE acc
 
 (* A component, and if something below it threw and it is an error         *)
@@ -502,12 +571,34 @@ Walk(acc, path, element, forced, lanes, stop) ==
       [] element.type = "$suspense" -> Boundary(acc, path, element, forced, lanes, stop)
       [] element.type = "$text" -> TextNode(acc, path, element)
       [] element.type = "$form" -> FormNode(acc, path, element, forced, lanes, stop)
+      [] element.type = "$activity" -> ActivityNode(acc, path, element, forced, lanes, stop)
       [] element.type = "$portal" -> PortalNode(acc, path, element, forced, lanes, stop)
       [] element.type = "$host" -> DomNode(acc, path, element, forced, lanes, stop)
       [] OTHER -> Caught(acc, path, element, forced, lanes, stop)
 
+(* Which nodes a hidden Activity is above, once the tree is rendered. One  *)
+(* that it shows again sets its effects up with the latest closures.       *)
+Concealed(nodes) ==
+    IF \A p \in DOMAIN nodes : nodes[p].type # "$activity" THEN nodes ELSE
+    LET hiding == {p \in DOMAIN nodes : /\ nodes[p].type = "$activity"
+                                        /\ nodes[p].el.props.mode = "hidden"}
+        settle(p) ==
+            LET node == nodes[p]
+                back == p \in DOMAIN tree /\ tree[p].off /\ tree[p].gen = node.gen
+            IN IF \E a \in hiding : Below(a, p)
+               THEN [node EXCEPT !.off = TRUE, !.hidden = TRUE, !.reattach = FALSE,
+                                 !.back = FALSE, !.fresh = FALSE, !.fx = Quiet(@)]
+               ELSE IF ~back THEN [node EXCEPT !.off = FALSE, !.back = FALSE]
+               ELSE [node EXCEPT !.off = FALSE, !.back = TRUE,
+                        !.fx = IF node.last = EmptyFn THEN @
+                               ELSE [n \in DOMAIN @ |->
+                                        IF @[n].tag = "catch" THEN @[n]
+                                        ELSE [@[n] EXCEPT !.ctx = node.last]]]
+    IN [p \in DOMAIN nodes |-> settle(p)]
+
 RenderTree(root, lanes, world, cut) ==
-    Walk(EmptyWalk(world, cut), Root, root, FALSE, lanes, FALSE)
+    LET walk == Walk(EmptyWalk(world, cut), Root, root, FALSE, lanes, FALSE)
+    IN [walk EXCEPT !.nodes = Concealed(@)]
 
 (* Server rendering and hydration *)
 ServerRender(root, world) ==

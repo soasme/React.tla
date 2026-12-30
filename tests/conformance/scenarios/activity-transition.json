@@ -1,0 +1,207 @@
+{
+  "about": "Hiding and showing in a transition, and a transition made by a task of a hidden component.",
+  "root": "App",
+  "versions": [
+    19
+  ],
+  "components": {
+    "App": {
+      "state": {
+        "m": "visible",
+        "n": 0
+      },
+      "events": [
+        [
+          "hide",
+          [
+            [
+              "transition",
+              [
+                [
+                  "set",
+                  "m",
+                  "hidden"
+                ],
+                [
+                  "add",
+                  "n",
+                  1
+                ]
+              ]
+            ]
+          ]
+        ],
+        [
+          "show",
+          [
+            [
+              "transition",
+              [
+                [
+                  "set",
+                  "m",
+                  "visible"
+                ]
+              ]
+            ]
+          ]
+        ],
+        [
+          "show!",
+          [
+            [
+              "set",
+              "m",
+              "visible"
+            ]
+          ]
+        ]
+      ],
+      "effects": [
+        {
+          "id": "l",
+          "kind": "layout",
+          "deps": [
+            "n"
+          ]
+        },
+        {
+          "id": "p",
+          "kind": "passive",
+          "deps": [
+            "n"
+          ]
+        }
+      ],
+      "children": [
+        {
+          "activity": "m",
+          "children": [
+            {
+              "type": "Panel",
+              "props": [
+                [
+                  "n",
+                  "n"
+                ]
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "Panel": {
+      "state": {
+        "k": 0
+      },
+      "events": [
+        [
+          "load",
+          [
+            [
+              "task",
+              "a"
+            ],
+            [
+              "task",
+              "b"
+            ]
+          ]
+        ]
+      ],
+      "tasks": [
+        [
+          "a",
+          [
+            [
+              "transition",
+              [
+                [
+                  "add",
+                  "k",
+                  1
+                ]
+              ]
+            ]
+          ]
+        ],
+        [
+          "b",
+          [
+            [
+              "transition",
+              [
+                [
+                  "add",
+                  "k",
+                  10
+                ]
+              ]
+            ]
+          ]
+        ]
+      ],
+      "effects": [
+        {
+          "id": "l",
+          "kind": "layout",
+          "deps": [
+            "n",
+            "k"
+          ]
+        },
+        {
+          "id": "p",
+          "kind": "passive",
+          "deps": [
+            "n",
+            "k"
+          ]
+        }
+      ]
+    }
+  },
+  "steps": [
+    {
+      "event": [
+        "Panel",
+        "",
+        "load"
+      ]
+    },
+    {
+      "event": [
+        "App",
+        "",
+        "hide"
+      ]
+    },
+    {
+      "task": true
+    },
+    {
+      "event": [
+        "App",
+        "",
+        "show"
+      ]
+    },
+    {
+      "event": [
+        "App",
+        "",
+        "hide"
+      ]
+    },
+    {
+      "task": true
+    },
+    {
+      "event": [
+        "App",
+        "",
+        "show!"
+      ]
+    }
+  ]
+}

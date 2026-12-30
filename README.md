@@ -282,7 +282,8 @@ the latest value when the code runs, also in a task that finishes after the
 component unmounted.
 
 Elements: `Element`, `KeyedElement`, `Memo`, `Hole` (a `false` child) and
-`Suspense(key, fallback, children)` and `Portal(key, children)`. Effects: `LayoutEffect(id, deps)` and
+`Suspense(key, fallback, children)`, `Portal(key, children)` and
+`Activity(mode, children)`. Effects: `LayoutEffect(id, deps)` and
 `PassiveEffect(id, deps)`, where `deps` is a sequence, and `EveryRender(effect)`
 for one without a dependency array.
 
@@ -424,6 +425,17 @@ component that remounts or refetches for ever needs
   An action that awaits lists an `Action` task. The `data`, `method` and
   `action` of the status, the form reset, `onSubmit` and `preventDefault`, and
   an action that rejects are not modelled.
+* `<Activity>` (React 19): `Activity(mode, children)`, where `mode` is
+  `"visible"` or `"hidden"`. A hidden subtree keeps its state. The commit that
+  hides it cleans up its refs, layout effects and passive effects, and it renders
+  after all other work, with no effects. Showing it sets them up again, with the
+  latest closures. Not modelled, and the check fails with a message: in a hidden
+  Activity, Suspense, a component that suspends or throws, `createPortal` and
+  `useDeferredValue`; an Activity in content that Suspense hides; and an
+  Activity in server rendering. An Activity has no `key`. Forms, actions,
+  `useImperativeHandle` and error boundaries inside an Activity, and a store
+  that changes while a transition renders around one, are not checked against
+  React.
 * `useId`: `UseId(name)` in `WithHooks`. Its value can be compared, passed down
   and listed in deps, and it survives hydration. The text of React's string is
   not modelled.

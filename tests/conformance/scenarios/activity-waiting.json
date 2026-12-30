@@ -1,0 +1,192 @@
+{
+  "about": "A hidden tree does not render an update while a visible transition is suspended.",
+  "root": "App",
+  "versions": [
+    19
+  ],
+  "components": {
+    "App": {
+      "state": {
+        "m": "visible",
+        "v": 0,
+        "n": 0
+      },
+      "tasks": [
+        [
+          "data",
+          []
+        ]
+      ],
+      "events": [
+        [
+          "hide",
+          [
+            [
+              "set",
+              "m",
+              "hidden"
+            ]
+          ]
+        ],
+        [
+          "show",
+          [
+            [
+              "set",
+              "m",
+              "visible"
+            ]
+          ]
+        ],
+        [
+          "wait",
+          [
+            [
+              "transition",
+              [
+                [
+                  "set",
+                  "v",
+                  1
+                ]
+              ]
+            ],
+            [
+              "task",
+              "data"
+            ]
+          ]
+        ]
+      ],
+      "children": [
+        {
+          "suspense": [
+            {
+              "type": "Data",
+              "props": [
+                [
+                  "v",
+                  "v"
+                ]
+              ]
+            }
+          ],
+          "fallback": []
+        },
+        {
+          "activity": "m",
+          "children": [
+            {
+              "type": "Panel"
+            }
+          ]
+        }
+      ]
+    },
+    "Data": {
+      "suspends": {
+        "resource": "data",
+        "when": [
+          "v",
+          1
+        ]
+      },
+      "effects": [
+        {
+          "id": "l",
+          "kind": "layout",
+          "deps": [
+            "v"
+          ]
+        },
+        {
+          "id": "p",
+          "kind": "passive",
+          "deps": [
+            "v"
+          ]
+        }
+      ]
+    },
+    "Panel": {
+      "state": {
+        "k": 0
+      },
+      "events": [
+        [
+          "load",
+          [
+            [
+              "task",
+              "a"
+            ]
+          ]
+        ]
+      ],
+      "tasks": [
+        [
+          "a",
+          [
+            [
+              "add",
+              "k",
+              1
+            ]
+          ]
+        ]
+      ],
+      "effects": [
+        {
+          "id": "l",
+          "kind": "layout",
+          "deps": [
+            "k"
+          ]
+        },
+        {
+          "id": "p",
+          "kind": "passive",
+          "deps": [
+            "k"
+          ]
+        }
+      ]
+    }
+  },
+  "steps": [
+    {
+      "event": [
+        "Panel",
+        "",
+        "load"
+      ]
+    },
+    {
+      "event": [
+        "App",
+        "",
+        "hide"
+      ]
+    },
+    {
+      "event": [
+        "App",
+        "",
+        "wait"
+      ]
+    },
+    {
+      "task": true
+    },
+    {
+      "task": true
+    },
+    {
+      "event": [
+        "App",
+        "",
+        "show"
+      ]
+    }
+  ]
+}

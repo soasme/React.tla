@@ -1,0 +1,207 @@
+{
+  "about": "useSyncExternalStore in a hidden Activity: it unsubscribes, a change of the store does not render it, and showing it checks the snapshot again, also below a memo component.",
+  "root": "App",
+  "versions": [
+    19
+  ],
+  "stores": {
+    "s": 0
+  },
+  "components": {
+    "App": {
+      "state": {
+        "m": "visible"
+      },
+      "events": [
+        [
+          "hide",
+          [
+            [
+              "set",
+              "m",
+              "hidden"
+            ]
+          ]
+        ],
+        [
+          "show",
+          [
+            [
+              "set",
+              "m",
+              "visible"
+            ]
+          ]
+        ],
+        [
+          "one",
+          [
+            [
+              "store",
+              "s",
+              1
+            ]
+          ]
+        ],
+        [
+          "two",
+          [
+            [
+              "store",
+              "s",
+              2
+            ]
+          ]
+        ],
+        [
+          "three",
+          [
+            [
+              "store",
+              "s",
+              3
+            ]
+          ]
+        ]
+      ],
+      "children": [
+        {
+          "activity": "m",
+          "children": [
+            {
+              "type": "Reader",
+              "memo": true
+            },
+            {
+              "type": "Panel"
+            }
+          ]
+        }
+      ]
+    },
+    "Reader": {
+      "stores": [
+        [
+          "x",
+          "s",
+          []
+        ]
+      ],
+      "effects": [
+        {
+          "id": "l",
+          "kind": "layout",
+          "deps": [
+            "x"
+          ]
+        },
+        {
+          "id": "p",
+          "kind": "passive",
+          "deps": [
+            "x"
+          ]
+        }
+      ]
+    },
+    "Panel": {
+      "state": {
+        "k": 0
+      },
+      "events": [
+        [
+          "load",
+          [
+            [
+              "task",
+              "a"
+            ]
+          ]
+        ]
+      ],
+      "tasks": [
+        [
+          "a",
+          [
+            [
+              "add",
+              "k",
+              1
+            ]
+          ]
+        ]
+      ],
+      "effects": [
+        {
+          "id": "l",
+          "kind": "layout"
+        },
+        {
+          "id": "p",
+          "kind": "passive"
+        }
+      ]
+    }
+  },
+  "steps": [
+    {
+      "event": [
+        "App",
+        "",
+        "one"
+      ]
+    },
+    {
+      "event": [
+        "Panel",
+        "",
+        "load"
+      ]
+    },
+    {
+      "event": [
+        "App",
+        "",
+        "hide"
+      ]
+    },
+    {
+      "event": [
+        "App",
+        "",
+        "two"
+      ]
+    },
+    {
+      "task": true
+    },
+    {
+      "event": [
+        "App",
+        "",
+        "show"
+      ]
+    },
+    {
+      "event": [
+        "App",
+        "",
+        "three"
+      ]
+    },
+    {
+      "event": [
+        "App",
+        "",
+        "hide"
+      ]
+    },
+    {
+      "event": [
+        "App",
+        "",
+        "show"
+      ]
+    }
+  ]
+}

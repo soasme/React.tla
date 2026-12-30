@@ -93,6 +93,13 @@ UseFormStatus(name) ==
     [kind |-> "context", name |-> name, context |-> "$formStatus",
      default |-> [pending |-> FALSE, data |-> 0]]
 
+(* <Activity mode={mode}>{children}</Activity>, mode "visible" or "hidden". *)
+(* React 19 only: ReactMajor = 18 fails the check. A hidden subtree keeps   *)
+(* its state, has no effects or refs set up, and renders after everything   *)
+(* else.                                                                    *)
+Activity(mode, children) ==
+    [KeyedElement("$activity", NoKey, [mode |-> mode]) EXCEPT !.children = children]
+
 \* <Context.Provider value={value}>{children}</Context.Provider>
 Provider(context, value, children) ==
     [KeyedElement("$provider", NoKey, [context |-> context, value |-> value])

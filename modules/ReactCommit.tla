@@ -53,7 +53,8 @@ FxOps(path, node, kind, run, Keep(_), Ctx(_), Deps(_)) ==
 RECURSIVE Drop(_, _, _)
 Drop(old, path, kind) ==
     LET node == old[path]
-        mine == IF node.hidden /\ kind = "layout" THEN <<>>
+        \* Under a hidden Activity nothing is set up, so nothing is cleaned up.
+        mine == IF node.off \/ (node.hidden /\ kind = "layout") THEN <<>>
                 ELSE FxOps(path, node, kind, "cleanup", LAMBDA f : TRUE,
                            LAMBDA f : f.ctx, LAMBDA f : f.deps)
     IN mine \o Concat([n \in 1..Len(node.kids) |-> Drop(old, node.kids[n], kind)])
@@ -65,10 +66,13 @@ Cleanups(old, new, path, kind) ==
         gone == IF ~known THEN <<>>
                 ELSE SelectSeq(old[path].kids, LAMBDA c : ~Survives(old, new, c))
         deleted == Concat([n \in 1..Len(gone) |-> Drop(old, gone[n], kind)])
-        \* Content that Suspense now hides loses its layout effects, parent first.
+        \* Content that Suspense now hides loses its layout effects, parent first,
+        \* and content that an Activity hides its passive effects too.
         hides == SelectSeq(node.kids, LAMBDA c :
-                    /\ kind = "layout" /\ ~node.hidden /\ new[c].hidden
-                    /\ c \in DOMAIN old /\ old[c].gen = new[c].gen /\ ~old[c].hidden)
+                    /\ c \in DOMAIN old /\ old[c].gen = new[c].gen
+                    /\ \/ /\ kind = "layout" /\ ~node.hidden /\ new[c].hidden
+                          /\ ~old[c].hidden
+                       \/ new[c].off /\ ~old[c].off /\ ~node.off)
         hidden == Concat([n \in 1..Len(hides) |-> Drop(old, hides[n], kind)])
         below == Concat([n \in 1..Len(node.kids) |->
                             Cleanups(old, new, node.kids[n], kind)])
@@ -77,6 +81,7 @@ Cleanups(old, new, path, kind) ==
                 ELSE FxOps(path, node, kind, "cleanup",
                            \* componentWillUnmount does not run for an update.
                            LAMBDA f : /\ known /\ f.go /\ f.tag \notin {"class", "catch"}
+                                      /\ ~node.back
                                       /\ ~(node.reattach /\ kind = "layout"),
                            LAMBDA f : f.old, LAMBDA f : f.oldDeps)
     IN deleted \o hidden \o below \o mine
@@ -85,7 +90,7 @@ RECURSIVE Setups(_, _, _)
 Setups(new, path, kind) ==
     LET node == new[path]
         below == Concat([n \in 1..Len(node.kids) |-> Setups(new, node.kids[n], kind)])
-        all == node.reattach /\ kind = "layout"
+        all == node.back \/ (node.reattach /\ kind = "layout")
         mine == IF node.hidden THEN <<>>
                 ELSE FxOps(path, node, kind, "setup", LAMBDA f : all \/ f.go,
                            LAMBDA f : f.ctx,
@@ -99,7 +104,8 @@ Setups(new, path, kind) ==
 (* also leaves alone the fallback of a boundary whose parent was there     *)
 (* already (held), even when the boundary itself is new.                   *)
 (* React 18 replays everything new at once, React 19 one new subtree, or   *)
-(* one boundary's shown content, after the other.                          *)
+(* one boundary's shown content, after the other. What an Activity shows   *)
+(* again is replayed as one.                                               *)
 RECURSIVE Replayed(_, _, _, _, _)
 Replayed(old, new, path, parentFirst, held) ==
     LET node == new[path]
@@ -114,6 +120,8 @@ Replayed(old, new, path, parentFirst, held) ==
         mine == IF replay THEN <<path>> ELSE <<>>
     IN IF parentFirst THEN mine \o below ELSE below \o mine
 
+BelowPath(path, p) == Len(p) > Len(path) /\ SubSeq(p, 1, Len(path)) = path
+
 \* What React 19 replays one at a time, each as the paths it starts from.
 \* A boundary's content, and its fallback, each come as one.
 RECURSIVE Groups(_, _, _)
@@ -127,9 +135,19 @@ Groups(old, new, path) ==
                  LET mine == SelectSeq(cs, LAMBDA c : placed(c) \/ again(c))
                  IN (IF mine = <<>> THEN <<>> ELSE <<mine>>)
                     \o below(SelectSeq(cs, LAMBDA c : ~placed(c) /\ ~again(c)))
-         IN IF node.type # "$suspense" THEN below(node.kids)
+             \* React 19 looks for what was shown again, below an Activity or
+             \* the content of a boundary that stays as it was, only if
+             \* something there is new.
+             news == \E c \in DOMAIN new : placed(c) /\ BelowPath(path, c)
+         IN IF node.type = "$activity" THEN
+                IF old[path].el.props.mode = "hidden" /\ node.el.props.mode = "visible"
+                THEN together(node.kids)
+                ELSE IF news THEN below(node.kids) ELSE <<>>
+            ELSE IF node.type # "$suspense" THEN below(node.kids)
             \* A boundary that was there does not have a new fallback replayed.
-            ELSE together(node.content)
+            ELSE (IF old[path].showing = "fallback" /\ node.showing = "content"
+                  THEN together(node.content)
+                  ELSE IF news THEN below(node.content) ELSE <<>>)
                  \o below(SelectSeq(node.fallback, LAMBDA c : ~placed(c)))
 
 StrictOps(old, new) ==
@@ -245,7 +263,9 @@ FinishAction(s, task, result) ==
 (* The instances whose external store now gives another snapshot than the  *)
 (* one they rendered get an urgent render.                                 *)
 Stale(node, world) ==
-    /\ node.type \notin {"$suspense", "$host", "$provider", "$text", "$portal", "$form"}
+    /\ node.type \notin {"$suspense", "$host", "$provider", "$text", "$portal", "$form",
+                         "$activity"}
+    /\ ~node.off
     /\ LET init == InitState(node.type, node.el.props)
        IN /\ "$hooks" \in DOMAIN init
           /\ \E i \in DOMAIN init["$hooks"] :
@@ -369,7 +389,7 @@ RunOps(s, ops, lane) == FoldSeq(LAMBDA a, op : RunOp(a, op, lane), s, ops)
 \* Forget what only this commit needed, so equal trees are equal states.
 Settle(t) ==
     [p \in DOMAIN t |->
-        [t[p] EXCEPT !.reattach = FALSE, !.fresh = FALSE,
+        [t[p] EXCEPT !.reattach = FALSE, !.fresh = FALSE, !.back = FALSE,
             !.fx = [n \in DOMAIN SelectSeq(t[p].fx, LAMBDA x : x.tag # "catch") |->
                        LET f == SelectSeq(t[p].fx, LAMBDA x : x.tag # "catch")[n]
                            \* componentDidUpdate's arguments are used up.
