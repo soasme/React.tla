@@ -237,6 +237,8 @@ store between its render and its subscription.
 
 [docs/bugs-found](docs/bugs-found/index.md) lists the open-source React projects
 modelled with React.tla, and the bugs that were reproduced in them.
+[ROADMAP.md](ROADMAP.md) has the plan and the libraries to model next, and
+[GOALS.md](GOALS.md) how progress is measured.
 
 ## Describe your component
 
