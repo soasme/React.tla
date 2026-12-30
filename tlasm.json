@@ -379,6 +379,25 @@
     },
     {
       "spec": "examples/dnd-kit/DndFixed.tla"
+    },
+    {
+      "spec": "examples/swr/Swr.tla",
+      "config": "examples/swr/SwrFixed.cfg"
+    },
+    {
+      "spec": "examples/jotai/JotaiAtomValue.tla"
+    },
+    {
+      "spec": "examples/swr/Swr.tla",
+      "result": "safety failure"
+    },
+    {
+      "spec": "examples/jotai/JotaiSuspense.tla",
+      "result": "safety failure"
+    },
+    {
+      "spec": "examples/ahooks/Ahooks.tla",
+      "result": "safety failure"
     }
   ]
 }

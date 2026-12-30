@@ -12,6 +12,8 @@
 - Fix: under Manyan 0.38.0, `.field` on the state of a class or of a component
   with `WithHooks`, or on props with a ref, could stop the check with "select
   field from a non-record value" (#68).
+- CI checks the models of `examples/ahooks`, `examples/jotai` and `examples/swr`
+  too, and fails for a `.cfg` under `examples/` that `tlasm.json` does not list.
 
 ## 0.3.0
 
