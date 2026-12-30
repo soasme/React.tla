@@ -37,12 +37,15 @@ always current.
 | `await`, `.then`, a timer | `Task(name, arg)`; the rest runs on `<<"task", name, arg>>` |
 | ignore flag or `AbortController` in a cleanup | `Cancel(result, {Task(name, arg)})` |
 | `useRef` | `SetRef`, `ReadRef(ctx, name, initial)` |
+| `forwardRef`, `useImperativeHandle` | `WithRef(element, ref)`, `ImperativeHandle(id, ForwardedRef(props), deps)`, `Invoke(handle, method, arg)` |
 | `useMemo`, `useContext`, `useSyncExternalStore`, `useDeferredValue`, `useOptimistic`, `useId`, `useFormStatus` | `WithHooks(state, <<UseMemo(..), UseContext(..), UseId(..), ..>>)` |
 | a `subscribe` of `useSyncExternalStore` that does something | also `StoreSubscription(name)` among the effects, where the hook is called; `<<"setup", name>>`, `<<"cleanup", name>>` |
 | `useTransition`, `startTransition`, async actions | `StartTransition`, `Transition`, `Action` |
 | `useActionState` | `DispatchAction` |
+| `<form action={...}>`, React 19 | `Form(name, children)` |
 | children, keys, `React.memo`, `false` | `Element`, `KeyedElement`, `Memo`, `Hole` |
 | `<Context.Provider>`, `<Suspense>`, a DOM ref callback | `Provider`, `Suspense`, `Host(RefCallback(id, deps), children)` |
+| `createPortal` | `Portal(key, children)` |
 | `<Activity mode={mode}>`, React 19 | `Activity(mode, children)` |
 | a class, an error boundary | `ClassState(state, methods)` |
 

@@ -1,7 +1,13 @@
 # Changelog
 
-## Unreleased
+## 0.3.0
 
+- Run the subscribe and unsubscribe of a `useSyncExternalStore` store in `Do`,
+  in hook order among the effects, with `StoreSubscription`. A model that
+  defines its own `StoreSubscription` has to rename it.
+- Fix: render the owner of `useActionState` again when it dispatches while an
+  action is running.
+- Update the `react-tla` skill's reference and not-modelled list for 0.3.0.
 - Model `useId` with `UseId`.
 - Model `createPortal` with `Portal`.
 - Model React 19's `<Activity>` with `Activity`. A model that defines its own
