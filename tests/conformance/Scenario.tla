@@ -241,6 +241,11 @@ Act(c, result, actions, ctx, trans) ==
                   \* <<"flush", actions, then>>: flushSync and what follows it,
                   \* the last action of its list.
                   [] a[1] = "flush" -> FlushSync(Act(c, result, a[2], ctx, FALSE), a[3])
+                  [] a[1] \in {"listen", "unlisten", "emit"} ->
+                       [result EXCEPT !.updates = Append(@,
+                            CASE a[1] = "listen" -> Listen(ctx.self, a[2])
+                              [] a[1] = "unlisten" -> Unlisten(ctx.self, a[2])
+                              [] a[1] = "emit" -> DispatchEvent(a[2]))]
                   [] a[1] = "task" -> [result EXCEPT !.tasks = Append(@, Task(a[2], 0))]
                   [] a[1] = "transition" -> Act(c, result, a[2], ctx, TRUE)
          IN Act(c, next, Tail(actions), ctx, trans)
@@ -271,7 +276,9 @@ ScnDo(c, action, ctx, w) ==
                  IN IF Value(action[2], action[3], u[1]) # Value(ctx.props, ctx.state, u[1])
                     THEN u[2] ELSE <<>>
             ELSE CASE action[1] \in {"setup", "cleanup"} -> Opt(effect(action[2]), part, <<>>)
-              [] action[1] = "event" -> Named(d.events, action[2])
+              \* listens: what an event of the world, or an DispatchEvent, makes it do.
+              [] action[1] = "event" ->
+                   Named(Opt(d, "listens", <<>>) \o Opt(d, "events", <<>>), action[2])
               [] action[1] = "task" -> Named(Opt(d, "tasks", <<>>), action[2])
         seen == IF action[1] = "task" THEN [w EXCEPT !.ready = @ \cup {action[2]}] ELSE w
     \* The action of useActionState adds its argument to the state.

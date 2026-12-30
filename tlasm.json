@@ -52,6 +52,10 @@
       "result": "safety failure"
     },
     {
+      "spec": "tests/models/TearingEvent.tla",
+      "result": "safety failure"
+    },
+    {
       "spec": "examples/StaleSearch.tla",
       "result": "safety failure"
     },

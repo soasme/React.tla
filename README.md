@@ -278,6 +278,8 @@ returns one of these:
 | `DispatchAction(ctx.self, name, "isPending", arg)` | the dispatch of `useActionState`; React 19 |
 | `Task(name, arg)` | a fetch or timer that finishes later, in any order |
 | `SetRef(ctx.self, name, value)` | `ref.current = value`, listed with the updates |
+| `Listen(ctx.self, name)`, `Unlisten(ctx.self, name)` | `addEventListener` and `removeEventListener`, listed with the updates |
+| `DispatchEvent(name)` | `window.dispatchEvent`, listed with the updates; see [Events of the world](#events-of-the-world) |
 
 Tasks of one `name` take `arg`s of one kind: TLC cannot compare `1` with
 `<<1, "end">>`, and stops with "Attempted to compare". Tasks of different names
@@ -407,6 +409,44 @@ one finishes, `Do` gets `<<"task", name, arg>>` with `"$world"` as the type, and
 a `ctx` with no `props` or `state`; `Cancel` in an `Env` result gives such tasks
 up. An update or a ref names its instance, so keep `ctx.self` in the world for
 it.
+
+### Events of the world
+
+A listener that code adds itself, on `window` or an observer, is not in the
+`events` of `Output`. Put `Listen(ctx.self, name)` and
+`Unlisten(ctx.self, name)` among the updates where the code adds and removes
+it, and `DispatchEvent(name)` among those of the `Result` that dispatches the event:
+one of `Env`, or any other, as `window.dispatchEvent`.
+
+```tla
+Act(type, action, ctx, w) ==
+    CASE action = <<"setup", "storage">> ->
+           Result(w, <<Listen(ctx.self, "storage")>>, <<>>)
+      [] action = <<"cleanup", "storage">> ->
+           Result(w, <<Unlisten(ctx.self, "storage")>>, <<>>)
+      [] action = <<"event", "storage">> ->
+           Result(w, <<Set(ctx.self, "value", w.stored)>>, <<>>)
+
+AnotherTab(w) ==
+    IF w.stored = 0 THEN {Result([w EXCEPT !.stored = 1], <<DispatchEvent("storage")>>, <<>>)}
+    ELSE {}
+```
+
+Each listener's `Do` runs in the order they started to listen, in the step that
+dispatches, with no render in between; one removed by a listener before it does
+not run. Its `ctx` is the one that listened, so
+it sees the props and state of that render, as a closure does; for a handler
+that React keeps current, as `useEventListener` does, `SetRef` what it needs in
+a layout effect. A listener that is never removed stays after its instance is
+gone, as in the browser. The updates get the priority of the code that
+dispatches, except that an event that a listener of an `Env` event dispatches
+gets the default one. A task that a listener starts belongs to its instance,
+and `Cancel` in a cleanup gives it up, unlike one of the `Env` result itself.
+An event is a name, so keep its details in the world.
+In a real browser React can render between two listeners of a
+user's event; the model, like `dispatchEvent`, does not.
+`FlushSync` in a listener's `Do`, or in an `Env` result, is not modelled: the
+check fails with a message.
 
 `UseDeferredValue(name, of)` is `useDeferredValue` of the state or prop field
 `of`. `UseDeferredValueFrom(name, of, initial)` passes `initialValue` too. That

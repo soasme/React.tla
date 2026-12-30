@@ -35,6 +35,7 @@ VARIABLES
     world,
     tasks,     \* asynchronous work in flight
     refs,      \* per instance, what was written to its refs
+    eventListeners, \* who listens for events of the world, in the order they started
     passive,   \* passive effects (and what follows them) not yet run
     flushNow,  \* they run before anything else: the render was synchronous
     blocked,   \* the pending transition waits for something that suspended
@@ -42,8 +43,8 @@ VARIABLES
     status,    \* "new", "mounted" or "unmounted"
     log
 
-vars == <<tree, gens, world, tasks, refs, passive, flushNow, blocked, status, log,
-          resume>>
+vars == <<tree, gens, world, tasks, refs, eventListeners, passive, flushNow, blocked,
+          status, log, resume>>
 
 LOCAL Renderer == INSTANCE ReactRender
 LOCAL Committer == INSTANCE ReactCommit
@@ -56,7 +57,8 @@ LOCAL Root == IF Hydrates THEN Head(RootElement.children) ELSE RootElement
 RootPath == <<[k |-> "", i |-> 1]>>
 LOCAL Log(entries) == IF Trace THEN log \o entries ELSE log
 LOCAL State(t, w, ts, l) ==
-    [tree |-> t, world |-> w, tasks |-> ts, refs |-> refs, log |-> l]
+    [tree |-> t, world |-> w, tasks |-> ts, refs |-> refs, eventListeners |-> eventListeners,
+     log |-> l]
 
 ----------------------------------------------------------------------------
 (* Steps *)
@@ -74,6 +76,7 @@ LOCAL Fail(walk, lanes, base, entries) ==
        /\ world' = s.world
        /\ tasks' = s.tasks
        /\ refs' = s.refs
+       /\ eventListeners' = s.eventListeners
        /\ log' = s.log
        /\ gens' = walk.gens
        /\ passive' = drop("passive")
@@ -110,6 +113,7 @@ LOCAL Commit(walk, lanes, base) ==
        /\ world' = s.world
        /\ tasks' = s.tasks
        /\ refs' = s.refs
+       /\ eventListeners' = s.eventListeners
        /\ log' = s.log
        /\ gens' = walk.gens
        /\ passive' = later
@@ -125,7 +129,8 @@ LOCAL DoRender(lanes) ==
     IN IF walk.abort
        THEN /\ blocked' = TRUE
             /\ log' = Log(walk.log)
-            /\ UNCHANGED <<tree, gens, world, tasks, refs, passive, flushNow, status>>
+            /\ UNCHANGED <<tree, gens, world, tasks, refs, eventListeners, passive, flushNow,
+                           status>>
        ELSE Commit(walk, lanes, State(tree, world, tasks, log))
 
 LOCAL FlushPassive ==
@@ -136,6 +141,7 @@ LOCAL FlushPassive ==
           /\ world' = s.world
           /\ tasks' = s.tasks
           /\ refs' = s.refs
+          /\ eventListeners' = s.eventListeners
           /\ log' = s.log
     /\ passive' = <<>>
     /\ flushNow' = FALSE
@@ -234,6 +240,7 @@ LOCAL Flushed(before, result, type, ctx, lane) ==
        /\ world' = s.world
        /\ tasks' = s.tasks
        /\ refs' = s.refs
+       /\ eventListeners' = s.eventListeners
        /\ resume' = IF Flushes(result)
                     \* live: whether there was a tree to flush.
                     THEN <<[type |-> type, ctx |-> ctx, lane |-> lane,
@@ -250,7 +257,7 @@ LOCAL Resume ==
        \* React 18 throws out of flushSync what nothing caught, so the rest
        \* of the handler is skipped. React 19 reports it and returns.
        /\ IF ReactMajor = 18 /\ r.live /\ status = "unmounted"
-          THEN resume' = <<>> /\ UNCHANGED <<tree, world, tasks, refs>>
+          THEN resume' = <<>> /\ UNCHANGED <<tree, world, tasks, refs, eventListeners>>
           ELSE Flushed(before, result, r.type, r.ctx, r.lane)
        /\ UNCHANGED <<gens, passive, flushNow, blocked, status, log>>
 
@@ -277,7 +284,11 @@ LOCAL OutsideCtx ==
 
 \* The state after an Env result: its world, updates, tasks and refs.
 LOCAL Outside(result) ==
-    LET s == Committer!Absorb(State(tree, world, tasks, log), result, Outsider,
+    LET mine == [result EXCEPT !.updates =
+                    [n \in DOMAIN @ |->
+                        IF @[n].fn = "$emit" THEN [@[n] EXCEPT !.from = "world"]
+                        ELSE @[n]]]
+        s == Committer!Absorb(State(tree, world, tasks, log), mine, Outsider,
                               OutsideCtx, "default")
     IN [s EXCEPT !.tree = Committer!Notify(@, s.world)]
 
@@ -295,10 +306,10 @@ Tear(result, At(_)) ==
     /\ ~PendingLane(tree, "sync") /\ ~PendingLane(tree, "default")
     /\ TransitionReady
     /\ ~blocked
-    /\ result.world # world
     /\ LET clean == Clean(TransitionLanes)
            heard == Outside(result)
-       IN /\ ~clean.abort
+       IN /\ heard.world # world
+          /\ ~clean.abort
           /\ \E n \in DOMAIN clean.order :
                 LET at == clean.order[n]
                     cut == [at |-> at, world |-> heard.world]
@@ -314,6 +325,7 @@ Tear(result, At(_)) ==
                            /\ world' = heard.world
                            /\ tasks' = heard.tasks
                            /\ refs' = heard.refs
+                           /\ eventListeners' = heard.eventListeners
                            /\ log' = Log(SubSeq(walk.log, 1, walk.mark))
                            /\ UNCHANGED <<gens, passive, flushNow, blocked, status>>
                       ELSE Commit(IF stale THEN [redo EXCEPT !.log = walk.log \o @]
@@ -359,6 +371,7 @@ SubmitForm(path) ==
           /\ world' = s.world
           /\ tasks' = s.tasks
           /\ refs' = s.refs
+          /\ eventListeners' = s.eventListeners
     /\ UNCHANGED <<gens, passive, flushNow, blocked, status, log, resume>>
 
 \* The n-th task finishes.
@@ -389,6 +402,7 @@ Happen(result) ==
           /\ world' = s.world
           /\ tasks' = s.tasks
           /\ refs' = s.refs
+          /\ eventListeners' = s.eventListeners
     /\ blocked' = FALSE
     /\ UNCHANGED <<gens, passive, flushNow, status, log>>
 
@@ -406,6 +420,7 @@ Unmount ==
           /\ world' = s.world
           /\ tasks' = s.tasks
           /\ refs' = s.refs
+          /\ eventListeners' = s.eventListeners
           /\ log' = s.log
     /\ passive' = Committer!Drop(tree, RootPath, "passive")
     /\ flushNow' = TRUE
@@ -419,6 +434,7 @@ Init ==
     /\ world = InitialWorld
     /\ tasks = <<>>
     /\ refs = EmptyTree
+    /\ eventListeners = <<>>
     /\ passive = <<>>
     /\ flushNow = FALSE
     /\ blocked = FALSE

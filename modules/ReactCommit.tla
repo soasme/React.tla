@@ -346,25 +346,29 @@ Call(s, type, action, ctx) ==
     IN Do(type, action, now @@ [refs |-> RefsOf(s.refs, ctx.self)], s.world)
 
 RECURSIVE Absorb(_, _, _, _, _)
+RECURSIVE Called(_, _, _, _, _)
 RECURSIVE Invoked(_, _, _)
+RECURSIVE Emitted(_, _, _)
 
 \* arg is compared last: only tasks of one name need args that TLC can compare.
 Cancelled(t, cancel) ==
     \E c \in cancel : /\ c.name = t.name /\ c.action = t.action
                       /\ c.pending = t.pending /\ c.arg = t.arg
 
-\* What a Result does to the state s = [tree, world, tasks, refs, log].
+\* What a Result does to the state s = [tree, world, tasks, refs, eventListeners, log].
 \* A ref outlives its instance: a late task can still read it. Dispatches to
 \* useActionState only add refs, updates and tasks.
 Absorb(s, result, type, ctx, lane) ==
     IF /\ Flushes(result)
-       /\ ~Assert(FALSE, "FlushSync is for a handler or a task. In an effect or a lifecycle method React warns and does not flush; in an Env result, a form action, useActionState or a method of a handle it is not modelled")
+       /\ ~Assert(FALSE, "FlushSync is for a handler or a task. In an effect or a lifecycle method React warns and does not flush; in an Env result, a listener of an event, a form action, useActionState or a method of a handle it is not modelled")
     THEN s ELSE
     LET dispatched == SelectSeq(result.updates, LAMBDA u : u.fn = "$action")
         d == FoldSeq(StartAction, [s |-> s, updates |-> <<>>, tasks |-> <<>>], dispatched)
-        calls == SelectSeq(result.updates, LAMBDA u : u.fn = "$invoke")
+        calls == SelectSeq(result.updates,
+                           LAMBDA u : u.fn \in {"$invoke", "$listen", "$unlisten", "$emit"})
         plain == SelectSeq(result.updates,
-                           LAMBDA u : u.fn \notin {"$ref", "$action", "$invoke"})
+                           LAMBDA u : u.fn \notin {"$ref", "$action", "$invoke",
+                                                   "$listen", "$unlisten", "$emit"})
         queued == EnqueueAll(s.tree,
                       IF dispatched = <<>> THEN plain ELSE plain \o d.updates, lane)
         next == [s EXCEPT
@@ -377,7 +381,47 @@ Absorb(s, result, type, ctx, lane) ==
                       \o Tasks(ctx, type, IF dispatched = <<>> THEN result.tasks
                                            ELSE result.tasks \o d.tasks)]
     IN IF calls = <<>> THEN next
-       ELSE FoldSeq(LAMBDA a, u : Invoked(a, u, lane), next, calls)
+       ELSE FoldSeq(LAMBDA a, u : Called(a, u, type, ctx, lane), next, calls)
+
+\* The updates that call something, or change who is called, in their order.
+Called(s, u, type, ctx, lane) ==
+    CASE u.fn = "$invoke" -> Invoked(s, u, lane)
+      [] u.fn = "$listen" ->
+           [s EXCEPT !.eventListeners = Append(@, [name |-> u.name, type |-> type, ctx |-> ctx])]
+      \* The one that this closure added, or else the oldest of the instance.
+      [] u.fn = "$unlisten" ->
+           LET mine == {n \in DOMAIN s.eventListeners :
+                           s.eventListeners[n].name = u.name /\ s.eventListeners[n].ctx.self = u.to}
+               same == {n \in mine : s.eventListeners[n].ctx = ctx}
+               among == IF same # {} THEN same ELSE mine
+               first == CHOOSE n \in among : \A m \in among : n <= m
+           IN IF mine = {} THEN s
+              ELSE [s EXCEPT !.eventListeners =
+                        SubSeq(@, 1, first - 1) \o SubSeq(@, first + 1, Len(@))]
+      [] u.fn = "$emit" -> Emitted(s, u, lane)
+
+(* Every listener there is when the event is dispatched, unless one before *)
+(* it removed it. Updates have the priority of the code that dispatches it; *)
+(* an event that a listener of an event of the world dispatches has its    *)
+(* own, the default one.                                                   *)
+Emitted(s, u, lane) ==
+    LET mine == SelectSeq(s.eventListeners, LAMBDA l : l.name = u.name)
+        now == IF u.from = "listener" THEN "default" ELSE lane
+        Inner(updates) ==
+            [n \in DOMAIN updates |->
+                IF updates[n].fn = "$emit" /\ u.from # "react"
+                THEN [updates[n] EXCEPT !.from = "listener"] ELSE updates[n]]
+        \* Cheap comparisons first: states of two components do not compare.
+        There(a, l) ==
+            \E n \in DOMAIN a.eventListeners :
+                LET m == a.eventListeners[n]
+                IN m.name = l.name /\ m.type = l.type /\ m.ctx.self = l.ctx.self
+                   /\ m.ctx = l.ctx
+        Deliver(a, l) ==
+            IF ~There(a, l) THEN a ELSE
+            LET result == Call(a, l.type, <<"event", u.name>>, l.ctx)
+            IN Absorb(a, [result EXCEPT !.updates = Inner(@)], l.type, l.ctx, now)
+    IN FoldSeq(Deliver, s, mine)
 
 \* A method of an imperative handle, run by the child that made it.
 Invoked(s, u, lane) ==
@@ -464,7 +508,8 @@ RunOp(s, op, lane) ==
              entry == [e |-> Phase(op), c |-> op.type, k |-> op.key, id |-> op.id,
                        d |-> op.deps]
          IN IF /\ op.kind = "insertion"
-               /\ ~Assert(\A n \in DOMAIN result.updates : result.updates[n].fn = "$ref",
+               /\ ~Assert(\A n \in DOMAIN result.updates :
+                             result.updates[n].fn \in {"$ref", "$listen", "$unlisten"},
                          "An insertion effect must not update state: React warns. It can only SetRef")
             THEN s
             ELSE Absorb([s EXCEPT !.log = Trail(@, entry)], result, op.type, op.ctx, lane)

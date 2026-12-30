@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Model events of the world with `Listen`, `Unlisten` and `DispatchEvent`: a listener on
+  window, an observer's callback. A model that defines its own `Listen`,
+  `Unlisten`, `DispatchEvent` or `eventListeners` has to rename it.
 - An `Env` result can start tasks and write refs. Before, both were dropped, so
   a model whose `Env` returns tasks now runs them. They belong to the world:
   `Do` gets `<<"task", name, arg>>` with the type `"$world"`. A model that

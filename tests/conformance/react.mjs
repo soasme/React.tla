@@ -82,6 +82,22 @@ const reducers = {
   max: (old, n) => (n > old ? n : old),
 };
 
+// The listeners on window: each instance's, by the object that is its refs.
+let added, listening;
+function listen(name, ctx) {
+  const listener = () => act(ctx.component.listens.find(([n]) => n === name)?.[1] ?? [], ctx);
+  window.addEventListener(name, listener);
+  added.push([name, listener]);
+  if (!listening.has(ctx.refs)) listening.set(ctx.refs, []);
+  listening.get(ctx.refs).push({ name, ctx, listener });
+}
+function unlisten(name, ctx) {
+  const mine = listening.get(ctx.refs) ?? [];
+  let n = mine.findIndex((l) => l.name === name && l.ctx === ctx);
+  if (n < 0) n = mine.findIndex((l) => l.name === name);
+  if (n >= 0) window.removeEventListener(name, mine.splice(n, 1)[0].listener);
+}
+
 function act(actions, ctx, lane) {
   for (const [kind, hook, n, rest] of actions) {
     if (kind === 'set') ctx.set[hook](n);
@@ -93,6 +109,9 @@ function act(actions, ctx, lane) {
     else if (kind === 'see') setStore(hook, ctx.event(n));
     else if (kind === 'fromref') ctx.set[hook](ctx.refs[n] ?? 0);
     else if (kind === 'store') setStore(hook, n);
+    else if (kind === 'listen') listen(hook, ctx);
+    else if (kind === 'unlisten') unlisten(hook, ctx);
+    else if (kind === 'emit') window.dispatchEvent(new window.Event(hook));
     else if (kind === 'start') ctx.start[hook](() => act(n, ctx));
     else if (kind === 'async') {
       ctx.start[hook](async () => {
@@ -423,6 +442,9 @@ async function run(choices) {
   resources = new Map();
   stores = { ...scenario.stores };
   listeners = new Set();
+  added = [];
+  listening = new Map();
+  world.refs = {};
   tear = null;
   const widths = [];
   const container = document.body.appendChild(document.createElement('div'));
@@ -498,6 +520,7 @@ async function run(choices) {
   root.unmount();
   await settle();
   container.remove();
+  for (const [name, listener] of added) window.removeEventListener(name, listener);
   for (const target of Object.values(portals)) target.remove();
   return { log: result, widths };
 }

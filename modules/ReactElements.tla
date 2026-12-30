@@ -339,6 +339,24 @@ DispatchAction(self, name, isPending, arg) ==
     Update(self, name, "$action", <<isPending, arg>>)
 
 ----------------------------------------------------------------------------
+(***************************************************************************)
+(* Events of the world that code listens for: addEventListener on window,  *)
+(* an observer's callback, a socket. Listen and Unlisten go among the      *)
+(* updates of a Result, as addEventListener and removeEventListener in a   *)
+(* setup and its cleanup, and DispatchEvent is the event: among those of an Env     *)
+(* result, or of any other, as window.dispatchEvent. Each listener's Do    *)
+(* then gets <<"event", name>>, one after the other in the order they      *)
+(* started to listen, with the ctx that listened: its props and state are  *)
+(* those of that render, as for the closure given to addEventListener. A   *)
+(* handler that React keeps current reads a ref. A listener that is not    *)
+(* removed stays, also when its instance is gone.                          *)
+(***************************************************************************)
+Listen(self, name) == [fn |-> "$listen", hook |-> "$listener", to |-> self, name |-> name]
+Unlisten(self, name) == [Listen(self, name) EXCEPT !.fn = "$unlisten"]
+\* `from` is who dispatched: React's code, the world, or a listener of the world's.
+DispatchEvent(name) == [fn |-> "$emit", hook |-> "$listener", name |-> name, from |-> "react"]
+
+----------------------------------------------------------------------------
 (* Defaults for constants a component does not use: Apply <- NoUpdaters,   *)
 (* Env <- NoEnv.                                                           *)
 NoUpdaters(fn, value, arg) == value
