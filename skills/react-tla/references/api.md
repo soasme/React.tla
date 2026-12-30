@@ -50,7 +50,8 @@ always current.
 | a class, an error boundary | `ClassState(state, methods)` |
 
 `Do` returns `Nothing(world)`, `Result(world, updates, tasks)` or
-`Cancel(result, tasks)`.
+`Cancel(result, tasks)`. Tasks of one name take `arg`s of one kind, and so do
+the tasks of one `Cancel` set: TLC cannot compare a number with a tuple.
 
 ## For invariants
 

@@ -4,6 +4,9 @@
 
 - Fix: a boolean, string or record update left queued no longer stops the check
   when a store changes or a deferred value lags (#42).
+- Fix: `Cancel` no longer compares the `arg` of a task with that of a task of
+  another name, so tasks of different names may have `arg`s of different kinds
+  (#125).
 
 ## 0.3.0
 

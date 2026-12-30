@@ -279,6 +279,11 @@ returns one of these:
 | `Task(name, arg)` | a fetch or timer that finishes later, in any order |
 | `SetRef(ctx.self, name, value)` | `ref.current = value`, listed with the updates |
 
+Tasks of one `name` take `arg`s of one kind: TLC cannot compare `1` with
+`<<1, "end">>`, and stops with "Attempted to compare". Tasks of different names
+may differ, but not within one set given to `Cancel`, where TLC may compare them
+all.
+
 `ReadRef(ctx, name, initial)` is `ref.current` for a `useRef(initial)`. It reads
 the latest value when the code runs, also in a task that finishes after the
 component unmounted.

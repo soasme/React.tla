@@ -313,6 +313,11 @@ Call(s, type, action, ctx) ==
 RECURSIVE Absorb(_, _, _, _, _)
 RECURSIVE Invoked(_, _, _)
 
+\* arg is compared last: only tasks of one name need args that TLC can compare.
+Cancelled(t, cancel) ==
+    \E c \in cancel : /\ c.name = t.name /\ c.action = t.action
+                      /\ c.pending = t.pending /\ c.arg = t.arg
+
 \* What a Result does to the state s = [tree, world, tasks, refs, log].
 \* A ref outlives its instance: a late task can still read it. Dispatches to
 \* useActionState only add refs, updates and tasks.
@@ -330,9 +335,7 @@ Absorb(s, result, type, ctx, lane) ==
             !.refs = FoldSeq(WriteRef, IF dispatched = <<>> THEN @ ELSE d.s.refs,
                              SelectSeq(result.updates, LAMBDA u : u.fn = "$ref")),
             !.tasks = SelectSeq(@, LAMBDA t :
-                          ~(/\ t.ctx.self = ctx.self
-                            /\ [name |-> t.name, arg |-> t.arg, action |-> t.action,
-                                 pending |-> t.pending] \in result.cancel))
+                          ~(t.ctx.self = ctx.self /\ Cancelled(t, result.cancel)))
                       \o Tasks(ctx, type, IF dispatched = <<>> THEN result.tasks
                                            ELSE result.tasks \o d.tasks)]
     IN IF calls = <<>> THEN next

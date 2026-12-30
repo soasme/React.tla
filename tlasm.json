@@ -30,6 +30,9 @@
       "spec": "tests/models/BooleanState.tla"
     },
     {
+      "spec": "tests/models/TaskArgs.tla"
+    },
+    {
       "spec": "examples/StaleSearch.tla",
       "result": "safety failure"
     },

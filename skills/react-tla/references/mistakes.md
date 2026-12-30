@@ -17,6 +17,11 @@ record the flag in `world`, then test it when the task finishes.
 **Matching the wrong task.** `Cancel` takes this instance's tasks whose name and
 `arg` equal the ones given, all of them.
 
+**`arg`s of two kinds.** "Attempted to compare" or "Attempted to check equality"
+from `Cancel` or your own `SelectSeq` over `tasks` means TLC met two `arg`s such
+as `1` and `<<1, "end">>`. Give the tasks of one name, and of one `Cancel` set,
+`arg`s of one kind, and compare `name` before `arg` in your own operators.
+
 **A variable inside an effect is one per run.** StrictMode and a change of
 dependencies make several runs, each with its own `let`. Give each run a number
 from a counter in `world`, pass it as the task's `arg`, and keep what the run
