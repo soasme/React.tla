@@ -36,6 +36,9 @@
       "spec": "tests/models/InstanceId.tla"
     },
     {
+      "spec": "tests/models/ClassField.tla"
+    },
+    {
       "spec": "examples/StaleSearch.tla",
       "result": "safety failure"
     },

@@ -9,6 +9,9 @@
 - Fix: `Cancel` no longer compares the `arg` of a task with that of a task of
   another name, so tasks of different names may have `arg`s of different kinds
   (#125).
+- Fix: under Manyan 0.38.0, `.field` on the state of a class or of a component
+  with `WithHooks`, or on props with a ref, could stop the check with "select
+  field from a non-record value" (#68).
 
 ## 0.3.0
 
