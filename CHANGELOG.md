@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add `NoInstance`, for a field of `world` or state that holds a `ctx.self`
+  later (#129). A model that defines its own `NoInstance` has to rename it.
 - Fix: a boolean, string or record update left queued no longer stops the check
   when a store changes or a deferred value lags (#42).
 - Fix: `Cancel` no longer compares the `arg` of a task with that of a task of

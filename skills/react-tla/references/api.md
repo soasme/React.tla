@@ -51,7 +51,9 @@ always current.
 
 `Do` returns `Nothing(world)`, `Result(world, updates, tasks)` or
 `Cancel(result, tasks)`. Tasks of one name take `arg`s of one kind, and so do
-the tasks of one `Cancel` set: TLC cannot compare a number with a tuple.
+the tasks of one `Cancel` set: TLC cannot compare a number with a tuple. Nor
+can it compare a string with a record, so each field of `world` and of a state
+keeps values of one kind; a field for a `ctx.self` starts as `NoInstance`.
 
 ## For invariants
 

@@ -112,6 +112,11 @@ Host(ref, children) ==
 ----------------------------------------------------------------------------
 (* State updates. self is ctx.self, the instance that owns the hook. *)
 
+\* No instance: what a field of world or state that is to hold a ctx.self holds
+\* until then. TLC compares it with one, which it cannot do with "none" or 0.
+\* No instance is ever this one, so an update to it is dropped.
+NoInstance == [path |-> <<>>, gen |-> 0]
+
 \* setHook(value)
 Set(self, hook, value) ==
     [to |-> self, hook |-> hook, fn |-> "set", arg |-> value, trans |-> FALSE,

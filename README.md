@@ -284,6 +284,10 @@ Tasks of one `name` take `arg`s of one kind: TLC cannot compare `1` with
 may differ, but not within one set given to `Cancel`, where TLC may compare them
 all.
 
+Each field of `world` and of a state keeps values of one kind: TLC cannot
+compare a string with a record, and stops with "Attempted to check equality".
+A field that is to hold a `ctx.self` starts as `NoInstance`, not as `"none"`.
+
 `ReadRef(ctx, name, initial)` is `ref.current` for a `useRef(initial)`. It reads
 the latest value when the code runs, also in a task that finishes after the
 component unmounted.
