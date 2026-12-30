@@ -1,0 +1,41 @@
+{
+  "about": "useInsertionEffect: in the commit, one component at a time, children first, its insertion effects run before its layout cleanups; refs attach and layout effects are set up after all of them. StrictMode does not replay it.",
+  "root": "App",
+  "components": {
+    "App": {
+      "state": {"n": 0, "o": 1},
+      "events": [
+        ["next", [["add", "n", 1]]],
+        ["drop", [["set", "o", 0]]]
+      ],
+      "callbacks": {"r": {"deps": ["n"]}},
+      "effects": [
+        {"id": "l", "kind": "layout", "deps": ["n"]},
+        {"id": "i", "kind": "insertion", "deps": ["n"]},
+        {"id": "p", "kind": "passive", "deps": ["n"]}
+      ],
+      "children": [
+        {"type": "Kid", "key": "a", "props": [["v", "n"]]},
+        {"host": "r", "children": [{"type": "Kid", "key": "b", "if": ["o", 1], "props": [["v", "n"]]}]},
+        {"type": "Still", "memo": true}
+      ]
+    },
+    "Kid": {
+      "effects": [
+        {"id": "l", "kind": "layout", "deps": ["v"]},
+        {"id": "i", "kind": "insertion", "deps": ["v"]},
+        {"id": "every", "kind": "insertion"},
+        {"id": "once", "kind": "insertion", "deps": []}
+      ]
+    },
+    "Still": {
+      "effects": [{"id": "i", "kind": "insertion"}]
+    }
+  },
+  "steps": [
+    {"event": ["App", "", "next"]},
+    {"event": ["App", "", "drop"]},
+    {"event": ["App", "", "next"]},
+    {"unmount": true}
+  ]
+}

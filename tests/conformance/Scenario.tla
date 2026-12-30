@@ -141,13 +141,15 @@ Children(c, props, state) ==
 \* "store": where the component's `stores` entry of that id is called, which
 \* then has a StoreSubscription; "inline": subscribe has no useCallback.
 ToEffect(e, props, state) ==
-    IF e.kind = "store"
+    IF e.kind = "event" THEN UseEffectEvent
+    ELSE IF e.kind = "store"
     THEN IF Has(e, "inline") THEN EveryRender(StoreSubscription(e.id))
          ELSE StoreSubscription(e.id)
     ELSE
     LET deps == IF Has(e, "deps") THEN Deps(e.deps, props, state) ELSE <<>>
         fx == IF e.kind = "handle" THEN ImperativeHandle(e.id, ForwardedRef(props), deps)
               ELSE IF e.kind = "layout" THEN LayoutEffect(e.id, deps)
+              ELSE IF e.kind = "insertion" THEN InsertionEffect(e.id, deps)
               ELSE PassiveEffect(e.id, deps)
     IN IF Has(e, "deps") THEN fx ELSE EveryRender(fx)
 
@@ -194,6 +196,17 @@ Act(c, result, actions, ctx, trans) ==
                   [] a[1] = "dispatch" -> add(Reduce(ctx.self, a[2], Reducers(c)[a[2]][1], a[3]))
                   [] a[1] = "setref" -> [result EXCEPT !.updates =
                                              Append(@, SetRef(ctx.self, a[2], a[3]))]
+                  \* ref.current = n, with the n of the render
+                  [] a[1] = "keep" -> [result EXCEPT !.updates =
+                                           Append(@, SetRef(ctx.self, a[2],
+                                                            Value(ctx.props, ctx.state, a[3])))]
+                  \* <<"save", store, ref>>: the store becomes ref.current
+                  [] a[1] = "save" -> [result EXCEPT !.world.stores[a[2]] = ReadRef(ctx, a[3], 0)]
+                  \* <<"see", store, name>>: the store becomes what an effect
+                  \* event reads as name
+                  [] a[1] = "see" ->
+                       LET now == EffectEventCtx(ctx)
+                       IN [result EXCEPT !.world.stores[a[2]] = Value(now.props, now.state, a[3])]
                   \* setHook(ref.current)
                   [] a[1] = "fromref" -> add(Set(ctx.self, a[2], ReadRef(ctx, a[3], 0)))
                   [] a[1] = "store" -> [result EXCEPT !.world.stores[a[2]] = a[3]]
@@ -224,6 +237,9 @@ Act(c, result, actions, ctx, trans) ==
                        LET h == ReadRef(ctx, a[3], NoHandle)
                        IN IF h = NoHandle THEN result
                           ELSE add(Set(ctx.self, a[2], h.ctx.state[a[4]]))
+                  \* <<"flush", actions, then>>: flushSync and what follows it,
+                  \* the last action of its list.
+                  [] a[1] = "flush" -> FlushSync(Act(c, result, a[2], ctx, FALSE), a[3])
                   [] a[1] = "task" -> [result EXCEPT !.tasks = Append(@, Task(a[2], 0))]
                   [] a[1] = "transition" -> Act(c, result, a[2], ctx, TRUE)
          IN Act(c, next, Tail(actions), ctx, trans)
@@ -242,6 +258,7 @@ ScnDo(c, action, ctx, w) ==
                        [] m = "componentDidCatch" -> d.class.didCatch
         actions ==
             IF action[1] = "method" THEN d.methods[action[3]] ELSE
+            IF action[1] = "flushed" THEN action[2] ELSE
             IF action[1] = "recoverableError" THEN Opt(S, "recovered", <<>>) ELSE
             IF action[1] \in {"action", "submit"} THEN <<>> ELSE
             IF action[1] \in {"componentDidMount", "componentWillUnmount",

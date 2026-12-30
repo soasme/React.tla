@@ -72,6 +72,28 @@ Throw == [Suspend EXCEPT !.suspend = FALSE, !.error = TRUE]
 LayoutEffect(id, deps) ==
     [kind |-> "layout", id |-> id, deps |-> deps, always |-> FALSE, tag |-> ""]
 PassiveEffect(id, deps) == [LayoutEffect(id, deps) EXCEPT !.kind = "passive"]
+(* useInsertionEffect. It runs in the commit before refs are attached and   *)
+(* layout effects are set up. The commit takes one component at a time,     *)
+(* children first: its insertion cleanups and setups, then its layout       *)
+(* cleanups. StrictMode does not replay it, and Suspense and Activity leave *)
+(* it in place when they hide the component. A deleted component's cleanups *)
+(* run before its layout cleanups on React 19, and in hook order on React   *)
+(* 18, which skips them if Suspense was hiding it. It must not update state.*)
+InsertionEffect(id, deps) == [LayoutEffect(id, deps) EXCEPT !.kind = "insertion"]
+(* useEffectEvent, React 19.2 and later: list UseEffectEvent among the      *)
+(* effects of Output. A commit that renders the component gives its effect  *)
+(* events that render's closure before it runs any effect or cleanup. In    *)
+(* Do, EffectEventCtx(ctx) is what such a function reads: self, props and   *)
+(* state of the latest committed render, for the body written in place of   *)
+(* the call, with the refs as they are now. It stays after the component is *)
+(* gone. ReactMajor = 18 fails the check.                                   *)
+UseEffectEvent ==
+    [LayoutEffect("$event", <<>>) EXCEPT !.kind = "event", !.always = TRUE]
+EffectEventCtx(ctx) ==
+    IF Assert("$event" \in DOMAIN ctx.refs,
+              "EffectEventCtx needs UseEffectEvent among the effects of the component")
+    THEN ctx.refs["$event"] @@ [refs |-> ctx.refs]
+    ELSE ctx
 \* An effect with no dependency array runs after every render.
 EveryRender(effect) == [effect EXCEPT !.always = TRUE]
 
@@ -283,6 +305,18 @@ Task(name, arg) == [name |-> name, arg |-> arg, action |-> FALSE, pending |-> ""
 (* React 19 holds every transition back. Updates made when it finishes are  *)
 (* urgent unless wrapped in Transition, as in React.                        *)
 Action(name, arg) == [Task(name, arg) EXCEPT !.action = TRUE]
+
+(* flushSync(() => { updates }), in a handler or a task. Do returns         *)
+(* FlushSync(result, then), where result is what happens up to the end of   *)
+(* the callback. React renders and commits its updates, with their layout   *)
+(* and passive effects, and then Do gets <<"flushed", then>> for the rest   *)
+(* of the handler, with the same ctx: the props and state of the old        *)
+(* render, and the refs and the world as they are by then. The rest may     *)
+(* flush again. Every update in result is flushed, also one that a task     *)
+(* makes before flushSync, which React 18 would leave for later.            *)
+FlushSync(result, then) == result @@ ("$flush" :> then)
+Flushes(result) == "$flush" \in DOMAIN result
+Unflushed(result) == [f \in DOMAIN result \ {"$flush"} |-> result[f]]
 
 ----------------------------------------------------------------------------
 (* useOptimistic and useActionState. React 19 only: ReactMajor = 18 fails  *)

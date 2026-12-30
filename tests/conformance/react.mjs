@@ -16,7 +16,7 @@ globalThis.document = window.document;
 globalThis.FormData = window.FormData;
 const React = load('react');
 const { createRoot, hydrateRoot } = load('react-dom/client');
-const { createPortal, useFormStatus } = load('react-dom');
+const { createPortal, flushSync, useFormStatus } = load('react-dom');
 const { renderToString } = load('react-dom/server');
 const h = React.createElement;
 
@@ -82,6 +82,9 @@ function act(actions, ctx, lane) {
     else if (kind === 'add') ctx.set[hook]((old) => old + n);
     else if (kind === 'mul') ctx.set[hook]((old) => old * n);
     else if (kind === 'setref') ctx.refs[hook] = n;
+    else if (kind === 'keep') ctx.refs[hook] = value(ctx.props, ctx.state, n);
+    else if (kind === 'save') setStore(hook, ctx.refs[n] ?? 0);
+    else if (kind === 'see') setStore(hook, ctx.event(n));
     else if (kind === 'fromref') ctx.set[hook](ctx.refs[n] ?? 0);
     else if (kind === 'store') setStore(hook, n);
     else if (kind === 'start') ctx.start[hook](() => act(n, ctx));
@@ -102,6 +105,10 @@ function act(actions, ctx, lane) {
     else if (kind === 'from') ctx.set[hook](value(ctx.props, ctx.state, hook) + n);
     else if (kind === 'transition') React.startTransition(() => act(hook, ctx, 'transition'));
     else if (kind === 'task') startTask(hook, ctx);
+    else if (kind === 'flush') {
+      flushSync(() => act(hook, ctx));
+      act(n, ctx);
+    }
     else throw new Error(`unknown action ${kind}`);
   }
 }
@@ -260,6 +267,11 @@ function component(name) {
       }, deps.map((n) => value(props, state, n)));
     }
     for (const effect of c.effects ?? []) {
+      // useEffectEvent: one function that reads the value it is asked for.
+      if (effect.kind === 'event') {
+        ctx.event = React.useEffectEvent((from) => value(props, state, from));
+        continue;
+      }
       if (effect.kind === 'store') {
         useStore(c.stores.find(([field]) => field === effect.id), effect);
         continue;
@@ -272,11 +284,12 @@ function component(name) {
         }, deps);
         continue;
       }
-      const use = effect.kind === 'layout' && !serving ? React.useLayoutEffect : React.useEffect;
+      const use = effect.kind === 'insertion' ? React.useInsertionEffect
+        : effect.kind === 'layout' && !serving ? React.useLayoutEffect : React.useEffect;
       const deps = effect.deps?.map((n) => value(props, state, n));
       use(() => {
         const d = deps ?? [];
-        const phase = effect.kind === 'layout' ? 'L' : 'P';
+        const phase = { insertion: 'I', layout: 'L', passive: 'P' }[effect.kind];
         note({ e: `${phase}+`, c: name, k: __key, id: effect.id, d });
         act(effect.setup ?? [], ctx);
         return () => {

@@ -288,6 +288,27 @@ Each field of `world` and of a state keeps values of one kind: TLC cannot
 compare a string with a record, and stops with "Attempted to check equality".
 A field that is to hold a `ctx.self` starts as `NoInstance`, not as `"none"`.
 
+`flushSync` splits a handler in two. `Do` returns `FlushSync(result, then)`
+with what happens up to the end of the callback, and after React has rendered
+and committed it, with layout and passive effects, `Do` gets
+`<<"flushed", then>>` for the rest:
+
+```tla
+[] action = <<"event", "open">> ->
+     FlushSync(Result(w, <<Set(ctx.self, "open", TRUE)>>, <<>>), "measure")
+[] action = <<"flushed", "measure">> ->    \* the ref is attached by now
+     Nothing([w EXCEPT !.focused = ReadRef(ctx, "input", NoHandle)])
+```
+
+`ctx` is that of the handler, with the old props and state, and the refs and the
+world are those of the moment. `then` is any value, and the rest may flush
+again. If a render that `flushSync` causes throws and nothing catches it,
+React 18 throws out of `flushSync`, so the rest is skipped, and React 19 runs
+it. As in React 18, an update pending at a lower priority waits, and React 19
+renders it along. Every update in `result` is flushed, also one a task made
+before calling `flushSync`, which React 18 would leave for later. An effect or a
+lifecycle method cannot flush (React warns), and the check fails there.
+
 `ReadRef(ctx, name, initial)` is `ref.current` for a `useRef(initial)`. It reads
 the latest value when the code runs, also in a task that finishes after the
 component unmounted.
@@ -297,6 +318,37 @@ Elements: `Element`, `KeyedElement`, `Memo`, `Hole` (a `false` child) and
 `Activity(mode, children)`. Effects: `LayoutEffect(id, deps)` and
 `PassiveEffect(id, deps)`, where `deps` is a sequence, and `EveryRender(effect)`
 for one without a dependency array.
+
+`InsertionEffect(id, deps)` is `useInsertionEffect`. The commit takes one
+component at a time, children first: its insertion cleanups and setups, then
+its layout cleanups. Refs attach and layout effects are set up after all of
+them. StrictMode does not replay it, and Suspense and Activity leave it in place
+when they hide the component. React 19 runs a deleted component's insertion
+cleanups before its layout cleanups, and React 18 in hook order, and not at all
+for one that Suspense was hiding. React warns about a state update from an
+insertion effect, and the check fails on one: `Do` may `SetRef`, change the
+world and start tasks.
+
+`UseEffectEvent`, listed among the effects, is `useEffectEvent`, React 19.2 and
+later. In `Do`, `EffectEventCtx(ctx)` is what the event reads when it is called:
+`props` and `state` of the latest committed render, whatever render made the
+effect or task that calls it. Write the body of the event there:
+
+```tla
+[] action = <<"setup", "connect">> ->
+     Nothing([w EXCEPT !.theme = EffectEventCtx(ctx).state.theme])
+```
+
+A commit that renders the component updates it before any of its effects and
+cleanups run, insertion effects included, and it still works in a task that
+finishes after the component is gone. The check fails with a message under
+`ReactMajor = 18`.
+
+A library that keeps the latest props in a ref, to give a callback a stable
+identity, writes it in one of these effects. Written as
+`SetRef(ctx.self, "latest", ctx.props)` in an `EveryRender(InsertionEffect(..))`,
+every layout cleanup and setup of that component reads the new value in the
+commit. Written in a layout effect, those listed before it read the old one.
 
 `Host(ref, children)` is a DOM element with a ref callback, where `ref` is
 `RefCallback(id, deps)` with the `deps` of its `useCallback`, or
@@ -473,6 +525,12 @@ component that remounts or refetches for ever needs
   not modelled.
 * `useEffect` and `useLayoutEffect`: dependencies, cleanups, when passive
   effects flush.
+* `flushSync` in a handler or a task: the synchronous render, its effects, and
+  the rest of the handler after it.
+* `useEffectEvent`: when in a commit an effect event starts to read the new
+  render.
+* `useInsertionEffect`: its order against layout effects and refs, and that
+  hiding and StrictMode leave it alone.
 * StrictMode: double render and replayed effects.
 * `useRef`, and ref callbacks on DOM elements, with their cleanups. `Render`
   cannot read a ref.

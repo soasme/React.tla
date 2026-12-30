@@ -49,22 +49,39 @@ FxOps(path, node, kind, run, Keep(_), Ctx(_), Deps(_)) ==
     LET mine == SelectSeq(node.fx, LAMBDA f : f.kind = kind /\ Keep(f))
     IN [n \in 1..Len(mine) |-> Op(run, path, node, mine[n], Ctx(mine[n]), Deps(mine[n]))]
 
-\* Every effect of a subtree that goes away, or that is hidden: parent first.
-RECURSIVE Drop(_, _, _)
-Drop(old, path, kind) ==
+\* The cleanups of a subtree that goes away (gone), or that is hidden: parent
+\* first. Insertion effects stay while hidden, and go with the layout effects:
+\* in React 19 each component's before its layout effects, in React 18 in hook
+\* order and, in what Suspense was hiding, not at all.
+RECURSIVE Subtree(_, _, _, _)
+Subtree(old, path, kind, gone) ==
     LET node == old[path]
-        \* Under a hidden Activity nothing is set up, so nothing is cleaned up.
-        mine == IF node.off \/ (node.hidden /\ kind = "layout") THEN <<>>
-                ELSE FxOps(path, node, kind, "cleanup", LAMBDA f : TRUE,
-                           LAMBDA f : f.ctx, LAMBDA f : f.deps)
-    IN mine \o Concat([n \in 1..Len(node.kids) |-> Drop(old, node.kids[n], kind)])
+        \* Under a hidden Activity only insertion effects are set up.
+        on(f) == IF f.kind = "insertion"
+                 THEN /\ gone /\ kind = "layout"
+                      /\ ~(ReactMajor = 18 /\ node.hidden)
+                 ELSE f.kind = kind /\ ~node.off /\ ~(node.hidden /\ kind = "layout")
+        live == SelectSeq(node.fx, on)
+        mine == IF ReactMajor = 18 THEN live
+                ELSE SelectSeq(live, LAMBDA f : f.kind = "insertion")
+                     \o SelectSeq(live, LAMBDA f : f.kind # "insertion")
+    IN [n \in 1..Len(mine) |->
+            Op("cleanup", path, node, mine[n], mine[n].ctx, mine[n].deps)]
+       \o Concat([n \in 1..Len(node.kids) |-> Subtree(old, node.kids[n], kind, gone)])
+
+Drop(old, path, kind) == Subtree(old, path, kind, TRUE)
 
 RECURSIVE Cleanups(_, _, _, _)
 Cleanups(old, new, path, kind) ==
     LET node == new[path]
         known == path \in DOMAIN old /\ old[path].gen = node.gen
-        gone == IF ~known THEN <<>>
-                ELSE SelectSeq(old[path].kids, LAMBDA c : ~Survives(old, new, c))
+        removed == IF ~known THEN <<>>
+                   ELSE SelectSeq(old[path].kids, LAMBDA c : ~Survives(old, new, c))
+        \* A boundary removes its fallback before what goes from its content.
+        fallback(c) == \E m \in DOMAIN old[path].fallback : old[path].fallback[m] = c
+        gone == IF node.type # "$suspense" THEN removed
+                ELSE SelectSeq(removed, fallback)
+                     \o SelectSeq(removed, LAMBDA c : ~fallback(c))
         deleted == Concat([n \in 1..Len(gone) |-> Drop(old, gone[n], kind)])
         \* Content that Suspense now hides loses its layout effects, parent first,
         \* and content that an Activity hides its passive effects too.
@@ -73,9 +90,18 @@ Cleanups(old, new, path, kind) ==
                     /\ \/ /\ kind = "layout" /\ ~node.hidden /\ new[c].hidden
                           /\ ~old[c].hidden
                        \/ new[c].off /\ ~old[c].off /\ ~node.off)
-        hidden == Concat([n \in 1..Len(hides) |-> Drop(old, hides[n], kind)])
+        hidden == Concat([n \in 1..Len(hides) |->
+                              Subtree(old, hides[n], kind, FALSE)])
         below == Concat([n \in 1..Len(node.kids) |->
                             Cleanups(old, new, node.kids[n], kind)])
+        \* Each component's insertion effects, cleanups then setups, come
+        \* just before its layout cleanups.
+        inserted == IF kind # "layout" THEN <<>>
+                    ELSE FxOps(path, node, "insertion", "cleanup",
+                               LAMBDA f : known /\ f.go,
+                               LAMBDA f : f.old, LAMBDA f : f.oldDeps)
+                         \o FxOps(path, node, "insertion", "setup", LAMBDA f : f.go,
+                                  LAMBDA f : f.ctx, LAMBDA f : f.deps)
         \* A reattached layout effect was cleaned up when it was hidden.
         mine == IF node.hidden THEN <<>>
                 ELSE FxOps(path, node, kind, "cleanup",
@@ -84,7 +110,16 @@ Cleanups(old, new, path, kind) ==
                                       /\ ~node.back
                                       /\ ~(node.reattach /\ kind = "layout"),
                            LAMBDA f : f.old, LAMBDA f : f.oldDeps)
-    IN deleted \o hidden \o below \o mine
+    IN deleted \o hidden \o below \o inserted \o mine
+
+\* The effect events that take the closure of this render, before anything
+\* else in the commit.
+RECURSIVE Events(_, _)
+Events(new, path) ==
+    LET node == new[path]
+    IN FxOps(path, node, "event", "setup", LAMBDA f : f.go,
+             LAMBDA f : f.ctx, LAMBDA f : f.deps)
+       \o Concat([n \in 1..Len(node.kids) |-> Events(new, node.kids[n])])
 
 RECURSIVE Setups(_, _, _)
 Setups(new, path, kind) ==
@@ -322,6 +357,9 @@ Cancelled(t, cancel) ==
 \* A ref outlives its instance: a late task can still read it. Dispatches to
 \* useActionState only add refs, updates and tasks.
 Absorb(s, result, type, ctx, lane) ==
+    IF /\ Flushes(result)
+       /\ ~Assert(FALSE, "FlushSync is for a handler or a task. In an effect or a lifecycle method React warns and does not flush; in a form action, useActionState or a method of a handle it is not modelled")
+    THEN s ELSE
     LET dispatched == SelectSeq(result.updates, LAMBDA u : u.fn = "$action")
         d == FoldSeq(StartAction, [s |-> s, updates |-> <<>>, tasks |-> <<>>], dispatched)
         calls == SelectSeq(result.updates, LAMBDA u : u.fn = "$invoke")
@@ -355,6 +393,8 @@ Phase(op) ==
       [] IsRef(op) /\ op.run = "cleanup" -> "R-"
       [] ~IsRef(op) /\ op.kind = "layout" /\ op.run = "setup" -> "L+"
       [] ~IsRef(op) /\ op.kind = "layout" /\ op.run = "cleanup" -> "L-"
+      [] op.kind = "insertion" /\ op.run = "setup" -> "I+"
+      [] op.kind = "insertion" /\ op.run = "cleanup" -> "I-"
       [] op.kind = "passive" /\ op.run = "setup" -> "P+"
       [] op.kind = "passive" /\ op.run = "cleanup" -> "P-"
 
@@ -404,6 +444,12 @@ RunOp(s, op, lane) ==
     THEN Absorb([s EXCEPT !.log = Trail(@, [e |-> "recoverable", c |-> "", k |-> ""])],
                 Call(s, op.type, <<"recoverableError">>, op.ctx),
                 op.type, op.ctx, lane)
+    ELSE IF op.kind = "event"
+    THEN IF Assert(ReactMajor >= 19,
+                   "UseEffectEvent needs ReactMajor = 19: React 18 has no useEffectEvent")
+         THEN [s EXCEPT !.refs = WriteRef(@, [to |-> op.ctx.self, hook |-> "$event",
+                                               arg |-> op.ctx])]
+         ELSE s
     ELSE IF op.tag = "handle" THEN RunHandle(s, op)
     ELSE IF op.tag = "subscribe" THEN RunSubscription(s, op, lane)
     ELSE IF op.tag \in {"class", "catch"} THEN RunClass(s, op, lane)
@@ -417,7 +463,11 @@ RunOp(s, op, lane) ==
                        ELSE Call(s, op.type, <<op.run, op.id>>, op.ctx)
              entry == [e |-> Phase(op), c |-> op.type, k |-> op.key, id |-> op.id,
                        d |-> op.deps]
-         IN Absorb([s EXCEPT !.log = Trail(@, entry)], result, op.type, op.ctx, lane)
+         IN IF /\ op.kind = "insertion"
+               /\ ~Assert(\A n \in DOMAIN result.updates : result.updates[n].fn = "$ref",
+                         "An insertion effect must not update state: React warns. It can only SetRef")
+            THEN s
+            ELSE Absorb([s EXCEPT !.log = Trail(@, entry)], result, op.type, op.ctx, lane)
 
 RunOps(s, ops, lane) == FoldSeq(LAMBDA a, op : RunOp(a, op, lane), s, ops)
 

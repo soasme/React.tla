@@ -1,0 +1,46 @@
+{
+  "about": "Insertion effects and Activity: they are set up under a hidden one, update there with the offscreen render, stay when it hides and shows, and are cleaned up when a hidden subtree is deleted.",
+  "root": "App",
+  "versions": [19],
+  "components": {
+    "App": {
+      "state": {"m": "hidden", "n": 0, "o": 1},
+      "events": [
+        ["show", [["set", "m", "visible"]]],
+        ["hide", [["set", "m", "hidden"]]],
+        ["show+n", [["set", "m", "visible"], ["add", "n", 1]]],
+        ["next", [["add", "n", 1]]],
+        ["drop", [["set", "o", 0]]]
+      ],
+      "effects": [
+        {"id": "l", "kind": "layout"},
+        {"id": "p", "kind": "passive"}
+      ],
+      "children": [
+        {"type": "Side"},
+        {"activity": "m", "children": [{"type": "Kid", "if": ["o", 1], "props": [["n", "n"]]}]}
+      ]
+    },
+    "Side": {
+      "effects": [{"id": "l", "kind": "layout"}]
+    },
+    "Kid": {
+      "effects": [
+        {"id": "l", "kind": "layout", "deps": ["n"]},
+        {"id": "i", "kind": "insertion", "deps": ["n"]},
+        {"id": "once", "kind": "insertion", "deps": []},
+        {"id": "p", "kind": "passive", "deps": ["n"]}
+      ]
+    }
+  },
+  "steps": [
+    {"event": ["App", "", "next"]},
+    {"event": ["App", "", "show"]},
+    {"event": ["App", "", "hide"]},
+    {"event": ["App", "", "next"]},
+    {"event": ["App", "", "show+n"]},
+    {"event": ["App", "", "hide"]},
+    {"event": ["App", "", "drop"]},
+    {"unmount": true}
+  ]
+}

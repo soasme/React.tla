@@ -23,7 +23,7 @@ them for anything this page only names.
 One `Render`, `InitState` and `Do` serve every component, so branch on `type`.
 
 `action` is `<<"setup", id>>`, `<<"cleanup", id>>`, `<<"event", name>>` or
-`<<"task", name, arg>>`. `ctx` has `self`, `props` and `state`, those of the
+`<<"task", name, arg>>` (and `<<"flushed", then>>`). `ctx` has `self`, `props` and `state`, those of the
 render that made the closure. `world`, read through the last argument, is
 always current.
 
@@ -33,7 +33,10 @@ always current.
 |---|---|
 | `useState`, `useReducer` | a field of `InitState`; `Set`, `Update`, `Reduce` |
 | `useEffect`, `useLayoutEffect` | `PassiveEffect(id, deps)`, `LayoutEffect(id, deps)`, `EveryRender(effect)` |
+| `useInsertionEffect` | `InsertionEffect(id, deps)`, among the effects; its `Do` can only `SetRef` |
+| `useEffectEvent`, React 19.2 | `UseEffectEvent` among the effects; its body, where `Do` calls it, reads `EffectEventCtx(ctx).props` and `.state` |
 | an event handler | a name in `events`; `<<"event", name>>` |
+| `flushSync(fn)`, in a handler or a task | `FlushSync(result of fn, then)`; the rest of the handler runs on `<<"flushed", then>>` |
 | `await`, `.then`, a timer | `Task(name, arg)`; the rest runs on `<<"task", name, arg>>` |
 | ignore flag or `AbortController` in a cleanup | `Cancel(result, {Task(name, arg)})` |
 | `useRef` | `SetRef`, `ReadRef(ctx, name, initial)` |
