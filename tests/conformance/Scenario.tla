@@ -195,6 +195,12 @@ Act(c, result, actions, ctx, trans) ==
                   [] a[1] = "dispatch" -> add(Reduce(ctx.self, a[2], Reducers(c)[a[2]][1], a[3]))
                   [] a[1] = "setref" -> [result EXCEPT !.updates =
                                              Append(@, SetRef(ctx.self, a[2], a[3]))]
+                  \* ref.current = n, with the n of the render
+                  [] a[1] = "keep" -> [result EXCEPT !.updates =
+                                           Append(@, SetRef(ctx.self, a[2],
+                                                            Value(ctx.props, ctx.state, a[3])))]
+                  \* <<"save", store, ref>>: the store becomes ref.current
+                  [] a[1] = "save" -> [result EXCEPT !.world.stores[a[2]] = ReadRef(ctx, a[3], 0)]
                   \* setHook(ref.current)
                   [] a[1] = "fromref" -> add(Set(ctx.self, a[2], ReadRef(ctx, a[3], 0)))
                   [] a[1] = "store" -> [result EXCEPT !.world.stores[a[2]] = a[3]]

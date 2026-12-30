@@ -82,6 +82,8 @@ function act(actions, ctx, lane) {
     else if (kind === 'add') ctx.set[hook]((old) => old + n);
     else if (kind === 'mul') ctx.set[hook]((old) => old * n);
     else if (kind === 'setref') ctx.refs[hook] = n;
+    else if (kind === 'keep') ctx.refs[hook] = value(ctx.props, ctx.state, n);
+    else if (kind === 'save') setStore(hook, ctx.refs[n] ?? 0);
     else if (kind === 'fromref') ctx.set[hook](ctx.refs[n] ?? 0);
     else if (kind === 'store') setStore(hook, n);
     else if (kind === 'start') ctx.start[hook](() => act(n, ctx));

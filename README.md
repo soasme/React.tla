@@ -308,6 +308,12 @@ for one that Suspense was hiding. React warns about a state update from an
 insertion effect, and the check fails on one: `Do` may `SetRef`, change the
 world and start tasks.
 
+A library that keeps the latest props in a ref, to give a callback a stable
+identity, writes it in one of these effects. Written as
+`SetRef(ctx.self, "latest", ctx.props)` in an `EveryRender(InsertionEffect(..))`,
+every layout cleanup and setup of that component reads the new value in the
+commit. Written in a layout effect, those listed before it read the old one.
+
 `Host(ref, children)` is a DOM element with a ref callback, where `ref` is
 `RefCallback(id, deps)` with the `deps` of its `useCallback`, or
 `EveryRender(RefCallback(id, <<>>))` for a function written inline. `Do` gets

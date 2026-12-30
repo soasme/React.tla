@@ -1,0 +1,34 @@
+{
+  "about": "A ref that keeps the latest value: written in an insertion effect, as @floating-ui/react's useEffectEvent does, the layout cleanups and setups of the commit read the new value; written in a layout effect, as useLatestRef does, those before it read the old one.",
+  "root": "App",
+  "stores": {"early": 0, "late": 0, "earlyCleanup": 0, "lateCleanup": 0},
+  "components": {
+    "App": {
+      "state": {"n": 1, "peek": 0},
+      "events": [
+        ["next", [["add", "n", 1]]],
+        ["peek", [["add", "peek", 1]]]
+      ],
+      "reads": [["a", "early"], ["b", "late"], ["c", "earlyCleanup"], ["d", "lateCleanup"]],
+      "effects": [
+        {"id": "read", "kind": "layout", "deps": ["n"],
+          "setup": [["save", "early", "inserted"], ["save", "late", "laid"]],
+          "cleanup": [["save", "earlyCleanup", "inserted"], ["save", "lateCleanup", "laid"]]},
+        {"id": "laid", "kind": "layout", "setup": [["keep", "laid", "n"]]},
+        {"id": "inserted", "kind": "insertion", "setup": [["keep", "inserted", "n"]]}
+      ],
+      "children": [
+        {"type": "Show", "props": [["early", "a"], ["late", "b"], ["earlyCleanup", "c"], ["lateCleanup", "d"]]}
+      ]
+    },
+    "Show": {
+      "effects": [{"id": "saw", "kind": "layout", "deps": ["early", "late", "earlyCleanup", "lateCleanup"]}]
+    }
+  },
+  "steps": [
+    {"event": ["App", "", "next"]},
+    {"event": ["App", "", "peek"]},
+    {"event": ["App", "", "next"]},
+    {"event": ["App", "", "peek"]}
+  ]
+}
