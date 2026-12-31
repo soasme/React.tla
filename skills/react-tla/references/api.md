@@ -61,6 +61,12 @@ the tasks of one `Cancel` set: TLC cannot compare a number with a tuple. Nor
 can it compare a string with a record, so each field of `world` and of a state
 keeps values of one kind; a field for a `ctx.self` starts as `NoInstance`.
 
+## Refs read during render
+
+`InitState` returns `WithReads(state, [name |-> initial])`. `state.name` is then
+`ref.current` as the render read it, and `ctx.state.name` keeps it for that
+render's closures.
+
 ## For invariants
 
 `Quiescent` (React has nothing left to do), `tasks` (work in flight), `world`,

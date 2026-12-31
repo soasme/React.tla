@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- A render can read a ref: `InitState` returns `WithReads(state, reads)`. A
+  model that defines its own `WithReads` has to rename it.
+
 ## 0.4.0
 
 - `WithTasks` starts tasks before the first render, as a store created at

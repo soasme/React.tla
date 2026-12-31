@@ -315,6 +315,12 @@ lifecycle method cannot flush (React warns), and the check fails there.
 the latest value when the code runs, also in a task that finishes after the
 component unmounted.
 
+A function component that reads `ref.current` while it renders names the ref in
+`InitState`, with the `useRef` initial value:
+`WithReads([open |-> FALSE], [dirty |-> FALSE])`. `Render` sees `state.dirty`,
+and that render's effects and handlers keep it in `ctx.state.dirty`. Writing the
+ref renders nothing ([an example](examples/refs/DirtyButton.tla)).
+
 Elements: `Element`, `KeyedElement`, `Memo`, `Hole` (a `false` child) and
 `Suspense(key, fallback, children)`, `Portal(key, children)` and
 `Activity(mode, children)`. Effects: `LayoutEffect(id, deps)` and

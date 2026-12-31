@@ -11,6 +11,16 @@
   ],
   "models": [
     {
+      "spec": "examples/refs/DirtyButton.tla",
+      "result": "safety failure"
+    },
+    {
+      "spec": "examples/refs/DirtyButtonFixed.tla"
+    },
+    {
+      "spec": "tests/models/RenderReads.tla"
+    },
+    {
       "spec": "tests/models/ReactQueueTest.tla"
     },
     {
