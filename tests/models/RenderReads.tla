@@ -1,6 +1,7 @@
 ----------------------------- MODULE RenderReads -----------------------------
-\* A render reads a ref. Its effects, and what they started, keep that value,
-\* while ReadRef gives the live one. downshift's useIsInitialMount:
+\* A render reads a ref, and a memo depends on it. The render's effects, and
+\* what they started, keep the value, while ReadRef gives the live one. After
+\* downshift's useIsInitialMount, without the cleanup that writes TRUE again:
 \*   useEffect(() => { ref.current = false }, []); return ref.current
 EXTENDS React
 
@@ -13,11 +14,16 @@ View(type, props, state, w) ==
              PassiveEffect("once", <<>>)>>,
            IF state.open THEN {} ELSE {"toggle"})
 
-Hooks(type, props) == WithReads([open |-> FALSE], [first |-> TRUE])
+Hooks(type, props) ==
+    WithReads(WithHooks([open |-> FALSE], <<UseMemo("label", <<"first">>)>>),
+              [first |-> TRUE])
+
+Label(name, state, props) == IF state.first THEN "mount" ELSE "update"
 
 \* What ran, the value its closure has, the live value, and state.open then.
 Seen(ctx, w, who) ==
-    [w EXCEPT !.seen = @ \cup {<<who, ctx.state.first, ReadRef(ctx, "first", TRUE),
+    [w EXCEPT !.seen = @ \cup {<<who, ctx.state.first, ctx.state.label,
+                                  ReadRef(ctx, "first", TRUE),
                                   ctx.state.open>>}]
 
 Act(type, action, ctx, w) ==
@@ -34,9 +40,9 @@ Act(type, action, ctx, w) ==
 \* of its render; the one of a later render has the new value. The task keeps
 \* the mount's closure, whenever it finishes.
 Closures ==
-    world.seen \subseteq {<<"status", TRUE, FALSE, FALSE>>,
-                          <<"status", FALSE, FALSE, TRUE>>,
-                          <<"task", TRUE, FALSE, FALSE>>}
+    world.seen \subseteq {<<"status", TRUE, "mount", FALSE, FALSE>>,
+                          <<"status", FALSE, "update", FALSE, TRUE>>,
+                          <<"task", TRUE, "mount", FALSE, FALSE>>}
 
 Short == Bounded(1, 4)
 =============================================================================

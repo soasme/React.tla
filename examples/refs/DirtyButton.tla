@@ -18,11 +18,15 @@ CONSTANT Fixed
 App == Element("Form", NoProps)
 World == [typed |-> FALSE]
 
-View(type, props, state, w) == Output(<<>>, <<>>, {"type"})
+View(type, props, state, w) ==
+    IF type = "Form"
+    THEN Output(<<Element("Save", [disabled |-> ~state.dirty])>>, <<>>, {"type"})
+    ELSE Output(<<>>, <<>>, {})
 
 \* state.dirty is dirty.current as the render read it, or the state itself.
 Hooks(type, props) ==
-    IF Fixed THEN [dirty |-> FALSE]
+    IF type # "Form" THEN [none |-> 0]
+    ELSE IF Fixed THEN [dirty |-> FALSE]
     ELSE WithReads([none |-> 0], [dirty |-> FALSE])
 
 Act(type, action, ctx, w) ==
@@ -34,5 +38,5 @@ Act(type, action, ctx, w) ==
 
 \* Once React is done, the button is enabled for what the user typed.
 ButtonEnabled ==
-    (Quiescent /\ world.typed) => \A p \in Instances("Form") : StateOf(p).dirty
+    (Quiescent /\ world.typed) => \A p \in Instances("Save") : ~PropsOf(p).disabled
 =============================================================================

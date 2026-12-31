@@ -281,26 +281,26 @@ Component(acc, path, element, forced, lanes, stop) ==
                 \/ class /\ P.processed
                 \/ element.props # old.el.props
                 \/ forced /\ ~element.memo
-        derived == Derive(hooks, element.props, old,
-                          [env |-> acc.env, world |-> acc.snapshot, lanes |-> lanes,
-                           opt |-> opt, self |-> [path |-> path, gen |-> gen]],
-                          [state |-> P.state, deps |-> EmptyFn, run |-> <<>>,
-                           behind |-> FALSE])
-        about == [type |-> element.type, props |-> element.props]
-        \* An error is one more update; getDerivedStateFromProps follows it.
-        next == IF catching THEN Apply("getDerivedStateFromError", P.state, about)
-                ELSE P.state
         \* The refs this render reads: its effects and handlers keep them.
         mine == [path |-> path, gen |-> gen]
         read == [n \in DOMAIN reads |->
                     IF mine \in DOMAIN acc.refs /\ n \in DOMAIN acc.refs[mine]
                     THEN acc.refs[mine][n]
                     ELSE reads[n]]
+        derived == Derive(hooks, element.props, old,
+                          [env |-> acc.env, world |-> acc.snapshot, lanes |-> lanes,
+                           opt |-> opt, self |-> [path |-> path, gen |-> gen]],
+                          [state |-> read @@ P.state, deps |-> EmptyFn, run |-> <<>>,
+                           behind |-> FALSE])
+        about == [type |-> element.type, props |-> element.props]
+        \* An error is one more update; getDerivedStateFromProps follows it.
+        next == IF catching THEN Apply("getDerivedStateFromError", P.state, about)
+                ELSE P.state
         state == IF ~need THEN P.state @@ old.state
                  ELSE IF "getDerivedStateFromProps" \in methods
                  THEN Apply("getDerivedStateFromProps", next, about)
                  ELSE IF catching THEN next
-                 ELSE read @@ derived.state
+                 ELSE derived.state
         \* shouldComponentUpdate: the instance takes the new props and state
         \* all the same, and does not render.
         skip == /\ ~mount /\ need /\ ~catching /\ "shouldComponentUpdate" \in methods
@@ -352,7 +352,8 @@ Component(acc, path, element, forced, lanes, stop) ==
                             !.last = IF acc.under THEN ctx ELSE @]
         started == IF mount THEN [acc EXCEPT !.gens = Put(@, path, gen)] ELSE acc
     IN IF /\ "$reads" \in DOMAIN init
-          /\ Assert(~class /\ DOMAIN reads \cap DOMAIN queued = {},
+          /\ Assert(/\ ~class
+                    /\ DOMAIN reads \cap (DOMAIN queued \cup {hooks[i].name : i \in DOMAIN hooks}) = {},
                     "WithReads is for a function component, and a ref it names is no state of it")
           /\ FALSE
        THEN acc
