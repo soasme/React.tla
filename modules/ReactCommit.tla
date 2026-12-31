@@ -355,6 +355,9 @@ Cancelled(t, cancel) ==
     \E c \in cancel : /\ c.name = t.name /\ c.action = t.action
                       /\ c.pending = t.pending /\ c.arg = t.arg
 
+CancelledByName(t, result) ==
+    "cancelNames" \in DOMAIN result /\ ~t.action /\ t.name \in result.cancelNames
+
 \* What a Result does to the state s = [tree, world, tasks, refs, eventListeners, log].
 \* A ref outlives its instance: a late task can still read it. Dispatches to
 \* useActionState only add refs, updates and tasks.
@@ -377,7 +380,8 @@ Absorb(s, result, type, ctx, lane) ==
             !.refs = FoldSeq(WriteRef, IF dispatched = <<>> THEN @ ELSE d.s.refs,
                              SelectSeq(result.updates, LAMBDA u : u.fn = "$ref")),
             !.tasks = SelectSeq(@, LAMBDA t :
-                          ~(t.ctx.self = ctx.self /\ Cancelled(t, result.cancel)))
+                          ~(t.ctx.self = ctx.self /\ (\/ Cancelled(t, result.cancel)
+                                                     \/ CancelledByName(t, result))))
                       \o Tasks(ctx, type, IF dispatched = <<>> THEN result.tasks
                                            ELSE result.tasks \o d.tasks)]
     IN IF calls = <<>> THEN next

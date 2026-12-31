@@ -251,6 +251,10 @@ Act(c, result, actions, ctx, trans) ==
                               [] a[1] = "unlisten" -> Unlisten(ctx.self, a[2])
                               [] a[1] = "emit" -> DispatchEvent(a[2]))]
                   [] a[1] = "task" -> [result EXCEPT !.tasks = Append(@, Task(a[2], 0))]
+                  \* <<"timer", task, delay>>: setTimeout; <<"cleartimer", task>>:
+                  \* clearTimeout of every one of that task that this instance has.
+                  [] a[1] = "timer" -> [result EXCEPT !.tasks = Append(@, Timer(a[2], 0, a[3]))]
+                  [] a[1] = "cleartimer" -> CancelNamed(result, {a[2]})
                   [] a[1] = "transition" -> Act(c, result, a[2], ctx, TRUE)
          IN Act(c, next, Tail(actions), ctx, trans)
 
@@ -381,8 +385,16 @@ Torn(a) ==
 
 (* step = <<the step being taken, its actions taken so far>>. screens has    *)
 (* what was shown as each step started.                                      *)
+NoTimers == \A n \in DOMAIN tasks : ~IsTimer(tasks[n])
+
+(* Every timer runs out before the next step, as the harness waits for them. *)
+Timing ==
+    /\ step[2] = 0
+    /\ Elapse \/ \E n \in DOMAIN tasks : IsTimer(tasks[n]) /\ FinishTask(n)
+    /\ UNCHANGED <<step, screens>>
+
 Script ==
-    /\ step[2] = 0 => Quiescent /\ step[1] < Len(S.steps)
+    /\ step[2] = 0 => Quiescent /\ NoTimers /\ step[1] < Len(S.steps)
     /\ LET i == IF step[2] = 0 THEN step[1] + 1 ELSE step[1]
            n == step[2] + 1
        IN /\ Perform(Actions(S.steps[i])[n])
@@ -410,9 +422,10 @@ ScnNext == \/ Startup
                               # S.steps[step[1]].tear.store[2]
                   /\ passive = <<>>)
            \/ /\ Tearing /\ Torn(S.steps[step[1]]) /\ UNCHANGED <<step, screens>>
+           \/ Timing
            \/ ~Starting /\ Script
 
 Report ==
-    Quiescent /\ step = <<Len(S.steps), 0>> => PrintT(<<"LOG",
+    Quiescent /\ NoTimers /\ step = <<Len(S.steps), 0>> => PrintT(<<"LOG",
         ToJson(Append(log, [e |-> "ui", screens |-> Append(screens, Shown)]))>>)
 =============================================================================

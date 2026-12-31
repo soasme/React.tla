@@ -24,6 +24,9 @@ const h = React.createElement;
 // retry back for up to 300 ms.
 const SETTLE_MS = 400;
 let log, tasks, resources, activity;
+// The timers not yet run: one unit of a scenario's delay is this long.
+const TIMER_MS = 50;
+const timers = new Map();
 
 // React 18 rethrows an error nothing caught, and reports one that was.
 const expected = (error) => error?.message === 'thrown by the scenario';
@@ -36,7 +39,7 @@ window.console.error = () => {};
 const note = (entry) => { log.push(entry); activity = Date.now(); };
 const settle = async () => {
   activity = Date.now();
-  while (Date.now() - activity < SETTLE_MS) await new Promise((r) => setTimeout(r, 20));
+  while (timers.size || Date.now() - activity < SETTLE_MS) await new Promise((r) => setTimeout(r, 20));
 };
 
 function resource(name) {
@@ -98,6 +101,22 @@ function unlisten(name, ctx) {
   if (n >= 0) window.removeEventListener(name, mine.splice(n, 1)[0].listener);
 }
 
+function startTimer(name, delay, ctx) {
+  const timer = setTimeout(() => {
+    timers.delete(timer);
+    activity = Date.now();
+    act((ctx.component.tasks ?? []).find(([n]) => n === name)?.[1] ?? [], ctx);
+  }, delay * TIMER_MS);
+  timers.set(timer, { name, refs: ctx.refs });
+}
+function clearTimers(name, ctx) {
+  for (const [timer, mine] of timers) {
+    if (mine.name !== name || mine.refs !== ctx.refs) continue;
+    clearTimeout(timer);
+    timers.delete(timer);
+  }
+}
+
 function act(actions, ctx, lane) {
   for (const [kind, hook, n, rest] of actions) {
     if (kind === 'set') ctx.set[hook](n);
@@ -130,6 +149,8 @@ function act(actions, ctx, lane) {
     else if (kind === 'from') ctx.set[hook](value(ctx.props, ctx.state, hook) + n);
     else if (kind === 'transition') React.startTransition(() => act(hook, ctx, 'transition'));
     else if (kind === 'task') startTask(hook, ctx);
+    else if (kind === 'timer') startTimer(hook, n, ctx);
+    else if (kind === 'cleartimer') clearTimers(hook, ctx);
     else if (kind === 'flush') {
       flushSync(() => act(hook, ctx));
       act(n, ctx);
@@ -445,6 +466,7 @@ async function run(choices) {
   added = [];
   listening = new Map();
   world.refs = {};
+  timers.clear();
   tear = null;
   const widths = [];
   const container = document.body.appendChild(document.createElement('div'));

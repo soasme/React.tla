@@ -230,7 +230,7 @@ this one, `Fix.jsx`:
 
 In the model that is `Fixed = TRUE`, and the check passes.
 
-[examples/](examples) has this one and a component that misses a change to a
+[examples/](examples) has this one, a debounce without its cleanup and a component that misses a change to a
 store between its render and its subscription.
 
 ## Bugs found in real projects
@@ -276,7 +276,8 @@ returns one of these:
 | `Action(name, arg)` | a task that is the rest of an async `startTransition` callback |
 | `AddOptimistic(ctx.self, name, reducer, arg)` | `addOptimistic(arg)`; React 19 |
 | `DispatchAction(ctx.self, name, "isPending", arg)` | the dispatch of `useActionState`; React 19 |
-| `Task(name, arg)` | a fetch or timer that finishes later, in any order |
+| `Task(name, arg)` | a fetch or other work that finishes later, in any order |
+| `Timer(name, arg, delay)` | `setTimeout`: see [Timers](#timers) |
 | `SetRef(ctx.self, name, value)` | `ref.current = value`, listed with the updates |
 | `Listen(ctx.self, name)`, `Unlisten(ctx.self, name)` | `addEventListener` and `removeEventListener`, listed with the updates |
 | `DispatchEvent(name)` | `window.dispatchEvent`, listed with the updates; see [Events of the world](#events-of-the-world) |
@@ -456,6 +457,42 @@ user's event; the model, like `dispatchEvent`, does not.
 `FlushSync` in a listener's `Do`, or in an `Env` result, is not modelled: the
 check fails with a message.
 
+### Timers
+
+`Timer(name, arg, delay)` among a `Result`'s tasks is `setTimeout`: `Do` gets
+`<<"task", name, arg>>` once `delay` units of time have passed. Timers run in
+the order they are due, and those due together in the order they were set.
+`CancelNamed(result, {name, ..})` is `clearTimeout` for each of this instance's
+tasks of those names, whatever their `arg`, and `setInterval` is a timer that
+sets itself again.
+
+```tla
+Act(type, action, ctx, w) ==
+    CASE action = <<"setup", "save">> ->
+           Result(w, <<>>, <<Timer("save", ctx.state.text, 2)>>)
+      [] action = <<"cleanup", "save">> -> CancelNamed(Nothing(w), {"save"})
+      [] action[1] = "task" -> Nothing([w EXCEPT !.saved = action[3]])
+```
+
+Units are yours, and only their order matters, so keep them small. A step of
+`Next`, `Elapse`, lets one unit pass. It does so only while a timer is in
+flight, React has nothing left to do, and no timer is due. So a `Timer` of
+delay 0, such as a message on its way, is handled before any time passes, and a
+timer with a delay never comes between a commit and its passive effects. A
+timer that is already due can, as in a browser. `Late(Timer(..), n)` may run up
+to `n` units late, as in a background tab.
+
+For `Date.now()`, make `RootElement` `WithClock(max, element)`: the variable
+`clock` counts the units passed, and `Do` and invariants can read it. Time
+stops at `max`. Without it `clock` stays 0, and timers that set each other
+again make a finite model. `WithClock` goes around `WithTasks` and `Hydrate`.
+[examples/AutoSave.tla](examples/AutoSave.tla) has a debounce that is missing
+its `clearTimeout`.
+
+The time React itself takes to render is not modelled, also in a transition,
+and neither is the delay of a Suspense retry. A model with its own `Next` has
+to include `Elapse`, or its timers with a delay never run.
+
 ### Work started before the first render
 
 Code that runs when a module is loaded can start work before anything renders,
@@ -592,6 +629,7 @@ component that remounts or refetches for ever needs
   effects flush.
 * `flushSync` in a handler or a task: the synchronous render, its effects, and
   the rest of the handler after it.
+* Timers: `Timer`, the order they run in, late ones, `clearTimeout` and a clock.
 * `useEffectEvent`: when in a commit an effect event starts to read the new
   render.
 * `useInsertionEffect`: its order against layout effects and refs, and that

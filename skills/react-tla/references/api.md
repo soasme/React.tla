@@ -37,7 +37,10 @@ always current.
 | `useEffectEvent`, React 19.2 | `UseEffectEvent` among the effects; its body, where `Do` calls it, reads `EffectEventCtx(ctx).props` and `.state` |
 | an event handler | a name in `events`; `<<"event", name>>` |
 | `flushSync(fn)`, in a handler or a task | `FlushSync(result of fn, then)`; the rest of the handler runs on `<<"flushed", then>>` |
-| `await`, `.then`, a timer | `Task(name, arg)`; the rest runs on `<<"task", name, arg>>` |
+| `await`, `.then` | `Task(name, arg)`; the rest runs on `<<"task", name, arg>>` |
+| `setTimeout`, `setInterval` | `Timer(name, arg, delay)`, run in the order due; `Late(timer, n)` for a background tab. The rest runs on `<<"task", name, arg>>` |
+| `clearTimeout` | `CancelNamed(result, {name})` |
+| `Date.now()` | `WithClock(max, element)` as `RootElement`, and the variable `clock` |
 | ignore flag or `AbortController` in a cleanup | `Cancel(result, {Task(name, arg)})` |
 | `addEventListener` on `window`, an observer's callback | `Listen(ctx.self, name)`, `Unlisten(ctx.self, name)` among the updates of setup and cleanup; `Do` gets `<<"event", name>>` |
 | the browser or your code dispatching it | `DispatchEvent(name)` among the updates of an `Env` result, or of any `Result` |

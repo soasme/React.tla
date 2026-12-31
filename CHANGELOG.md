@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- Time: `Timer(name, arg, delay)` is a task that finishes when it is due, in
+  due order, and `Late` lets it slip. The new step `Elapse` passes time, and
+  `WithClock` counts it in the variable `clock`. A model that defines its own
+  `Timer`, `Late`, `IsTimer`, `Elapse`, `WithClock` or `clock` has to rename
+  it, and a model with its own `Next` needs `Elapse` to use timers.
+- `CancelNamed` gives up an instance's tasks by name, whatever their `arg`.
+
 ## 0.4.0
 
 - `WithTasks` starts tasks before the first render, as a store created at
