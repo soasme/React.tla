@@ -418,15 +418,36 @@ SubmitForm(path) ==
           /\ eventListeners' = s.eventListeners
     /\ UNCHANGED <<gens, passive, flushNow, blocked, status, log, resume, clock>>
 
+\* React has nothing left to do by itself.
+Quiescent ==
+    /\ status # "new"
+    /\ passive = <<>>
+    /\ resume = <<>>
+    /\ Microtasks = {}
+    /\ status = "mounted" =>
+          /\ ~PendingLane(tree, "sync")
+          /\ ~PendingLane(tree, "default")
+          /\ TransitionReady => blocked
+          /\ ~CanRetry
+          /\ ~HiddenReady
+
+----------------------------------------------------------------------------
+(* Time passes *)
+
 LOCAL Timers == {n \in DOMAIN tasks : IsTimer(tasks[n])}
 
-\* A timer finishes when it is due, the earliest due first.
+\* A timer finishes when it is due, the earliest due first. See also
+\* InOrder and WhenQuiescent.
 LOCAL Ready(n) ==
-    IsTimer(tasks[n]) =>
-        /\ tasks[n].left <= 0
-        /\ \A m \in Timers :
-              \/ tasks[n].left < tasks[m].left
-              \/ tasks[n].left = tasks[m].left /\ n <= m
+    /\ IsTimer(tasks[n]) =>
+          /\ tasks[n].left <= 0
+          /\ \A m \in Timers :
+                \/ tasks[n].left < tasks[m].left
+                \/ tasks[n].left = tasks[m].left /\ n <= m
+    /\ "fifo" \in DOMAIN tasks[n] =>
+          \A m \in 1..(n - 1) :
+              "fifo" \in DOMAIN tasks[m] => tasks[m].name # tasks[n].name
+    /\ "idle" \in DOMAIN tasks[n] => Quiescent
 
 \* The n-th task finishes.
 FinishTask(n) ==
@@ -473,22 +494,6 @@ Unmount ==
 
 ----------------------------------------------------------------------------
 (* For properties *)
-
-\* React has nothing left to do by itself.
-Quiescent ==
-    /\ status # "new"
-    /\ passive = <<>>
-    /\ resume = <<>>
-    /\ Microtasks = {}
-    /\ status = "mounted" =>
-          /\ ~PendingLane(tree, "sync")
-          /\ ~PendingLane(tree, "default")
-          /\ TransitionReady => blocked
-          /\ ~CanRetry
-          /\ ~HiddenReady
-
-----------------------------------------------------------------------------
-(* Time passes *)
 
 \* A unit of time passes: every timer in flight comes that much closer.
 Elapse ==

@@ -279,6 +279,7 @@ returns one of these:
 | `Task(name, arg)` | a fetch or other work that finishes later, in any order |
 | `Timer(name, arg, delay)` | `setTimeout`: see [Timers](#timers) |
 | `Microtask(name, arg)` | `queueMicrotask`: see [Microtasks](#microtasks) |
+| `InOrder(task)`, `WhenQuiescent(task)` | see [The order of tasks](#the-order-of-tasks) |
 | `SetRef(ctx.self, name, value)` | `ref.current = value`, listed with the updates |
 | `Listen(ctx.self, name)`, `Unlisten(ctx.self, name)` | `addEventListener` and `removeEventListener`, listed with the updates |
 | `DispatchEvent(name)` | `window.dispatchEvent`, listed with the updates; see [Events of the world](#events-of-the-world) |
@@ -493,6 +494,21 @@ its `clearTimeout`.
 The time React itself takes to render is not modelled, also in a transition,
 and neither is the delay of a Suspense retry. A model with its own `Next` has
 to include `Elapse`, or its timers with a delay never run.
+
+### The order of tasks
+
+Tasks finish in any order, also between a commit and its passive effects.
+Timers keep their own order (see [Timers](#timers)). Two wrappers restrict the
+order further: `InOrder(Task(name, arg))` finishes after every task made with
+`InOrder` that has the same name and started earlier, as the answers on one
+socket do, and `WhenQuiescent(task)` finishes only when React has nothing left
+to do, for work that in practice never overtakes React.
+[examples/Socket.tla](examples/Socket.tla) shows what order rules out.
+
+A `setTimeout(fn, 0)` can run before the passive effects of the commit that set
+it, and does on React 19, so a `Timer` does not wait by default.
+`requestAnimationFrame` has no operator of its own: `Timer(name, arg, 1)` runs
+after every timer of delay 0 and after React is done, which is the usual case.
 
 ### Microtasks
 
