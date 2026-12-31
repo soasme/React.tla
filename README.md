@@ -546,7 +546,9 @@ in TLA+ have no identity: for a prop that is a new object or function on every
 render, leave `Memo` off the element.
 
 For properties: `Quiescent` (React has no work left), `Instances(type)`,
-`StateOf(p)`, `PropsOf(p)`, the variables `world`, `tasks` and `log`. A
+`StateOf(p)`, `PropsOf(p)`, `RefOf(p, name, initial)` (what `ReadRef` would
+give the instance's handler now; [an example](examples/refs/SaveGuard.tla)), the
+variables `world`, `tasks` and `log`. A
 component that remounts or refetches for ever needs
 `CONSTRAINT` with `Bounded(maxMounts, maxTasks)`.
 

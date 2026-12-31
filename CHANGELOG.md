@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Invariants can read a ref with `RefOf(p, name, initial)`. A model that
+  defines its own `RefOf` has to rename it.
+
 ## 0.4.0
 
 - `WithTasks` starts tasks before the first render, as a store created at
