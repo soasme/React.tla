@@ -1,0 +1,128 @@
+{
+  "about": "A same-value setState from outside during a transition render keeps its stale mark in the committed tree, so a later transition render that skips it is followed by one more render.",
+  "root": "App",
+  "stores": {
+    "t": 0
+  },
+  "components": {
+    "App": {
+      "state": {
+        "n": 0
+      },
+      "events": [
+        [
+          "next",
+          [
+            [
+              "transition",
+              [
+                [
+                  "add",
+                  "n",
+                  1
+                ]
+              ]
+            ]
+          ]
+        ]
+      ],
+      "children": [
+        {
+          "type": "First",
+          "props": [
+            [
+              "n",
+              "n"
+            ]
+          ]
+        },
+        {
+          "type": "Second",
+          "props": [
+            [
+              "n",
+              "n"
+            ]
+          ]
+        }
+      ]
+    },
+    "First": {
+      "state": {
+        "x": 0
+      },
+      "reads": [
+        [
+          "v",
+          "t"
+        ]
+      ],
+      "listens": [
+        [
+          "ping",
+          [
+            [
+              "set",
+              "x",
+              0
+            ]
+          ]
+        ]
+      ],
+      "effects": [
+        {
+          "id": "sub",
+          "kind": "passive",
+          "deps": [],
+          "setup": [
+            [
+              "listen",
+              "ping"
+            ]
+          ],
+          "cleanup": [
+            [
+              "unlisten",
+              "ping"
+            ]
+          ]
+        }
+      ]
+    },
+    "Second": {
+      "reads": [
+        [
+          "v",
+          "t"
+        ]
+      ]
+    }
+  },
+  "steps": [
+    {
+      "event": [
+        "App",
+        "",
+        "next"
+      ],
+      "tear": {
+        "after": [
+          "First",
+          ""
+        ],
+        "store": [
+          "t",
+          1
+        ],
+        "emit": "ping"
+      }
+    },
+    {
+      "event": [
+        "App",
+        "",
+        "next"
+      ]
+    }
+  ]
+}
