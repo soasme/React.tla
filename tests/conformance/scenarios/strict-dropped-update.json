@@ -1,0 +1,60 @@
+{
+  "about": "An update that changes nothing asks for no render, but React keeps it queued: a render that skips its lane is followed by one for it. StrictMode's replay of a layout effect makes such a render.",
+  "root": "App",
+  "components": {
+    "App": {
+      "state": {
+        "n": 1,
+        "early": 0
+      },
+      "events": [
+        [
+          "next",
+          [
+            [
+              "add",
+              "n",
+              1
+            ]
+          ]
+        ]
+      ],
+      "effects": [
+        {
+          "id": "read",
+          "kind": "layout",
+          "deps": [
+            "n"
+          ],
+          "setup": [
+            [
+              "fromref",
+              "early",
+              "kept"
+            ]
+          ]
+        },
+        {
+          "id": "kept",
+          "kind": "layout",
+          "setup": [
+            [
+              "setref",
+              "kept",
+              1
+            ]
+          ]
+        }
+      ]
+    }
+  },
+  "steps": [
+    {
+      "event": [
+        "App",
+        "",
+        "next"
+      ]
+    }
+  ]
+}
