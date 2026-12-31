@@ -115,6 +115,9 @@
       "spec": "tests/models/TimerInOrder.tla"
     },
     {
+      "spec": "tests/models/TimerTaskInOrder.tla"
+    },
+    {
       "spec": "tests/models/Timers.tla",
       "config": "tests/models/TimersLate.cfg",
       "result": "safety failure"
