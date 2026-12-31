@@ -113,8 +113,11 @@ ToElement(c, d, props, state) ==
         Provider(d.provide, Value(props, state, d.value),
                  ToElements(c, d.children, props, state))
     ELSE IF Has(d, "host") THEN
-        Host(Callback(c, d.host, props, state),
-             ToElements(c, Opt(d, "children", <<>>), props, state))
+        \* "hostKey": the hook or prop whose value is the key.
+        KeyedHost(IF Has(d, "hostKey") THEN ToString(Value(props, state, d.hostKey))
+                  ELSE Opt(d, "key", NoKey),
+                  Callback(c, d.host, props, state),
+                  ToElements(c, Opt(d, "children", <<>>), props, state))
     ELSE IF Has(d, "activity") THEN
         Activity(Value(props, state, d.activity), ToElements(c, d.children, props, state))
     ELSE IF Has(d, "portal") THEN

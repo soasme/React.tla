@@ -360,6 +360,10 @@ commit. Written in a layout effect, those listed before it read the old one.
 For a callback that returns a cleanup, use `RefCallbackWithCleanup`. That is
 React 19 only, and the check fails with a message under `ReactMajor = 18`.
 
+`KeyedHost(key, ref, children)` is one with a `key`, a string. A changed key is
+a new DOM node: in one commit the old node's ref callback gets its `cleanup`
+and the new node's its `setup`, also when it is the same callback.
+
 A `useMemo` goes in `InitState`, and its value is a field of the state that
 `Render` and `Do` read:
 

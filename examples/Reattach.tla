@@ -21,7 +21,7 @@ App == Element("Box", NoProps)
 World == [attached |-> FALSE, gone |-> FALSE]
 
 View(type, props, state, w) ==
-    Output(<<[Host(RefCallback("node", <<>>), <<>>) EXCEPT !.key = IF state.alt THEN "b" ELSE "a"]>>,
+    Output(<<KeyedHost(IF state.alt THEN "b" ELSE "a", RefCallback("node", <<>>), <<>>)>>,
            <<>>, {"replace"})
 
 Hooks(type, props) == [alt |-> FALSE]

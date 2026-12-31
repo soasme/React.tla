@@ -190,7 +190,12 @@ function toElement(d, ctx, position) {
   }
   if (d.portal) return createPortal(list(d.children), portals[d.portal], d.portal);
   if (d.text) return h('x-t', { key: position }, String(value(props, state, d.text)));
-  if (d.host) return h('x-h', { key: position, ref: ctx.callbacks[d.host] }, ...list(d.children ?? []));
+  if (d.host) {
+    // `hostKey`: the hook or prop whose value is the key.
+    const own = d.hostKey ? String(value(props, state, d.hostKey)) : d.key;
+    return h('x-h', { key: own === undefined ? position : `key ${own}`, ref: ctx.callbacks[d.host] },
+      ...list(d.children ?? []));
+  }
   if (d.suspense) {
     return h(React.Suspense, { key: d.key, fallback: h(React.Fragment, null, ...list(d.fallback)) },
       ...list(d.suspense));
