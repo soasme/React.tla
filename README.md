@@ -557,7 +557,8 @@ component that remounts or refetches for ever needs
 * Render and commit: layout effects, then passive effects, in React's order for
   mounts, updates, deletions and hidden trees.
 * `useState`: queues, functional updates, automatic batching, and the bailout
-  when the value does not change.
+  when the value does not change. Such an update stays queued as in React: a
+  later render of a lower priority skips it and is followed by one more.
 * `useReducer`: dispatches queue like updates and always render. `Apply` gets
   the old state and the action, so a reducer that reads props or other state is
   not covered.
