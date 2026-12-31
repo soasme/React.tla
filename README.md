@@ -319,7 +319,9 @@ A function component that reads `ref.current` while it renders names the ref in
 `InitState`, with the `useRef` initial value:
 `WithReads([open |-> FALSE], [dirty |-> FALSE])`. `Render` sees `state.dirty`,
 and that render's effects and handlers keep it in `ctx.state.dirty`. Writing the
-ref renders nothing ([an example](examples/refs/DirtyButton.tla)).
+ref renders nothing ([an example](examples/refs/DirtyButton.tla)). One gap: after
+a write, React may run a `useMemo` that depends on the ref again in a render it
+then bails out of, and the model does not.
 
 Elements: `Element`, `KeyedElement`, `Memo`, `Hole` (a `false` child) and
 `Suspense(key, fallback, children)`, `Portal(key, children)` and

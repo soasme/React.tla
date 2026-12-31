@@ -1,0 +1,42 @@
+{
+  "about": "A ref read during render: that render's handlers, effects and tasks keep the value, a write renders nothing, and a component that is not rendered again keeps the old one.",
+  "root": "App",
+  "components": {
+    "App": {
+      "state": {"n": 0, "out": -1, "old": -1, "kept": -1},
+      "refreads": [["mine", 0]],
+      "effects": [
+        {"id": "mount", "kind": "passive", "deps": [], "setup": [["setref", "mine", 1]]},
+        {"id": "l", "kind": "layout", "deps": ["n"], "setup": [["snap", "kept", "mine"]]}
+      ],
+      "events": [
+        ["peek", [["snap", "out", "mine"]]],
+        ["write", [["setref", "mine", 5]]],
+        ["same", [["add", "n", 0]]],
+        ["next", [["add", "n", 1]]],
+        ["go", [["task", "later"]]]
+      ],
+      "tasks": [["later", [["snap", "old", "mine"]]]],
+      "children": [{"type": "Child", "memo": true, "props": [["m", "mine"]]}]
+    },
+    "Child": {
+      "state": {"got": -1},
+      "refreads": [["c", 0]],
+      "events": [
+        ["write", [["setref", "c", 7]]],
+        ["peek", [["snap", "got", "c"]]]
+      ]
+    }
+  },
+  "steps": [
+    {"event": ["App", "", "go"]},
+    {"event": ["App", "", "peek"]},
+    {"event": ["App", "", "write"]},
+    {"event": ["App", "", "same"]},
+    {"event": ["App", "", "peek"]},
+    {"event": ["Child", "", "write"]},
+    {"event": ["App", "", "next"]},
+    {"event": ["Child", "", "peek"]},
+    {"task": true}
+  ]
+}

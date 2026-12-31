@@ -104,6 +104,7 @@ function act(actions, ctx, lane) {
     else if (kind === 'add') ctx.set[hook]((old) => old + n);
     else if (kind === 'mul') ctx.set[hook]((old) => old * n);
     else if (kind === 'setref') ctx.refs[hook] = n;
+    else if (kind === 'snap') ctx.set[hook](value(ctx.props, ctx.state, n));
     else if (kind === 'keep') ctx.refs[hook] = value(ctx.props, ctx.state, n);
     else if (kind === 'save') setStore(hook, ctx.refs[n] ?? 0);
     else if (kind === 'see') setStore(hook, ctx.event(n));
@@ -260,6 +261,8 @@ function component(name) {
     for (const field of c.statuses ?? []) state[field] = useFormStatus().pending;
     for (const field of c.ids ?? []) state[field] = React.useId();
     for (const [field, context] of c.uses ?? []) state[field] = React.useContext(contexts[context]);
+    // refreads: [field, initial], ref.current read while rendering.
+    for (const [field, initial] of c.refreads ?? []) state[field] = refs[field] ?? initial;
     // useSyncExternalStore: [field, store, deps of subscribe]. `subscription`
     // is the entry of `effects` that places it, if there is one.
     const useStore = ([field, store, names], subscription = {}) => {
