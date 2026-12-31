@@ -367,7 +367,7 @@ WhenQuiescent(task) == [idle |-> TRUE] @@ task
 
 (* Tasks made with InOrder that have one name finish in the order they were *)
 (* started: two setTimeout(fn, 0) calls, the answers on one socket, the     *)
-(* entries of a queue.                                                      *)
+(* entries of a queue. Two Timers still fire by due time, then set order.   *)
 InOrder(task) == [fifo |-> TRUE] @@ task
 
 (* What an async startTransition callback does after its await, as a task.  *)
