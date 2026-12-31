@@ -25,9 +25,16 @@ Root == <<[k |-> NoKey, i |-> 1]>>
 
 ----------------------------------------------------------------------------
 (* A path is a sequence of segments, one per level: the key, or the        *)
-(* position. Positions of fallback children are negative.                  *)
+(* position. Positions of fallback children are negative. So is the i of a  *)
+(* keyed one: a fallback and its content may use the same key.             *)
 Segment(element, i) ==
-    IF element.key = NoKey THEN [k |-> NoKey, i |-> i] ELSE [k |-> element.key, i |-> 0]
+    IF element.key = NoKey THEN [k |-> NoKey, i |-> i]
+    ELSE [k |-> element.key, i |-> IF i < 0 THEN -1 ELSE 0]
+
+\* No two of these siblings have one key.
+UniqueKeys(elements) ==
+    \A i \in DOMAIN elements : \A j \in 1..(i - 1) :
+        elements[i].key = NoKey \/ elements[i].key # elements[j].key
 
 ChildPath(path, element, i) == Append(path, Segment(element, i))
 
@@ -222,7 +229,10 @@ Children(acc, path, elements, forced, lanes, sign, stop) ==
                \/ (ReactMajor >= 19 /\ a.err) THEN a
             ELSE Walk(a, ChildPath(path, elements[i], sign * i), elements[i],
                       forced, lanes, stop)
-    IN FoldSeq(Step, acc, [i \in 1..Len(elements) |-> i])
+    IN IF /\ ~UniqueKeys(elements)
+          /\ Assert(FALSE, "Two siblings have the same key: React does not support that, and it is not modelled. Give each child its own key")
+       THEN acc
+       ELSE FoldSeq(Step, acc, [i \in 1..Len(elements) |-> i])
 
 ChildPaths(acc, path, elements, sign) ==
     SelectSeq([i \in 1..Len(elements) |->

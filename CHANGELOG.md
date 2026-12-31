@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Two siblings with the same key now fail the check with a message. Before, the
+  model kept one instance for both and checked something React does not do.
+- A Suspense fallback and its content may use the same key; before, the model
+  took the two for one instance.
+
 ## 0.4.0
 
 - `WithTasks` starts tasks before the first render, as a store created at
