@@ -229,6 +229,12 @@ Invoke(handle, method, arg) ==
 (* and each gets a field of the state, in that order.                      *)
 WithHooks(state, hooks) == state @@ ("$hooks" :> hooks)
 
+(* Refs that a render reads. InitState names them with each useRef's       *)
+(* initial value, WithReads([open |-> FALSE], [first |-> TRUE]), and each   *)
+(* gets a field of the state: ref.current when the render ran. Its effects *)
+(* and handlers keep it in ctx.state; ReadRef(ctx, ..) reads the live ref. *)
+WithReads(state, reads) == state @@ ("$reads" :> reads)
+
 (* useId. The value stands for React's string: it can be compared, passed   *)
 (* down and listed in deps, and it is the same on the server and after      *)
 (* hydration. An instance keeps it, and no other instance, or a later one   *)

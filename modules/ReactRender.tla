@@ -71,10 +71,10 @@ NewNode(element, gen) ==
 (* world is what the render reads. With a cut, the world changes after the *)
 (* component at cut.at rendered; order lists what rendered, and mark is    *)
 (* how long the log was at the cut.                                        *)
-EmptyWalk(world, cut) ==
+EmptyWalk(world, refs, cut) ==
     [nodes |-> EmptyFn, gens |-> gens, log |-> <<>>, pre |-> <<>>,
      susp |-> FALSE, abort |-> FALSE, env |-> EmptyFn,
-     world |-> world, cut |-> cut, order |-> <<>>, mark |-> 0,
+     world |-> world, refs |-> refs, cut |-> cut, order |-> <<>>, mark |-> 0,
      \* err: a component threw and nothing has caught it yet. errored: one
      \* threw at all. failed: the boundaries that are rendering fallbacks.
      err |-> FALSE, errored |-> FALSE, failed |-> {},
@@ -91,7 +91,7 @@ NoCut == [at |-> <<>>]
 Done(acc, path) ==
     LET a == [acc EXCEPT !.order = Append(@, path)]
     IN IF path # a.cut.at THEN a
-       ELSE [a EXCEPT !.world = a.cut.world, !.mark = Len(a.log)]
+       ELSE [a EXCEPT !.world = a.cut.world, !.refs = a.cut.refs, !.mark = Len(a.log)]
 
 Rendered(element) == [e |-> "render", c |-> element.type, k |-> element.key]
 
@@ -269,8 +269,9 @@ Component(acc, path, element, forced, lanes, stop) ==
         hooks == IF declared THEN init["$hooks"] ELSE <<>>
         class == "$class" \in DOMAIN init
         methods == IF class THEN init["$class"] ELSE {}
-        queued == IF declared \/ class
-                  THEN RestrictRecord(init, DOMAIN init \ {"$hooks", "$class"})
+        reads == IF "$reads" \in DOMAIN init THEN init["$reads"] ELSE EmptyFn
+        queued == IF declared \/ class \/ "$reads" \in DOMAIN init
+                  THEN RestrictRecord(init, DOMAIN init \ {"$hooks", "$class", "$reads"})
                   ELSE init
         old == IF mount THEN [blank EXCEPT !.state = queued, !.base = queued]
                ELSE tree[path]
@@ -298,10 +299,16 @@ Component(acc, path, element, forced, lanes, stop) ==
                 \/ class /\ P.processed
                 \/ element.props # old.el.props
                 \/ forced /\ ~element.memo
+        \* The refs this render reads: its effects and handlers keep them.
+        mine == [path |-> path, gen |-> gen]
+        read == [n \in DOMAIN reads |->
+                    IF mine \in DOMAIN acc.refs /\ n \in DOMAIN acc.refs[mine]
+                    THEN acc.refs[mine][n]
+                    ELSE reads[n]]
         derived == Derive(hooks, element.props, old,
                           [env |-> acc.env, world |-> acc.snapshot, lanes |-> lanes,
                            opt |-> opt, self |-> [path |-> path, gen |-> gen]],
-                          [state |-> P.state, deps |-> EmptyFn, run |-> <<>>,
+                          [state |-> read @@ P.state, deps |-> EmptyFn, run |-> <<>>,
                            behind |-> FALSE])
         about == [type |-> element.type, props |-> element.props]
         \* An error is one more update; getDerivedStateFromProps follows it.
@@ -371,7 +378,13 @@ Component(acc, path, element, forced, lanes, stop) ==
                             !.stale = IF called THEN {} ELSE @,
                             !.last = IF acc.under THEN ctx ELSE @]
         started == IF mount THEN [acc EXCEPT !.gens = Put(@, path, gen)] ELSE acc
-    IN IF /\ acc.off /\ need /\ \E i \in DOMAIN hooks : hooks[i].kind = "deferred"
+    IN IF /\ "$reads" \in DOMAIN init
+          /\ Assert(/\ ~class
+                    /\ DOMAIN reads \cap (DOMAIN queued \cup {hooks[i].name : i \in DOMAIN hooks}) = {},
+                    "WithReads is for a function component, and a ref it names is no state of it")
+          /\ FALSE
+       THEN acc
+       ELSE IF /\ acc.off /\ need /\ \E i \in DOMAIN hooks : hooks[i].kind = "deferred"
           /\ Assert(FALSE, "useDeferredValue is not modelled in a hidden Activity")
        THEN acc
        ELSE IF /\ acc.off /\ need /\ ~skip /\ (out.error \/ out.suspend)
@@ -647,17 +660,17 @@ Concealed(nodes) ==
                                         ELSE [@[n] EXCEPT !.ctx = node.last]]]
     IN [p \in DOMAIN nodes |-> settle(p)]
 
-RenderTree(root, lanes, world, cut) ==
-    LET walk == Walk(EmptyWalk(world, cut), Root, root, FALSE, lanes, FALSE)
+RenderTree(root, lanes, world, refs, cut) ==
+    LET walk == Walk(EmptyWalk(world, refs, cut), Root, root, FALSE, lanes, FALSE)
     IN [walk EXCEPT !.nodes = Concealed(@)]
 
 (* Server rendering and hydration *)
 ServerRender(root, world) ==
-    Walk([EmptyWalk(world, NoCut) EXCEPT !.server = TRUE],
+    Walk([EmptyWalk(world, EmptyFn, NoCut) EXCEPT !.server = TRUE],
          Root, root, FALSE, {"default"}, FALSE)
 
 HydrationRender(root, world, snapshot) ==
-    Walk([EmptyWalk(world, NoCut) EXCEPT !.snapshot = snapshot],
+    Walk([EmptyWalk(world, EmptyFn, NoCut) EXCEPT !.snapshot = snapshot],
          Root, root, FALSE, {"default"}, FALSE)
 
 RECURSIVE Html(_, _)

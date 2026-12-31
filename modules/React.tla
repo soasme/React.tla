@@ -132,7 +132,7 @@ LOCAL Commit(walk, lanes, base) ==
        /\ blocked' = FALSE
        /\ status' = "mounted"
 
-LOCAL Clean(lanes) == Renderer!RenderTree(Root, lanes, world, Renderer!NoCut)
+LOCAL Clean(lanes) == Renderer!RenderTree(Root, lanes, world, refs, Renderer!NoCut)
 
 LOCAL DoRender(lanes) ==
     LET walk == Clean(lanes)
@@ -369,10 +369,10 @@ Tear(result, At(_)) ==
           /\ ~clean.abort
           /\ \E n \in DOMAIN clean.order :
                 LET at == clean.order[n]
-                    cut == [at |-> at, world |-> heard.world]
-                    walk == Renderer!RenderTree(Root, TransitionLanes, world, cut)
+                    cut == [at |-> at, world |-> heard.world, refs |-> heard.refs]
+                    walk == Renderer!RenderTree(Root, TransitionLanes, world, refs, cut)
                     redo == Renderer!RenderTree(Root, TransitionLanes,
-                                                heard.world, Renderer!NoCut)
+                                                heard.world, heard.refs, Renderer!NoCut)
                     stale == \E p \in DOMAIN walk.nodes :
                                  Committer!Stale(walk.nodes[p], heard.world)
                 IN /\ n < Len(clean.order)

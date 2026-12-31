@@ -43,6 +43,13 @@ Sum(names, state, props) ==
 
 Actions1(c) == Opt(Type(c), "actions", <<>>)
 
+\* refreads: <<field, initial>>, a ref that the render reads.
+WithRefReads(c, state) ==
+    IF ~Has(Type(c), "refreads") THEN state
+    ELSE LET r == Type(c).refreads
+         IN WithReads(state, [h \in {r[i][1] : i \in DOMAIN r} |->
+                                 r[CHOOSE i \in DOMAIN r : r[i][1] = h][2]])
+
 ScnInitState(c, props) ==
     LET plain == Opt(Type(c), "state", NoState)
                      @@ [h \in DOMAIN Reducers(c) \ {"none"} |-> Reducers(c)[h][2]]
@@ -89,7 +96,7 @@ ScnInitState(c, props) ==
     IN IF Has(Type(c), "class")
        THEN ClassState(plain, {short[i][2] : i \in {j \in DOMAIN short :
                                                       Has(Type(c).class, short[j][1])}})
-       ELSE IF hooks = <<>> THEN plain ELSE WithHooks(plain, hooks)
+       ELSE WithRefReads(c, IF hooks = <<>> THEN plain ELSE WithHooks(plain, hooks))
 
 Deps(names, props, state) == [i \in 1..Len(names) |-> Value(props, state, names[i])]
 
@@ -208,6 +215,9 @@ Act(c, result, actions, ctx, trans) ==
                   [] a[1] = "keep" -> [result EXCEPT !.updates =
                                            Append(@, SetRef(ctx.self, a[2],
                                                             Value(ctx.props, ctx.state, a[3])))]
+                  \* <<"snap", hook, name>>: setHook(name), with the name of
+                  \* the render that made the closure
+                  [] a[1] = "snap" -> add(Set(ctx.self, a[2], Value(ctx.props, ctx.state, a[3])))
                   \* <<"save", store, ref>>: the store becomes ref.current
                   [] a[1] = "save" -> [result EXCEPT !.world.stores[a[2]] = ReadRef(ctx, a[3], 0)]
                   \* <<"see", store, name>>: the store becomes what an effect
