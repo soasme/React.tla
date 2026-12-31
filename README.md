@@ -277,6 +277,7 @@ returns one of these:
 | `AddOptimistic(ctx.self, name, reducer, arg)` | `addOptimistic(arg)`; React 19 |
 | `DispatchAction(ctx.self, name, "isPending", arg)` | the dispatch of `useActionState`; React 19 |
 | `Task(name, arg)` | a fetch or timer that finishes later, in any order |
+| `Microtask(name, arg)` | `queueMicrotask`: see [Microtasks](#microtasks) |
 | `SetRef(ctx.self, name, value)` | `ref.current = value`, listed with the updates |
 | `Listen(ctx.self, name)`, `Unlisten(ctx.self, name)` | `addEventListener` and `removeEventListener`, listed with the updates |
 | `DispatchEvent(name)` | `window.dispatchEvent`, listed with the updates; see [Events of the world](#events-of-the-world) |
@@ -366,6 +367,10 @@ commit. Written in a layout effect, those listed before it read the old one.
 `<<"setup", id>>` when it attaches and `<<"cleanup", id>>` when it detaches.
 For a callback that returns a cleanup, use `RefCallbackWithCleanup`. That is
 React 19 only, and the check fails with a message under `ReactMajor = 18`.
+
+`KeyedHost(key, ref, children)` is one with a `key`, a string. A changed key is
+a new DOM node: in one commit the old node's ref callback gets its `cleanup`
+and the new node's its `setup`, also when it is the same callback.
 
 A `useMemo` goes in `InitState`, and its value is a field of the state that
 `Render` and `Do` read:
@@ -464,6 +469,26 @@ user's event; the model, like `dispatchEvent`, does not.
 `FlushSync` in a listener's `Do`, or in an `Env` result, is not modelled: the
 check fails with a message.
 
+### Microtasks
+
+`Microtask(name, arg)` among a `Result`'s tasks is `queueMicrotask(f)`, or
+`promise.then(f)` of a promise that is already resolved. `Do` gets
+`<<"task", name, arg>>`. Microtasks run in the order queued, once React's
+synchronous work is done (the renders of urgent updates and the passive effects
+flushed with them), and before any other task, event, render or passive
+effects. `Quiescent` is false while one is queued.
+
+Passive effects of a default-priority commit come after its microtasks on React
+19. React 18's scheduler often runs them first, so under `ReactMajor = 18` a
+model has both orders. [examples/Reattach.tla](examples/Reattach.tla) has a ref
+callback that waits for its replacement this way.
+
+A handler's own updates render before its microtasks, as when the handler calls
+`setState` before `queueMicrotask`; the other order is not modelled, nor is an
+already-scheduled default render that React's scheduler may run right after
+passive effects before a microtask queued during them. Updates made
+in a microtask have the default priority, as a task's do.
+
 ### Work started before the first render
 
 Code that runs when a module is loaded can start work before anything renders,
@@ -554,7 +579,9 @@ in TLA+ have no identity: for a prop that is a new object or function on every
 render, leave `Memo` off the element.
 
 For properties: `Quiescent` (React has no work left), `Instances(type)`,
-`StateOf(p)`, `PropsOf(p)`, the variables `world`, `tasks` and `log`. A
+`StateOf(p)`, `PropsOf(p)`, `RefOf(p, name, initial)` (what `ReadRef` would
+give the instance's handler now; [an example](examples/refs/SaveGuard.tla)), the
+variables `world`, `tasks` and `log`. A
 component that remounts or refetches for ever needs
 `CONSTRAINT` with `Bounded(maxMounts, maxTasks)`.
 
@@ -563,13 +590,16 @@ component that remounts or refetches for ever needs
 * Render and commit: layout effects, then passive effects, in React's order for
   mounts, updates, deletions and hidden trees.
 * `useState`: queues, functional updates, automatic batching, and the bailout
-  when the value does not change.
+  when the value does not change. Such an update stays queued as in React: a
+  later render of a lower priority skips it and is followed by one more.
 * `useReducer`: dispatches queue like updates and always render. `Apply` gets
   the old state and the action, so a reducer that reads props or other state is
   not covered.
 * Priorities: clicks before other updates, transitions last, and the rebasing of
   their updates.
-* Reconciliation by type, position and key; `React.memo`.
+* Reconciliation by type, position and key; `React.memo`. Two siblings with the
+  same key, which React warns about and does not support, fail the check with a
+  message. A Suspense fallback and its content may use the same key.
 * Context: nested providers, default values, and consumers rendering through
   `React.memo`.
 * `useMemo`: recomputed when a dependency changes, twice under StrictMode.
@@ -600,6 +630,7 @@ component that remounts or refetches for ever needs
   effects flush.
 * `flushSync` in a handler or a task: the synchronous render, its effects, and
   the rest of the handler after it.
+* `queueMicrotask`: `Microtask`.
 * `useEffectEvent`: when in a commit an effect event starts to read the new
   render.
 * `useInsertionEffect`: its order against layout effects and refs, and that

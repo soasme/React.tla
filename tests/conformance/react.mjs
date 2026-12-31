@@ -67,10 +67,11 @@ const world = { component: scenario.world ?? {}, props: {}, state: {}, refs: {} 
 // and the store changes before the next one renders.
 function tearAfter(c, k) {
   if (!tear || tear.after[0] !== c || tear.after[1] !== k) return;
-  const { store, task } = tear;
+  const { store, task, emit } = tear;
   tear = null;
   setImmediate(() => {
     setStore(...store);
+    if (emit) window.dispatchEvent(new window.Event(emit));
     if (task) startTask(task, world);
   });
   for (const end = Date.now() + 10; Date.now() < end;);
@@ -131,6 +132,9 @@ function act(actions, ctx, lane) {
     else if (kind === 'from') ctx.set[hook](value(ctx.props, ctx.state, hook) + n);
     else if (kind === 'transition') React.startTransition(() => act(hook, ctx, 'transition'));
     else if (kind === 'task') startTask(hook, ctx);
+    else if (kind === 'micro') {
+      queueMicrotask(() => act((ctx.component.tasks ?? []).find(([t]) => t === hook)?.[1] ?? [], ctx));
+    }
     else if (kind === 'flush') {
       flushSync(() => act(hook, ctx));
       act(n, ctx);
@@ -187,7 +191,12 @@ function toElement(d, ctx, position) {
   }
   if (d.portal) return createPortal(list(d.children), portals[d.portal], d.portal);
   if (d.text) return h('x-t', { key: position }, String(value(props, state, d.text)));
-  if (d.host) return h('x-h', { key: position, ref: ctx.callbacks[d.host] }, ...list(d.children ?? []));
+  if (d.host) {
+    // `hostKey`: the hook or prop whose value is the key.
+    const own = d.hostKey ? String(value(props, state, d.hostKey)) : d.key;
+    return h('x-h', { key: own === undefined ? position : `key ${own}`, ref: ctx.callbacks[d.host] },
+      ...list(d.children ?? []));
+  }
   if (d.suspense) {
     return h(React.Suspense, { key: d.key, fallback: h(React.Fragment, null, ...list(d.fallback)) },
       ...list(d.suspense));

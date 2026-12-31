@@ -2,8 +2,26 @@
 
 ## Unreleased
 
+- Invariants can read a ref with `RefOf(p, name, initial)`. A model that
+  defines its own `RefOf` has to rename it.
 - A render can read a ref: `InitState` returns `WithReads(state, reads)`. A
   model that defines its own `WithReads` has to rename it.
+- A `setState` to the value a component already has still asks for no render,
+  but React keeps it queued: a later render of a lower priority skips it and is
+  followed by one more. StrictMode's replay of a layout effect on React 19 is
+  such a render.
+- With `ReactMajor = 18`, StrictMode's replay after a commit with no passive
+  effect and no deletion makes urgent updates, as React does.
+- Two siblings with the same key now fail the check with a message. Before, the
+  model kept one instance for both and checked something React does not do.
+- A Suspense fallback and its content may use the same key; before, the model
+  took the two for one instance.
+- `KeyedHost(key, ref, children)`: a DOM element with a `key`. A changed key
+  replaces the node, so its ref callback is detached and attached again. A
+  model that defines its own `KeyedHost` has to rename it.
+- `Microtask(name, arg)` is `queueMicrotask`: it runs after React's synchronous
+  work and before anything else. A model that defines its own `Microtask` or
+  `IsMicrotask` has to rename it.
 
 ## 0.4.0
 

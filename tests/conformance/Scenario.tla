@@ -120,8 +120,11 @@ ToElement(c, d, props, state) ==
         Provider(d.provide, Value(props, state, d.value),
                  ToElements(c, d.children, props, state))
     ELSE IF Has(d, "host") THEN
-        Host(Callback(c, d.host, props, state),
-             ToElements(c, Opt(d, "children", <<>>), props, state))
+        \* "hostKey": the hook or prop whose value is the key.
+        KeyedHost(IF Has(d, "hostKey") THEN ToString(Value(props, state, d.hostKey))
+                  ELSE Opt(d, "key", NoKey),
+                  Callback(c, d.host, props, state),
+                  ToElements(c, Opt(d, "children", <<>>), props, state))
     ELSE IF Has(d, "activity") THEN
         Activity(Value(props, state, d.activity), ToElements(c, d.children, props, state))
     ELSE IF Has(d, "portal") THEN
@@ -261,6 +264,7 @@ Act(c, result, actions, ctx, trans) ==
                               [] a[1] = "unlisten" -> Unlisten(ctx.self, a[2])
                               [] a[1] = "emit" -> DispatchEvent(a[2]))]
                   [] a[1] = "task" -> [result EXCEPT !.tasks = Append(@, Task(a[2], 0))]
+                  [] a[1] = "micro" -> [result EXCEPT !.tasks = Append(@, Microtask(a[2], 0))]
                   [] a[1] = "transition" -> Act(c, result, a[2], ctx, TRUE)
          IN Act(c, next, Tail(actions), ctx, trans)
 
@@ -386,7 +390,8 @@ Perform(a) ==
 Torn(a) ==
     LET t == a.tear
         started == IF Has(t, "task") THEN <<Task(t.task, 0)>> ELSE <<>>
-    IN Tear(Result([world EXCEPT !.stores[t.store[1]] = t.store[2]], <<>>, started),
+        emitted == IF Has(t, "emit") THEN <<DispatchEvent(t.emit)>> ELSE <<>>
+    IN Tear(Result([world EXCEPT !.stores[t.store[1]] = t.store[2]], emitted, started),
             LAMBDA node : node.type = t.after[1] /\ node.key = t.after[2])
 
 (* step = <<the step being taken, its actions taken so far>>. screens has    *)

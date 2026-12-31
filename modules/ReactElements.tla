@@ -144,8 +144,11 @@ Provider(context, value, children) ==
         EXCEPT !.children = children]
 
 \* A DOM element with a ref callback, such as <div ref={ref}>{children}</div>.
-Host(ref, children) ==
-    [KeyedElement("$host", NoKey, [ref |-> ref]) EXCEPT !.children = children]
+\* A new key is a new node: the old one's ref is detached and the new one's
+\* attached in the same commit.
+KeyedHost(key, ref, children) ==
+    [KeyedElement("$host", key, [ref |-> ref]) EXCEPT !.children = children]
+Host(ref, children) == KeyedHost(NoKey, ref, children)
 
 ----------------------------------------------------------------------------
 (* State updates. self is ctx.self, the instance that owns the hook. *)
@@ -319,6 +322,15 @@ Discrete(result) == [discrete |-> TRUE] @@ result
 \* When it does, Do gets <<"task", name, arg>> with the ctx that started it,
 \* so it sees the props and state of that render: a JavaScript closure.
 Task(name, arg) == [name |-> name, arg |-> arg, action |-> FALSE, pending |-> ""]
+
+(* queueMicrotask(fn), or promise.then(fn) of a promise already resolved:  *)
+(* Do gets <<"task", name, arg>>. Microtasks run in the order queued, once *)
+(* React's synchronous work is done, and before any other task, event,     *)
+(* render or passive effects. A handler's own updates render before the    *)
+(* microtask it queues, as when setState comes first. On ReactMajor = 18   *)
+(* the pending passive effects may also run first.                         *)
+Microtask(name, arg) == [micro |-> TRUE] @@ Task(name, arg)
+IsMicrotask(task) == "micro" \in DOMAIN task
 
 (* What an async startTransition callback does after its await, as a task.  *)
 (* List it beside the updates of StartTransition. While one is in flight,   *)

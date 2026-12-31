@@ -38,6 +38,7 @@ always current.
 | an event handler | a name in `events`; `<<"event", name>>` |
 | `flushSync(fn)`, in a handler or a task | `FlushSync(result of fn, then)`; the rest of the handler runs on `<<"flushed", then>>` |
 | `await`, `.then`, a timer | `Task(name, arg)`; the rest runs on `<<"task", name, arg>>` |
+| `queueMicrotask`, `.then` of a resolved promise | `Microtask(name, arg)` |
 | ignore flag or `AbortController` in a cleanup | `Cancel(result, {Task(name, arg)})` |
 | `addEventListener` on `window`, an observer's callback | `Listen(ctx.self, name)`, `Unlisten(ctx.self, name)` among the updates of setup and cleanup; `Do` gets `<<"event", name>>` |
 | the browser or your code dispatching it | `DispatchEvent(name)` among the updates of an `Env` result, or of any `Result` |
@@ -50,10 +51,12 @@ always current.
 | `useActionState` | `DispatchAction` |
 | `<form action={...}>`, React 19 | `Form(name, children)` |
 | children, keys, `React.memo`, `false` | `Element`, `KeyedElement`, `Memo`, `Hole` |
-| `<Context.Provider>`, `<Suspense>`, a DOM ref callback | `Provider`, `Suspense`, `Host(RefCallback(id, deps), children)` |
+| `<Context.Provider>`, `<Suspense>`, a DOM ref callback | `Provider`, `Suspense`, `Host(RefCallback(id, deps), children)`, `KeyedHost(key, ref, children)` |
 | `createPortal` | `Portal(key, children)` |
 | `<Activity mode={mode}>`, React 19 | `Activity(mode, children)` |
 | a class, an error boundary | `ClassState(state, methods)` |
+
+Siblings need different keys: two with one key fail the check.
 
 `Do` returns `Nothing(world)`, `Result(world, updates, tasks)` or
 `Cancel(result, tasks)`. Tasks of one name take `arg`s of one kind, and so do
@@ -70,7 +73,8 @@ render's closures.
 ## For invariants
 
 `Quiescent` (React has nothing left to do), `tasks` (work in flight), `world`,
-`log`, `Instances(type)`, `StateOf(p)`, `PropsOf(p)`. State at a step where
+`log`, `Instances(type)`, `StateOf(p)`, `PropsOf(p)`,
+`RefOf(p, name, initial)` (the ref as `ReadRef` would give it now). State at a step where
 React still has updates to apply is not on screen yet, so guard what the screen
 shows with `Quiescent`. `Bounded(maxMounts, maxTasks)` is for `CONSTRAINT`.
 

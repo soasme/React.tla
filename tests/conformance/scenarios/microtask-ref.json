@@ -1,0 +1,79 @@
+{
+  "about": "The microtask that the ref callback of a replaced node queues runs once the new node is attached.",
+  "root": "App",
+  "components": {
+    "App": {
+      "state": {
+        "alt": 0,
+        "seen": 0
+      },
+      "callbacks": {
+        "a": {
+          "attach": [
+            [
+              "setref",
+              "node",
+              1
+            ]
+          ],
+          "detach": [
+            [
+              "setref",
+              "node",
+              0
+            ],
+            [
+              "micro",
+              "check"
+            ]
+          ]
+        }
+      },
+      "events": [
+        [
+          "swap",
+          [
+            [
+              "add",
+              "alt",
+              1
+            ]
+          ]
+        ]
+      ],
+      "tasks": [
+        [
+          "check",
+          [
+            [
+              "fromref",
+              "seen",
+              "node"
+            ]
+          ]
+        ]
+      ],
+      "children": [
+        {
+          "host": "a"
+        }
+      ]
+    }
+  },
+  "steps": [
+    {
+      "event": [
+        "App",
+        "",
+        "swap"
+      ]
+    },
+    {
+      "event": [
+        "App",
+        "",
+        "swap"
+      ]
+    }
+  ]
+}
