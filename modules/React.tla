@@ -461,7 +461,8 @@ LOCAL Ready(n) ==
                 \/ tasks[n].left = tasks[m].left /\ n <= m
     /\ "fifo" \in DOMAIN tasks[n] =>
           \A m \in 1..(n - 1) :
-              "fifo" \in DOMAIN tasks[m] => tasks[m].name # tasks[n].name
+              ("fifo" \in DOMAIN tasks[m] /\ ~(IsTimer(tasks[n]) /\ IsTimer(tasks[m]))) =>
+                  tasks[m].name # tasks[n].name
     /\ "idle" \in DOMAIN tasks[n] => Quiescent
 
 \* The n-th task finishes.
