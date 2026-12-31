@@ -251,6 +251,7 @@ Act(c, result, actions, ctx, trans) ==
                               [] a[1] = "unlisten" -> Unlisten(ctx.self, a[2])
                               [] a[1] = "emit" -> DispatchEvent(a[2]))]
                   [] a[1] = "task" -> [result EXCEPT !.tasks = Append(@, Task(a[2], 0))]
+                  [] a[1] = "micro" -> [result EXCEPT !.tasks = Append(@, Microtask(a[2], 0))]
                   [] a[1] = "transition" -> Act(c, result, a[2], ctx, TRUE)
          IN Act(c, next, Tail(actions), ctx, trans)
 

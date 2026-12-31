@@ -61,6 +61,24 @@
       "spec": "tests/models/StartupFlush.tla"
     },
     {
+      "spec": "tests/models/Microtasks.tla"
+    },
+    {
+      "spec": "tests/models/MicrotaskPassive.tla"
+    },
+    {
+      "spec": "tests/models/MicrotaskPassive.tla",
+      "config": "tests/models/MicrotaskPassive18.cfg",
+      "result": "safety failure"
+    },
+    {
+      "spec": "examples/Reattach.tla",
+      "result": "safety failure"
+    },
+    {
+      "spec": "examples/ReattachFixed.tla"
+    },
+    {
       "spec": "tests/models/EnvResult.tla",
       "result": "safety failure"
     },

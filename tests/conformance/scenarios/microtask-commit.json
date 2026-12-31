@@ -1,0 +1,89 @@
+{
+  "about": "React 19 yields after a default render: a microtask that its layout effect queued runs before its passive effects. (React 18 runs them first if the render was quick, after if it was slow.)",
+  "versions": [
+    19
+  ],
+  "root": "App",
+  "components": {
+    "App": {
+      "state": {
+        "n": 0,
+        "seen": 0
+      },
+      "events": [
+        [
+          "wait",
+          [
+            [
+              "task",
+              "data"
+            ]
+          ]
+        ]
+      ],
+      "tasks": [
+        [
+          "data",
+          [
+            [
+              "add",
+              "n",
+              1
+            ]
+          ]
+        ],
+        [
+          "see",
+          [
+            [
+              "fromref",
+              "seen",
+              "p"
+            ]
+          ]
+        ]
+      ],
+      "effects": [
+        {
+          "id": "l",
+          "kind": "layout",
+          "deps": [
+            "n"
+          ],
+          "setup": [
+            [
+              "micro",
+              "see"
+            ]
+          ]
+        },
+        {
+          "id": "p",
+          "kind": "passive",
+          "deps": [
+            "n"
+          ],
+          "setup": [
+            [
+              "keep",
+              "p",
+              "n"
+            ]
+          ]
+        }
+      ]
+    }
+  },
+  "steps": [
+    {
+      "event": [
+        "App",
+        "",
+        "wait"
+      ]
+    },
+    {
+      "task": true
+    }
+  ]
+}

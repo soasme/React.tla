@@ -14,6 +14,9 @@
   model kept one instance for both and checked something React does not do.
 - A Suspense fallback and its content may use the same key; before, the model
   took the two for one instance.
+- `Microtask(name, arg)` is `queueMicrotask`: it runs after React's synchronous
+  work and before anything else. A model that defines its own `Microtask` or
+  `IsMicrotask` has to rename it.
 
 ## 0.4.0
 
