@@ -308,6 +308,13 @@ LOCAL Outside(result) ==
 \* The tree without the updates that no one hears of.
 LOCAL Unstale(t) == [p \in DOMAIN t |-> [t[p] EXCEPT !.stale = {}]]
 
+\* Carry dropped updates made mid-render into the tree Commit builds.
+LOCAL CarryStale(nodes, heard) ==
+    [p \in DOMAIN nodes |->
+        IF p \in DOMAIN heard /\ nodes[p].gen = heard[p].gen
+        THEN [nodes[p] EXCEPT !.stale = @ \cup (heard[p].stale \ tree[p].stale)]
+        ELSE nodes[p]]
+
 (* A transition's render yields between components, and the world can      *)
 (* change then: `result` is what happens, after the render of a component  *)
 (* whose node (its type and key) `At` accepts. If someone hears of it, the render is given up  *)
@@ -344,9 +351,9 @@ Tear(result, At(_)) ==
                            /\ eventListeners' = heard.eventListeners
                            /\ log' = Log(SubSeq(walk.log, 1, walk.mark))
                            /\ UNCHANGED <<gens, passive, flushNow, blocked, status>>
-                      ELSE Commit(IF stale THEN [redo EXCEPT !.log = walk.log \o @]
-                                  ELSE walk,
-                                  {"transition"}, heard)
+                      ELSE LET done == IF stale THEN [redo EXCEPT !.log = walk.log \o @] ELSE walk
+                           IN Commit([done EXCEPT !.nodes = CarryStale(@, heard.tree)],
+                                     {"transition"}, heard)
 
 ----------------------------------------------------------------------------
 (* What happens outside React: it waits while React has synchronous work.  *)
