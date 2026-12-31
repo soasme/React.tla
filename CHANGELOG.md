@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- `KeyedHost(key, ref, children)`: a DOM element with a `key`. A changed key
+  replaces the node, so its ref callback is detached and attached again. A
+  model that defines its own `KeyedHost` has to rename it.
+
 ## 0.4.0
 
 - `WithTasks` starts tasks before the first render, as a store created at

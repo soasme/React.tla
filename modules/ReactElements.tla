@@ -144,8 +144,11 @@ Provider(context, value, children) ==
         EXCEPT !.children = children]
 
 \* A DOM element with a ref callback, such as <div ref={ref}>{children}</div>.
-Host(ref, children) ==
-    [KeyedElement("$host", NoKey, [ref |-> ref]) EXCEPT !.children = children]
+\* A new key is a new node: the old one's ref is detached and the new one's
+\* attached in the same commit.
+KeyedHost(key, ref, children) ==
+    [KeyedElement("$host", key, [ref |-> ref]) EXCEPT !.children = children]
+Host(ref, children) == KeyedHost(NoKey, ref, children)
 
 ----------------------------------------------------------------------------
 (* State updates. self is ctx.self, the instance that owns the hook. *)
