@@ -40,8 +40,7 @@ of their code is modelled); a browser that skips the events (no keyframes for th
 name), where Presence waits for an `animationend` that never comes. The `Task` of
 React.tla stands for the browser's queue, and the microtask is a counter in the world
 ([#117](https://github.com/soasme/React.tla/issues/117)). A new node for a new key is
-`[Host(...) EXCEPT !.key = ...]`
-([#118](https://github.com/soasme/React.tla/issues/118)). The listeners are a field of
+`KeyedHost(key, ...)`. The listeners are a field of
 the world, and the browser's events reach them through tasks
 ([#40](https://github.com/soasme/React.tla/issues/40),
 [#102](https://github.com/soasme/React.tla/issues/102)); the DOM node is a number
