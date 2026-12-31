@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Invariants can read a ref with `RefOf(p, name, initial)`. A model that
+  defines its own `RefOf` has to rename it.
 - Two siblings with the same key now fail the check with a message. Before, the
   model kept one instance for both and checked something React does not do.
 - A Suspense fallback and its content may use the same key; before, the model

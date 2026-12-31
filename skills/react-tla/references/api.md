@@ -66,7 +66,8 @@ keeps values of one kind; a field for a `ctx.self` starts as `NoInstance`.
 ## For invariants
 
 `Quiescent` (React has nothing left to do), `tasks` (work in flight), `world`,
-`log`, `Instances(type)`, `StateOf(p)`, `PropsOf(p)`. State at a step where
+`log`, `Instances(type)`, `StateOf(p)`, `PropsOf(p)`,
+`RefOf(p, name, initial)` (the ref as `ReadRef` would give it now). State at a step where
 React still has updates to apply is not on screen yet, so guard what the screen
 shows with `Quiescent`. `Bounded(maxMounts, maxTasks)` is for `CONSTRAINT`.
 
