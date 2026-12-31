@@ -22,6 +22,9 @@
 - `Microtask(name, arg)` is `queueMicrotask`: it runs after React's synchronous
   work and before anything else. A model that defines its own `Microtask` or
   `IsMicrotask` has to rename it.
+- `WhenQuiescent(task)` finishes only when React has nothing left to do, and
+  `InOrder(task)` keeps the tasks of one name in order. A model that defines
+  its own `WhenQuiescent` or `InOrder` has to rename it.
 
 ## 0.4.0
 

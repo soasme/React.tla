@@ -89,6 +89,26 @@
       "spec": "examples/ReattachFixed.tla"
     },
     {
+      "spec": "tests/models/TaskOrder.tla"
+    },
+    {
+      "spec": "tests/models/TaskOrder.tla",
+      "config": "tests/models/TaskOrderOther.cfg",
+      "result": "safety failure"
+    },
+    {
+      "spec": "tests/models/TaskOrder.tla",
+      "config": "tests/models/TaskOrderDue.cfg",
+      "result": "safety failure"
+    },
+    {
+      "spec": "examples/Socket.tla"
+    },
+    {
+      "spec": "examples/SocketUnordered.tla",
+      "result": "safety failure"
+    },
+    {
       "spec": "tests/models/EnvResult.tla",
       "result": "safety failure"
     },
