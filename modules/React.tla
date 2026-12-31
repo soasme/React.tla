@@ -494,4 +494,11 @@ Bounded(maxMounts, maxTasks) ==
 Instances(type) == {p \in DOMAIN tree : tree[p].type = type /\ ~tree[p].hidden}
 StateOf(p) == tree[p].state
 PropsOf(p) == tree[p].el.props
+
+\* ref.current of the instance at p as it is now, for a useRef(initial): what
+\* ReadRef would give its handler. A remount starts at initial again.
+RefOf(p, name, initial) ==
+    LET self == [path |-> p, gen |-> tree[p].gen]
+    IN IF self \in DOMAIN refs /\ name \in DOMAIN refs[self] THEN refs[self][name]
+       ELSE initial
 =============================================================================
