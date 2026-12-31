@@ -278,6 +278,7 @@ returns one of these:
 | `DispatchAction(ctx.self, name, "isPending", arg)` | the dispatch of `useActionState`; React 19 |
 | `Task(name, arg)` | a fetch or other work that finishes later, in any order |
 | `Timer(name, arg, delay)` | `setTimeout`: see [Timers](#timers) |
+| `Microtask(name, arg)` | `queueMicrotask`: see [Microtasks](#microtasks) |
 | `SetRef(ctx.self, name, value)` | `ref.current = value`, listed with the updates |
 | `Listen(ctx.self, name)`, `Unlisten(ctx.self, name)` | `addEventListener` and `removeEventListener`, listed with the updates |
 | `DispatchEvent(name)` | `window.dispatchEvent`, listed with the updates; see [Events of the world](#events-of-the-world) |
@@ -493,6 +494,25 @@ The time React itself takes to render is not modelled, also in a transition,
 and neither is the delay of a Suspense retry. A model with its own `Next` has
 to include `Elapse`, or its timers with a delay never run.
 
+### Microtasks
+
+`Microtask(name, arg)` among a `Result`'s tasks is `queueMicrotask(f)`, or
+`promise.then(f)` of a promise that is already resolved. `Do` gets
+`<<"task", name, arg>>`. Microtasks run in the order queued, once React's
+synchronous work is done (the renders of urgent updates and the passive effects
+flushed with them), and before any other task, event, render, passive effects
+or unit of time. `Quiescent` is false while one is queued.
+
+Passive effects of a default-priority commit come after its microtasks on React
+19. React 18's scheduler often runs them first, so under `ReactMajor = 18` a
+model has both orders. [examples/Reattach.tla](examples/Reattach.tla) has a ref
+callback that waits for its replacement this way.
+
+A handler's own updates render before its microtasks, as when the handler calls
+`setState` before `queueMicrotask`; the other order is not modelled, nor is a
+second default render that React 18 may fit in before a microtask. Updates made
+in a microtask have the default priority, as a task's do.
+
 ### Work started before the first render
 
 Code that runs when a module is loaded can start work before anything renders,
@@ -629,6 +649,7 @@ component that remounts or refetches for ever needs
   effects flush.
 * `flushSync` in a handler or a task: the synchronous render, its effects, and
   the rest of the handler after it.
+* `queueMicrotask`: `Microtask`.
 * Timers: `Timer`, the order they run in, late ones, `clearTimeout` and a clock.
 * `useEffectEvent`: when in a commit an effect event starts to read the new
   render.

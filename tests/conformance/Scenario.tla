@@ -251,6 +251,7 @@ Act(c, result, actions, ctx, trans) ==
                               [] a[1] = "unlisten" -> Unlisten(ctx.self, a[2])
                               [] a[1] = "emit" -> DispatchEvent(a[2]))]
                   [] a[1] = "task" -> [result EXCEPT !.tasks = Append(@, Task(a[2], 0))]
+                  [] a[1] = "micro" -> [result EXCEPT !.tasks = Append(@, Microtask(a[2], 0))]
                   \* <<"timer", task, delay>>: setTimeout; <<"cleartimer", task>>:
                   \* clearTimeout of every one of that task that this instance has.
                   [] a[1] = "timer" -> [result EXCEPT !.tasks = Append(@, Timer(a[2], 0, a[3]))]

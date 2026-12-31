@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- `Microtask(name, arg)` is `queueMicrotask`: it runs after React's synchronous
+  work and before anything else. A model that defines its own `Microtask` or
+  `IsMicrotask` has to rename it.
 - Time: `Timer(name, arg, delay)` is a task that finishes when it is due, in
   due order, and `Late` lets it slip. The new step `Elapse` passes time, and
   `WithClock` counts it in the variable `clock`. A model that defines its own

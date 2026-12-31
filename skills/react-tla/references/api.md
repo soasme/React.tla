@@ -39,6 +39,7 @@ always current.
 | `flushSync(fn)`, in a handler or a task | `FlushSync(result of fn, then)`; the rest of the handler runs on `<<"flushed", then>>` |
 | `await`, `.then` | `Task(name, arg)`; the rest runs on `<<"task", name, arg>>` |
 | `setTimeout`, `setInterval` | `Timer(name, arg, delay)`, run in the order due; `Late(timer, n)` for a background tab. The rest runs on `<<"task", name, arg>>` |
+| `queueMicrotask`, `.then` of a resolved promise | `Microtask(name, arg)` |
 | `clearTimeout` | `CancelNamed(result, {name})` |
 | `Date.now()` | `WithClock(max, element)` as `RootElement`, and the variable `clock` |
 | ignore flag or `AbortController` in a cleanup | `Cancel(result, {Task(name, arg)})` |

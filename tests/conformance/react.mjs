@@ -149,7 +149,9 @@ function act(actions, ctx, lane) {
     else if (kind === 'from') ctx.set[hook](value(ctx.props, ctx.state, hook) + n);
     else if (kind === 'transition') React.startTransition(() => act(hook, ctx, 'transition'));
     else if (kind === 'task') startTask(hook, ctx);
-    else if (kind === 'timer') startTimer(hook, n, ctx);
+    else if (kind === 'micro') {
+      queueMicrotask(() => act((ctx.component.tasks ?? []).find(([t]) => t === hook)?.[1] ?? [], ctx));
+    } else if (kind === 'timer') startTimer(hook, n, ctx);
     else if (kind === 'cleartimer') clearTimers(hook, ctx);
     else if (kind === 'flush') {
       flushSync(() => act(hook, ctx));

@@ -314,6 +314,15 @@ Discrete(result) == [discrete |-> TRUE] @@ result
 \* so it sees the props and state of that render: a JavaScript closure.
 Task(name, arg) == [name |-> name, arg |-> arg, action |-> FALSE, pending |-> ""]
 
+(* queueMicrotask(fn), or promise.then(fn) of a promise already resolved:  *)
+(* Do gets <<"task", name, arg>>. Microtasks run in the order queued, once *)
+(* React's synchronous work is done, and before any other task, event,     *)
+(* render or passive effects. A handler's own updates render before the    *)
+(* microtask it queues, as when setState comes first. On ReactMajor = 18   *)
+(* the pending passive effects may also run first.                         *)
+Microtask(name, arg) == [micro |-> TRUE] @@ Task(name, arg)
+IsMicrotask(task) == "micro" \in DOMAIN task
+
 (* setTimeout(fn, delay), as a task: Do gets <<"task", name, arg>> once    *)
 (* delay units of time have passed, and only when no timer that is due      *)
 (* earlier, or as early and started before it, is still in flight. Time     *)
