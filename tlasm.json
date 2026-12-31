@@ -11,6 +11,16 @@
   ],
   "models": [
     {
+      "spec": "examples/refs/SaveGuard.tla",
+      "result": "safety failure"
+    },
+    {
+      "spec": "examples/refs/SaveGuardFixed.tla"
+    },
+    {
+      "spec": "tests/models/RefOfRemount.tla"
+    },
+    {
       "spec": "tests/models/ReactQueueTest.tla"
     },
     {

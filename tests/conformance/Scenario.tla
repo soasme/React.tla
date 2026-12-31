@@ -379,7 +379,8 @@ Perform(a) ==
 Torn(a) ==
     LET t == a.tear
         started == IF Has(t, "task") THEN <<Task(t.task, 0)>> ELSE <<>>
-    IN Tear(Result([world EXCEPT !.stores[t.store[1]] = t.store[2]], <<>>, started),
+        emitted == IF Has(t, "emit") THEN <<DispatchEvent(t.emit)>> ELSE <<>>
+    IN Tear(Result([world EXCEPT !.stores[t.store[1]] = t.store[2]], emitted, started),
             LAMBDA node : node.type = t.after[1] /\ node.key = t.after[2])
 
 (* step = <<the step being taken, its actions taken so far>>. screens has    *)

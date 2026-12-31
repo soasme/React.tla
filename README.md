@@ -550,7 +550,9 @@ in TLA+ have no identity: for a prop that is a new object or function on every
 render, leave `Memo` off the element.
 
 For properties: `Quiescent` (React has no work left), `Instances(type)`,
-`StateOf(p)`, `PropsOf(p)`, the variables `world`, `tasks` and `log`. A
+`StateOf(p)`, `PropsOf(p)`, `RefOf(p, name, initial)` (what `ReadRef` would
+give the instance's handler now; [an example](examples/refs/SaveGuard.tla)), the
+variables `world`, `tasks` and `log`. A
 component that remounts or refetches for ever needs
 `CONSTRAINT` with `Bounded(maxMounts, maxTasks)`.
 
@@ -559,13 +561,16 @@ component that remounts or refetches for ever needs
 * Render and commit: layout effects, then passive effects, in React's order for
   mounts, updates, deletions and hidden trees.
 * `useState`: queues, functional updates, automatic batching, and the bailout
-  when the value does not change.
+  when the value does not change. Such an update stays queued as in React: a
+  later render of a lower priority skips it and is followed by one more.
 * `useReducer`: dispatches queue like updates and always render. `Apply` gets
   the old state and the action, so a reducer that reads props or other state is
   not covered.
 * Priorities: clicks before other updates, transitions last, and the rebasing of
   their updates.
-* Reconciliation by type, position and key; `React.memo`.
+* Reconciliation by type, position and key; `React.memo`. Two siblings with the
+  same key, which React warns about and does not support, fail the check with a
+  message. A Suspense fallback and its content may use the same key.
 * Context: nested providers, default values, and consumers rendering through
   `React.memo`.
 * `useMemo`: recomputed when a dependency changes, twice under StrictMode.

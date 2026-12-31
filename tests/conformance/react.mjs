@@ -67,10 +67,11 @@ const world = { component: scenario.world ?? {}, props: {}, state: {}, refs: {} 
 // and the store changes before the next one renders.
 function tearAfter(c, k) {
   if (!tear || tear.after[0] !== c || tear.after[1] !== k) return;
-  const { store, task } = tear;
+  const { store, task, emit } = tear;
   tear = null;
   setImmediate(() => {
     setStore(...store);
+    if (emit) window.dispatchEvent(new window.Event(emit));
     if (task) startTask(task, world);
   });
   for (const end = Date.now() + 10; Date.now() < end;);

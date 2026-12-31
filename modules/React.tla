@@ -101,11 +101,19 @@ LOCAL Commit(walk, lanes, base) ==
                     ctx |-> [self |-> [path |-> RootPath, gen |-> new[RootPath].gen],
                              props |-> new[RootPath].el.props,
                              state |-> new[RootPath].state]]>>
+        passives == ops("passive") \o Committer!Setups(new, RootPath, "passive")
+        replay == IF StrictMode THEN Committer!StrictOps(tree, new) ELSE <<>>
+        \* React 18 replays at the end of a commit that has no passive effect
+        \* to run and deletes nothing, so what the replay updates is urgent.
+        atOnce == /\ ReactMajor = 18
+                  /\ passives = <<>>
+                  /\ \A p \in DOMAIN tree : Committer!Survives(tree, new, p)
         layout == Committer!Events(new, RootPath)
                   \o ops("layout") \o Committer!Setups(new, RootPath, "layout")
                   \o recoverable
-        later == ops("passive") \o Committer!Setups(new, RootPath, "passive")
-                 \o (IF StrictMode THEN Committer!StrictOps(tree, new) ELSE <<>>)
+                  \o (IF atOnce THEN replay ELSE <<>>)
+        later == passives
+                 \o (IF atOnce THEN <<>> ELSE replay)
                  \o (IF walk.pre = <<>> THEN <<>>
                      ELSE <<[run |-> "renders", log |-> walk.pre]>>)
         s == Committer!RunOps([base EXCEPT !.tree = new,
@@ -297,6 +305,16 @@ LOCAL Outside(result) ==
                               OutsideCtx, lane)
     IN [s EXCEPT !.tree = Committer!Notify(@, s.world)]
 
+\* The tree without the updates that no one hears of.
+LOCAL Unstale(t) == [p \in DOMAIN t |-> [t[p] EXCEPT !.stale = {}]]
+
+\* Carry dropped updates made mid-render into the tree Commit builds.
+LOCAL CarryStale(nodes, heard) ==
+    [p \in DOMAIN nodes |->
+        IF p \in DOMAIN heard /\ nodes[p].gen = heard[p].gen
+        THEN [nodes[p] EXCEPT !.stale = @ \cup (heard[p].stale \ tree[p].stale)]
+        ELSE nodes[p]]
+
 (* A transition's render yields between components, and the world can      *)
 (* change then: `result` is what happens, after the render of a component  *)
 (* whose node (its type and key) `At` accepts. If someone hears of it, the render is given up  *)
@@ -325,7 +343,7 @@ Tear(result, At(_)) ==
                                  Committer!Stale(walk.nodes[p], heard.world)
                 IN /\ n < Len(clean.order)
                    /\ At(clean.nodes[at])
-                   /\ IF heard.tree # tree
+                   /\ IF Unstale(heard.tree) # Unstale(tree)
                       THEN /\ tree' = heard.tree
                            /\ world' = heard.world
                            /\ tasks' = heard.tasks
@@ -333,9 +351,9 @@ Tear(result, At(_)) ==
                            /\ eventListeners' = heard.eventListeners
                            /\ log' = Log(SubSeq(walk.log, 1, walk.mark))
                            /\ UNCHANGED <<gens, passive, flushNow, blocked, status>>
-                      ELSE Commit(IF stale THEN [redo EXCEPT !.log = walk.log \o @]
-                                  ELSE walk,
-                                  {"transition"}, heard)
+                      ELSE LET done == IF stale THEN [redo EXCEPT !.log = walk.log \o @] ELSE walk
+                           IN Commit([done EXCEPT !.nodes = CarryStale(@, heard.tree)],
+                                     {"transition"}, heard)
 
 ----------------------------------------------------------------------------
 (* What happens outside React: it waits while React has synchronous work.  *)
@@ -483,4 +501,11 @@ Bounded(maxMounts, maxTasks) ==
 Instances(type) == {p \in DOMAIN tree : tree[p].type = type /\ ~tree[p].hidden}
 StateOf(p) == tree[p].state
 PropsOf(p) == tree[p].el.props
+
+\* ref.current of the instance at p as it is now, for a useRef(initial): what
+\* ReadRef would give its handler. A remount starts at initial again.
+RefOf(p, name, initial) ==
+    LET self == [path |-> p, gen |-> tree[p].gen]
+    IN IF self \in DOMAIN refs /\ name \in DOMAIN refs[self] THEN refs[self][name]
+       ELSE initial
 =============================================================================

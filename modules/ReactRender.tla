@@ -25,9 +25,16 @@ Root == <<[k |-> NoKey, i |-> 1]>>
 
 ----------------------------------------------------------------------------
 (* A path is a sequence of segments, one per level: the key, or the        *)
-(* position. Positions of fallback children are negative.                  *)
+(* position. Positions of fallback children are negative. So is the i of a  *)
+(* keyed one: a fallback and its content may use the same key.             *)
 Segment(element, i) ==
-    IF element.key = NoKey THEN [k |-> NoKey, i |-> i] ELSE [k |-> element.key, i |-> 0]
+    IF element.key = NoKey THEN [k |-> NoKey, i |-> i]
+    ELSE [k |-> element.key, i |-> IF i < 0 THEN -1 ELSE 0]
+
+\* No two of these siblings have one key.
+UniqueKeys(elements) ==
+    \A i \in DOMAIN elements : \A j \in 1..(i - 1) :
+        elements[i].key = NoKey \/ elements[i].key # elements[j].key
 
 ChildPath(path, element, i) == Append(path, Segment(element, i))
 
@@ -48,6 +55,9 @@ NewNode(element, gen) ==
      fx |-> <<>>, events |-> {}, hidden |-> FALSE, fresh |-> TRUE,
      \* The stores that a StoreSubscription has subscribed to.
      subs |-> {},
+     \* The lanes of the updates that changed nothing when they were made and
+     \* that React has still in the queue: see Enqueue.
+     stale |-> {},
      reattach |-> FALSE, alt |-> FALSE, showing |-> "content",
      content |-> <<>>, fallback |-> <<>>,
      \* Activity. off: hidden by one, with no effects set up. back: shown by
@@ -186,6 +196,11 @@ Derive(hooks, props, old, at, acc) ==
                               !.run = IF run THEN Append(@, h.name) ELSE @]
          IN Derive(Tail(hooks), props, old, at, next)
 
+\* The render a dropped update asks for once another render has skipped it.
+Missed(self, lane) ==
+    [to |-> self, hook |-> "$stale", fn |-> "$force", arg |-> 0,
+     trans |-> lane = "transition", lane |-> lane]
+
 \* The render a lagging deferred value asks for.
 CatchUp(self) ==
     [to |-> self, hook |-> "$deferred", fn |-> "$force", arg |-> 0, trans |-> TRUE,
@@ -222,7 +237,10 @@ Children(acc, path, elements, forced, lanes, sign, stop) ==
                \/ (ReactMajor >= 19 /\ a.err) THEN a
             ELSE Walk(a, ChildPath(path, elements[i], sign * i), elements[i],
                       forced, lanes, stop)
-    IN FoldSeq(Step, acc, [i \in 1..Len(elements) |-> i])
+    IN IF /\ ~UniqueKeys(elements)
+          /\ Assert(FALSE, "Two siblings have the same key: React does not support that, and it is not modelled. Give each child its own key")
+       THEN acc
+       ELSE FoldSeq(Step, acc, [i \in 1..Len(elements) |-> i])
 
 ChildPaths(acc, path, elements, sign) ==
     SelectSeq([i \in 1..Len(elements) |->
@@ -334,14 +352,23 @@ Component(acc, path, element, forced, lanes, stop) ==
         \* By hook and lane: TLC cannot compare the args of the two updates.
         due == \E n \in DOMAIN P.queue :
                            P.queue[n].hook = "$deferred" /\ P.queue[n].lane = "transition"
-        q == IF need /\ derived.behind /\ ~due
-             THEN Append(P.queue, CatchUp(self)) ELSE P.queue
+        \* Calling the component reads its queues: a dropped update of a lane
+        \* that is not rendered stays, and now asks for a render of its own.
+        called == IF need THEN ~skip ELSE P.processed
+        missed == IF called THEN old.stale \ lanes ELSE {}
+        kept == IF need /\ derived.behind /\ ~due
+                THEN Append(P.queue, CatchUp(self)) ELSE P.queue
+        q == FoldSeq(Append, kept,
+                     SelectSeq(<<Missed(self, "sync"), Missed(self, "default"),
+                                 Missed(self, "transition")>>,
+                               LAMBDA u : u.lane \in missed))
         \* getDerivedStateFromProps also writes the base of the update queue.
         base == IF class /\ need /\ P.queue = <<>> THEN state ELSE P.base
         node == [old EXCEPT !.el = element, !.state = state, !.base = base, !.opt = opt,
                             !.deps = IF need THEN derived.deps ELSE @,
                             !.q = q, !.hidden = FALSE, !.fresh = FALSE,
                             !.reattach = reshown,
+                            !.stale = IF called THEN {} ELSE @,
                             !.last = IF acc.under THEN ctx ELSE @]
         started == IF mount THEN [acc EXCEPT !.gens = Put(@, path, gen)] ELSE acc
     IN IF /\ acc.off /\ need /\ \E i \in DOMAIN hooks : hooks[i].kind = "deferred"

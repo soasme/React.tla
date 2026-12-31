@@ -1,0 +1,130 @@
+{
+  "about": "An update that sets the state it already has is dropped, but stays queued with its priority: a later render of a lower one skips it and is followed by another.",
+  "root": "App",
+  "components": {
+    "App": {
+      "state": {
+        "n": 0,
+        "m": 0
+      },
+      "events": [
+        [
+          "same",
+          [
+            [
+              "set",
+              "n",
+              0
+            ]
+          ]
+        ],
+        [
+          "shelve",
+          [
+            [
+              "transition",
+              [
+                [
+                  "set",
+                  "n",
+                  0
+                ]
+              ]
+            ]
+          ]
+        ],
+        [
+          "fetch",
+          [
+            [
+              "task",
+              "t"
+            ]
+          ]
+        ],
+        [
+          "inc",
+          [
+            [
+              "add",
+              "m",
+              1
+            ]
+          ]
+        ]
+      ],
+      "tasks": [
+        [
+          "t",
+          [
+            [
+              "add",
+              "m",
+              1
+            ]
+          ]
+        ]
+      ],
+      "effects": [
+        {
+          "id": "l",
+          "kind": "layout"
+        }
+      ]
+    }
+  },
+  "steps": [
+    {
+      "event": [
+        "App",
+        "",
+        "same"
+      ]
+    },
+    {
+      "event": [
+        "App",
+        "",
+        "inc"
+      ]
+    },
+    {
+      "event": [
+        "App",
+        "",
+        "same"
+      ]
+    },
+    {
+      "event": [
+        "App",
+        "",
+        "fetch"
+      ]
+    },
+    {
+      "task": true
+    },
+    {
+      "event": [
+        "App",
+        "",
+        "shelve"
+      ]
+    },
+    {
+      "event": [
+        "App",
+        "",
+        "inc"
+      ]
+    },
+    {
+      "event": [
+        "App",
+        "",
+        "inc"
+      ]
+    }
+  ]
+}

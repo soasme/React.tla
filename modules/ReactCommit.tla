@@ -219,6 +219,9 @@ Alive(t, self) == self.path \in DOMAIN t /\ t[self.path].gen = self.gen
 
 (* React drops an update that changes nothing when the instance has        *)
 (* nothing else pending; otherwise it queues it and finds out in render.   *)
+(* A dropped one asks for no render, but stays in React's queue until the  *)
+(* component is next called. It changes no state then, so only its lane is *)
+(* kept, in stale.                                                         *)
 Enqueue(t, u, lane) ==
     IF ~Alive(t, u.to) THEN t
     ELSE IF u.fn = "$optimistic"
@@ -233,7 +236,9 @@ Enqueue(t, u, lane) ==
                         trans |-> u.trans, lane |-> l]
              eager == u.eager /\ (node.type = "$form" \/ ~IsClass(node.type, node.el.props)) /\ node.q = <<>> /\ ~node.alt
                       /\ Queue!ApplyUpdate(node.state, queued) = node.state
-         IN IF eager THEN t
+         IN IF eager
+            THEN IF node.type = "$form" THEN t
+                 ELSE [t EXCEPT ![u.to.path].stale = @ \cup {l}]
             ELSE [t EXCEPT ![u.to.path].q = Append(@, queued)]
 
 EnqueueAll(t, updates, lane) ==

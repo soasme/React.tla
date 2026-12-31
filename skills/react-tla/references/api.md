@@ -55,6 +55,8 @@ always current.
 | `<Activity mode={mode}>`, React 19 | `Activity(mode, children)` |
 | a class, an error boundary | `ClassState(state, methods)` |
 
+Siblings need different keys: two with one key fail the check.
+
 `Do` returns `Nothing(world)`, `Result(world, updates, tasks)` or
 `Cancel(result, tasks)`. Tasks of one name take `arg`s of one kind, and so do
 the tasks of one `Cancel` set: TLC cannot compare a number with a tuple. Nor
@@ -64,7 +66,8 @@ keeps values of one kind; a field for a `ctx.self` starts as `NoInstance`.
 ## For invariants
 
 `Quiescent` (React has nothing left to do), `tasks` (work in flight), `world`,
-`log`, `Instances(type)`, `StateOf(p)`, `PropsOf(p)`. State at a step where
+`log`, `Instances(type)`, `StateOf(p)`, `PropsOf(p)`,
+`RefOf(p, name, initial)` (the ref as `ReadRef` would give it now). State at a step where
 React still has updates to apply is not on screen yet, so guard what the screen
 shows with `Quiescent`. `Bounded(maxMounts, maxTasks)` is for `CONSTRAINT`.
 
