@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- A `setState` to the value a component already has still asks for no render,
+  but React keeps it queued: a later render of a lower priority skips it and is
+  followed by one more. StrictMode's replay of a layout effect on React 19 is
+  such a render.
+- With `ReactMajor = 18`, StrictMode's replay after a commit with no passive
+  effect and no deletion makes urgent updates, as React does.
+
 ## 0.4.0
 
 - `WithTasks` starts tasks before the first render, as a store created at

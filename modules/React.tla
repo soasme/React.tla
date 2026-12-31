@@ -101,11 +101,19 @@ LOCAL Commit(walk, lanes, base) ==
                     ctx |-> [self |-> [path |-> RootPath, gen |-> new[RootPath].gen],
                              props |-> new[RootPath].el.props,
                              state |-> new[RootPath].state]]>>
+        passives == ops("passive") \o Committer!Setups(new, RootPath, "passive")
+        replay == IF StrictMode THEN Committer!StrictOps(tree, new) ELSE <<>>
+        \* React 18 replays at the end of a commit that has no passive effect
+        \* to run and deletes nothing, so what the replay updates is urgent.
+        atOnce == /\ ReactMajor = 18
+                  /\ passives = <<>>
+                  /\ \A p \in DOMAIN tree : Committer!Survives(tree, new, p)
         layout == Committer!Events(new, RootPath)
                   \o ops("layout") \o Committer!Setups(new, RootPath, "layout")
                   \o recoverable
-        later == ops("passive") \o Committer!Setups(new, RootPath, "passive")
-                 \o (IF StrictMode THEN Committer!StrictOps(tree, new) ELSE <<>>)
+                  \o (IF atOnce THEN replay ELSE <<>>)
+        later == passives
+                 \o (IF atOnce THEN <<>> ELSE replay)
                  \o (IF walk.pre = <<>> THEN <<>>
                      ELSE <<[run |-> "renders", log |-> walk.pre]>>)
         s == Committer!RunOps([base EXCEPT !.tree = new,
@@ -297,6 +305,9 @@ LOCAL Outside(result) ==
                               OutsideCtx, lane)
     IN [s EXCEPT !.tree = Committer!Notify(@, s.world)]
 
+\* The tree without the updates that no one hears of.
+LOCAL Unstale(t) == [p \in DOMAIN t |-> [t[p] EXCEPT !.stale = {}]]
+
 (* A transition's render yields between components, and the world can      *)
 (* change then: `result` is what happens, after the render of a component  *)
 (* whose node (its type and key) `At` accepts. If someone hears of it, the render is given up  *)
@@ -325,7 +336,7 @@ Tear(result, At(_)) ==
                                  Committer!Stale(walk.nodes[p], heard.world)
                 IN /\ n < Len(clean.order)
                    /\ At(clean.nodes[at])
-                   /\ IF heard.tree # tree
+                   /\ IF Unstale(heard.tree) # Unstale(tree)
                       THEN /\ tree' = heard.tree
                            /\ world' = heard.world
                            /\ tasks' = heard.tasks
