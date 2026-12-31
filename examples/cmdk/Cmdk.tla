@@ -16,9 +16,9 @@
 (* The store is `world`. Modelled: search, value (the selected item's      *)
 (* value), selectedItemId, filtered.items (a score), allItems, allGroups   *)
 (* (one group), ids, the value ref of each Item (useValue), the schedule   *)
-(* Map with its numbers 1 to 4 and 7 and its insertion order, the          *)
-(* mounted DOM of the items (aria-selected, data-value, whether the item   *)
-(* renders), pointer selection, ArrowDown and ArrowUp with `loop`, a       *)
+(* Map with its numbers 1 to 4 and 7 and its insertion order, the DOM of   *)
+(* the items (their order, aria-selected and textContent as React commits  *)
+(* them, and data-value, which useValue writes), pointer selection, ArrowDown and ArrowUp with `loop`, a       *)
 (* controlled `value` and its layout effect, onValueChange, an item that   *)
 (* is added, removed, renamed or replaced, StrictMode.                     *)
 (*                                                                         *)
@@ -57,7 +57,6 @@ AppSelf == [path |-> <<[k |-> "", i |-> 1]>>, gen |-> 1]
 
 App == Element("App", NoProps)
 
-NoDom == [p |-> FALSE, r |-> FALSE, sel |-> FALSE, val |-> 0]
 
 World ==
   [search |-> 0,
@@ -68,7 +67,7 @@ World ==
    all |-> {},                               \* allItems
    grp |-> {},                               \* allGroups.get(groupId)
    valRef |-> [k \in Keys |-> 0],            \* the ref of useValue
-   dom |-> [k \in Keys |-> NoDom],           \* the items in the DOM
+   data |-> [k \in Keys |-> 0],              \* data-value of the items, 0: none
    fns |-> <<>>,                             \* the Map of useScheduleLayoutEffect
    ver |-> 0,                                \* the state `s` that it sets
    pr |-> [ctl |-> Controlled],              \* propsRef.current
@@ -77,10 +76,18 @@ World ==
 
 Score(v, q) == IF v = 0 THEN 0 ELSE IF q = 0 THEN 1 ELSE IF v % 2 = q % 2 THEN 1 ELSE 0
 
-Rendered(w) == {k \in Keys : w.dom[k].p /\ w.dom[k].r}
-SelSet(w) == {k \in Keys : w.dom[k].p /\ w.dom[k].sel}
-\* getSelectedItem(): the first item with aria-selected, in the DOM
-SelectedKey(w) == IF SelSet(w) = {} THEN 0 ELSE CHOOSE k \in SelSet(w) : \A j \in SelSet(w) : k <= j
+\* The elements of the items, in the order of the DOM (d is DomNodes(ctx)).
+Items(d) == SelectSeq(d, LAMBDA n : "item" \in DOMAIN n.attrs)
+Rendered(d) == {Items(d)[i].attrs.item : i \in DOMAIN Items(d)}
+SelSet(d) ==
+  LET found == SelectSeq(Items(d), LAMBDA n : n.attrs.selected)
+  IN {found[i].attrs.item : i \in DOMAIN found}
+\* getSelectedItem(): the first item with aria-selected
+SelectedKey(d) ==
+  LET found == SelectSeq(Items(d), LAMBDA n : n.attrs.selected)
+  IN IF found = <<>> THEN 0 ELSE found[1].attrs.item
+\* getAttribute('data-value'), which cmdk sets on the node itself
+DataValue(w, n) == w.data[n.attrs.item]
 
 ----------------------------------------------------------------------------
 (* The store. Each operator returns the new world and the updates for the *)
@@ -114,10 +121,9 @@ SetValue(w, v) ==
           ELSE Done(w2)
 
 \* selectFirstItem()
-SelFirst(w) ==
-  LET R == Rendered(w)
-  IN IF R = {} THEN SetValue(w, 0)
-     ELSE SetValue(w, w.dom[CHOOSE k \in R : \A j \in R : k <= j].val)
+SelFirst(w, d) ==
+  IF Items(d) = <<>> THEN SetValue(w, 0)
+  ELSE SetValue(w, DataValue(w, Items(d)[1]))
 
 \* store.setState('search', q)
 SetSearch(w, q) ==
@@ -125,31 +131,31 @@ SetSearch(w, q) ==
   ELSE Done(Sched(Filter([w EXCEPT !.search = q]), 1, 0))   \* sort() is not modelled
 
 \* The fix: the shown item that has the value, not the one the DOM says is selected.
-SelIdOf(w) ==
-  LET byValue == {k \in Rendered(w) : w.value # 0 /\ w.valRef[k] = w.value}
+SelIdOf(w, d) ==
+  LET byValue == {k \in Rendered(d) : w.value # 0 /\ w.valRef[k] = w.value}
   IN IF byValue = {} THEN 0 ELSE CHOOSE k \in byValue : \A j \in byValue : k <= j
 
 \* What one function of the Map does.
-Exec(w, e) ==
-  CASE e.id = 1 -> SelFirst(w)
-    [] e.id = 2 -> LET w1 == IF FixDesc THEN [w EXCEPT !.selId = SelIdOf(w)] ELSE w
-                   IN IF FixSel /\ SelSet(w1) = {} /\ Rendered(w1) # {} THEN SelFirst(w1) ELSE Done(w1)
+Exec(w, e, d) ==
+  CASE e.id = 1 -> SelFirst(w, d)
+    [] e.id = 2 -> LET w1 == IF FixDesc THEN [w EXCEPT !.selId = SelIdOf(w, d)] ELSE w
+                   IN IF FixSel /\ SelSet(d) = {} /\ Rendered(d) # {} THEN SelFirst(w1, d) ELSE Done(w1)
     [] e.id = 3 -> LET w1 == Filter(w)
-                   IN IF w1.value = 0 \/ (FixSel /\ SelSet(w1) = {} /\ Rendered(w1) # {})
-                      THEN SelFirst(w1) ELSE Done(w1)
+                   IN IF w1.value = 0 \/ (FixSel /\ SelSet(d) = {} /\ Rendered(d) # {})
+                      THEN SelFirst(w1, d) ELSE Done(w1)
     [] e.id = 4 -> LET w1 == Filter(w)
-                   IN IF e.a.sel = e.a.id \/ (FixSel /\ SelSet(w1) = {} /\ Rendered(w1) # {})
-                      THEN SelFirst(w1) ELSE Done(w1)
+                   IN IF e.a.sel = e.a.id \/ (FixSel /\ SelSet(d) = {} /\ Rendered(d) # {})
+                      THEN SelFirst(w1, d) ELSE Done(w1)
     \* state.current.selectedItemId = getSelectedItem()?.id: the DOM still has the
     \* previous aria-selected, as this runs before the render that updates it
-    [] e.id = 7 -> Done([w EXCEPT !.selId = IF FixDesc THEN SelIdOf(w) ELSE SelectedKey(w)])
+    [] e.id = 7 -> Done([w EXCEPT !.selId = IF FixDesc THEN SelIdOf(w, d) ELSE SelectedKey(d)])
 
 \* fns.current.forEach(f => f()); fns.current = new Map(). A function that
 \* schedules a number not yet in the Map is run too, in this loop.
-RECURSIVE Drain(_, _, _)
-Drain(w, i, up) ==
+RECURSIVE Drain(_, _, _, _)
+Drain(w, i, up, d) ==
   IF i > Len(w.fns) THEN [w |-> [w EXCEPT !.fns = <<>>, !.ver = 0], up |-> up]
-  ELSE LET r == Exec(w, w.fns[i]) IN Drain(r.w, i + 1, up \o r.up)
+  ELSE LET r == Exec(w, w.fns[i], d) IN Drain(r.w, i + 1, up \o r.up, d)
 
 ----------------------------------------------------------------------------
 (* The components. *)
@@ -176,11 +182,11 @@ View(type, props, state, w) ==
                 LayoutEffect("ctl", <<props.val>>)>>,
               {"s0", "s1", "s2", "down", "up"})
   ELSE \* Item: the element is in the DOM when `render` is true
-       Output(<<>>,
-              <<EveryRender(LayoutEffect("dom", <<>>)),
-                LayoutEffect("item", <<>>),
-                EveryRender(LayoutEffect("val", <<>>)),
-                LayoutEffect("gone", <<>>)>>,
+       Output(IF state.rend
+              THEN <<DomElement([item |-> props.k, selected |-> state.sel], <<Text(props.k)>>)>>
+              ELSE <<>>,
+              <<LayoutEffect("item", <<>>),
+                EveryRender(LayoutEffect("val", <<>>))>>,
               IF state.rend THEN {"hover"} ELSE {})
 
 Hooks(type, props) ==
@@ -204,6 +210,9 @@ Snapshot(name, w, props) ==
 
 Act(type, action, ctx, w) ==
   LET k == IF type = "Item" THEN ctx.props.k ELSE 0
+      d == DomNodes(ctx)
+      \* ref.current of an Item
+      mine == SelectSeq(d, LAMBDA n : n.by = ctx.self)
       ops == [w EXCEPT !.ops = @ + 1]
   IN
   CASE type = "App" /\ action = <<"event", "add">> ->
@@ -228,7 +237,7 @@ Act(type, action, ctx, w) ==
          Nothing([w EXCEPT !.pr = [ctl |-> ctx.props.ctl]])
     \* useScheduleLayoutEffect's effect
     [] type = "Command" /\ action = <<"setup", "run">> ->
-         LET r == Drain(w, 1, <<>>) IN Result(r.w, r.up, <<>>)
+         LET r == Drain(w, 1, <<>>, d) IN Result(r.w, r.up, <<>>)
     \* if (value !== undefined) { state.current.value = value.trim(); store.emit() }
     [] type = "Command" /\ action = <<"setup", "ctl">> ->
          IF ctx.props.ctl
@@ -239,41 +248,33 @@ Act(type, action, ctx, w) ==
          LET r == SetSearch(w, CHOOSE q \in 0..2 : action[2] = "s" \o ToString(q))
          IN Result(r.w, r.up, <<>>)
     [] type = "Command" /\ action[1] = "event" /\ action[2] \in {"down", "up"} ->
-         LET R == Rendered(w)
+         LET R == Rendered(d)
              n == Cardinality(R)
-             sk == SelectedKey(w)
+             sk == SelectedKey(d)
              idx == IF sk = 0 THEN -1 ELSE Cardinality({j \in R : j < sk})
              t == idx + (IF action[2] = "down" THEN 1 ELSE -1)
              to == IF Loop THEN (IF t < 0 THEN n - 1 ELSE IF t = n THEN 0 ELSE t) ELSE t
          IN IF to < 0 \/ to >= n THEN Nothing(w)
-            ELSE LET key == CHOOSE j \in R : Cardinality({i \in R : i < j}) = to
-                     r == SetValue(w, w.dom[key].val)
+            ELSE LET r == SetValue(w, DataValue(w, Items(d)[to + 1]))
                  IN Result(r.w, r.up, <<>>)
-    \* the DOM at commit: aria-selected from this render, a new element has no data-value
-    [] type = "Item" /\ action = <<"setup", "dom">> ->
-         LET old == w.dom[k]
-             r == ctx.state.rend
-         IN Nothing([w EXCEPT !.dom[k] = [p |-> TRUE, r |-> r, sel |-> r /\ ctx.state.sel,
-                                         val |-> IF r /\ old.p /\ old.r THEN old.val ELSE 0]])
     \* useLayoutEffect(() => { if (!forceMount) return context.item(id, groupId) }, [forceMount])
     [] type = "Item" /\ action = <<"setup", "item">> ->
          Nothing(Sched([w EXCEPT !.all = @ \cup {k}, !.grp = @ \cup {k}], 3, 0))
     [] type = "Item" /\ action = <<"cleanup", "item">> ->
          Nothing(Sched([w EXCEPT !.ids[k] = 0, !.all = @ \ {k}, !.score[k] = -1,
-                                  !.grp = IF FixGrp THEN @ \ {k} ELSE @],
-                       4, [sel |-> SelectedKey(w), id |-> k]))
+                                  !.grp = IF FixGrp THEN @ \ {k} ELSE @, !.data[k] = 0],
+                       4, [sel |-> SelectedKey(d), id |-> k]))
     \* useValue's layout effect, after every render
     [] type = "Item" /\ action = <<"setup", "val">> ->
          LET v == IF ctx.props.infer /\ ~FixInfer
-                  THEN (IF w.dom[k].r THEN k ELSE w.valRef[k])   \* ref.current.textContent
+                  THEN (IF mine # <<>> THEN mine[1].text[1] ELSE w.valRef[k])   \* ref.current.textContent
                   ELSE ctx.props.v
              w1 == IF v # w.ids[k]
                    THEN Sched([w EXCEPT !.ids[k] = v, !.score[k] = Score(v, w.search)], 2, 0)
                    ELSE w
          IN Nothing([w1 EXCEPT !.valRef[k] = v,
-                               !.dom[k].val = IF w.dom[k].r THEN v ELSE @])
-    [] type = "Item" /\ action = <<"cleanup", "gone">> ->
-         Nothing([w EXCEPT !.dom[k] = NoDom])
+                               \* b.current?.setAttribute. With no node, the next one has none.
+                               !.data[k] = IF mine # <<>> THEN v ELSE 0])
     \* onPointerMove = select: store.setState('value', value.current, true)
     [] type = "Item" /\ action = <<"event", "hover">> ->
          LET r == SetValue(w, w.valRef[k]) IN Result(r.w, r.up, <<>>)
@@ -284,19 +285,21 @@ Act(type, action, ctx, w) ==
 
 Settled == Quiescent /\ world.fns = <<>>
 TheApp == CHOOSE p \in Instances("App") : TRUE
+Screen == CommittedDom
 
 \* Uncontrolled: while any item is shown, one is selected (Enter selects it).
 SomethingSelected ==
-  (Settled /\ ~Controlled) => (Rendered(world) # {} => SelSet(world) # {})
+  (Settled /\ ~Controlled) => (Rendered(Screen) # {} => SelSet(Screen) # {})
 
 \* The input's aria-activedescendant names the item that is selected.
 ActiveDescendant ==
-  Settled => \A p \in Instances("Command") : StateOf(p).selId = SelectedKey(world)
+  Settled => \A p \in Instances("Command") : StateOf(p).selId = SelectedKey(Screen)
 
 \* Controlled: the item that shows as selected has the value the parent holds.
 ControlledShown ==
   (Settled /\ Controlled) =>
-     \A k \in SelSet(world) : world.dom[k].val = StateOf(TheApp).val
+     \A i \in DOMAIN Items(Screen) : Items(Screen)[i].attrs.selected =>
+        DataValue(world, Items(Screen)[i]) = StateOf(TheApp).val
 
 \* Uncontrolled: onValueChange has been told the selected value.
 CallbackTold ==
@@ -309,12 +312,13 @@ NoGroupLeak == Settled => world.grp \subseteq world.all
 MatchesShown ==
   Settled => \A i \in DOMAIN StateOf(TheApp).items :
      LET it == StateOf(TheApp).items[i]
-     IN world.dom[it.k].p => (world.dom[it.k].r = (world.search = 0 \/ Score(it.v, world.search) > 0))
+     IN (\E p \in Instances("Item") : PropsOf(p).k = it.k) =>
+        ((it.k \in Rendered(Screen)) = (world.search = 0 \/ Score(it.v, world.search) > 0))
 
 Small == Bounded(3, 0)
 
 Brief ==
   [app |-> IF Instances("App") = {} THEN <<>> ELSE StateOf(TheApp), search |-> world.search, value |-> world.value, selId |-> world.selId,
-   shown |-> Rendered(world), selected |-> SelSet(world),
+   shown |-> Rendered(Screen), selected |-> SelSet(Screen),
    grp |-> world.grp, all |-> world.all, reported |-> world.reported, fns |-> world.fns]
 ====

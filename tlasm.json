@@ -33,6 +33,9 @@
       "spec": "tests/models/TaskArgs.tla"
     },
     {
+      "spec": "tests/models/DomNodes.tla"
+    },
+    {
       "spec": "tests/models/InstanceId.tla"
     },
     {

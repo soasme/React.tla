@@ -72,7 +72,8 @@ LOCAL PendingLane(t, lane) ==
 LOCAL Fail(walk, lanes, base, entries) ==
     LET drop(kind) == IF status = "new" THEN <<>>
                       ELSE Committer!Drop(tree, RootPath, kind)
-        s == Committer!RunOps([base EXCEPT !.tree = EmptyTree, !.log = Log(entries)],
+        s == Committer!RunOps([base EXCEPT !.tree = EmptyTree, !.log = Log(entries)]
+                                  @@ [dom |-> tree],
                               drop("layout"), "sync")
     IN /\ tree' = EmptyTree
        /\ world' = s.world
@@ -94,23 +95,30 @@ LOCAL Commit(walk, lanes, base) ==
     LET new == walk.nodes
         \* A first commit has nothing to clean up, and still has insertion
         \* effects to set up: Cleanups lists those.
-        ops(kind) == Committer!Cleanups(tree, new, RootPath, kind)
+        \* Whether there is a DOM for a layout cleanup to read.
+        domNodes == \/ \E p \in DOMAIN tree : tree[p].type \in {"$host", "$form"}
+                    \/ \E p \in DOMAIN new : new[p].type \in {"$host", "$form"}
+        ops(kind) == Committer!Cleanups(tree, new, RootPath, kind, domNodes,
+                         [here |-> RootPath \notin DOMAIN tree
+                                   \/ tree[RootPath].gen # new[RootPath].gen,
+                          placing |-> {}])
         recoverable ==
             IF ~walk.mismatch THEN <<>>
             ELSE <<[run |-> "recoverable", type |-> new[RootPath].type,
                     ctx |-> [self |-> [path |-> RootPath, gen |-> new[RootPath].gen],
                              props |-> new[RootPath].el.props,
                              state |-> new[RootPath].state]]>>
-        layout == Committer!Events(new, RootPath)
-                  \o ops("layout") \o Committer!Setups(new, RootPath, "layout")
-                  \o recoverable
+        cleanups == Committer!Events(new, RootPath) \o ops("layout")
+        setups == Committer!Setups(new, RootPath, "layout") \o recoverable
         later == ops("passive") \o Committer!Setups(new, RootPath, "passive")
                  \o (IF StrictMode THEN Committer!StrictOps(tree, new) ELSE <<>>)
                  \o (IF walk.pre = <<>> THEN <<>>
                      ELSE <<[run |-> "renders", log |-> walk.pre]>>)
-        s == Committer!RunOps([base EXCEPT !.tree = new,
-                                           !.log = Log(walk.before \o entries)],
-                              layout, "sync")
+        \* The DOM is the old one until the cleanups have run.
+        changing == [base EXCEPT !.tree = new, !.log = Log(walk.before \o entries)]
+                        @@ [dom |-> tree]
+        changed == Committer!RunOps(changing, cleanups, "sync")
+        s == Committer!RunOps([changed EXCEPT !.dom = new], setups, "sync")
     IN /\ tree' = Committer!Settle(s.tree)
        /\ world' = s.world
        /\ tasks' = s.tasks
@@ -418,7 +426,7 @@ Unmount ==
     /\ ~Urgent
     /\ passive = <<>>
     /\ LET layout == Committer!Drop(tree, RootPath, "layout")
-           s == Committer!RunOps(State(EmptyTree, world, tasks, log),
+           s == Committer!RunOps(State(EmptyTree, world, tasks, log) @@ [dom |-> tree],
                        layout, "sync")
        IN /\ tree' = EmptyTree
           /\ world' = s.world
@@ -483,4 +491,6 @@ Bounded(maxMounts, maxTasks) ==
 Instances(type) == {p \in DOMAIN tree : tree[p].type = type /\ ~tree[p].hidden}
 StateOf(p) == tree[p].state
 PropsOf(p) == tree[p].el.props
+\* The DOM elements on the page, as DomNodes(ctx) gives them to Do.
+CommittedDom == DomNodes([committed |-> tree])
 =============================================================================

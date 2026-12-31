@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- `Do` can read the committed DOM: `DomNodes(ctx)` and `Closest`, with
+  attributes from `DomElement` and `WithAttributes`, and `CommittedDom` for
+  invariants. A layout cleanup or a detached ref sees the DOM as the commit has
+  changed it so far. A model that defines its own `DomNodes`, `Closest`,
+  `DomElement`, `WithAttributes`, `NoHostRef` or `CommittedDom` has to rename
+  it.
+
 ## 0.4.0
 
 - `WithTasks` starts tasks before the first render, as a store created at

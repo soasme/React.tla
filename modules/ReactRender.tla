@@ -98,7 +98,7 @@ Owned(element, owner) ==
        ELSE IF element.type # "$host" THEN below
        ELSE IF Assert(ReactMajor >= 19 \/ element.props.ref.tag # "ref+cleanup",
                       "RefCallbackWithCleanup needs ReactMajor = 19: React 18 ignores the cleanup a ref callback returns")
-            THEN [below EXCEPT !.props = [ref |-> @.ref] @@ owner]
+            THEN [below EXCEPT !.props = [ref |-> @.ref, attrs |-> @.attrs] @@ owner]
             ELSE below
 
 \* The effects of a render: go marks those that commit has to run.
@@ -448,29 +448,39 @@ Boundary(acc, path, element, forced, lanes, stop) ==
 
 (* A DOM element: nothing renders, and its ref is the only effect it has.  *)
 (* A new one comes only with a render of the component that owns it.        *)
+(* One with no ref has nothing that outlives it, so it is not counted in  *)
+(* gens: an element that comes and goes does not make new states. Its gen *)
+(* is that of the instance that rendered it, below zero, where no counted *)
+(* one is.                                                                *)
 DomNode(acc, path, element, forced, lanes, stop) ==
-    LET mount == ~Matches(acc, path, element)
-        gen == IF mount THEN (IF path \in DOMAIN acc.gens THEN acc.gens[path] ELSE 0) + 1
+    LET plain == element.props.ref = NoHostRef
+        owned == IF "ctx" \in DOMAIN element.props THEN element.props.ctx.self.gen ELSE 0
+        \* A new one under the instance of the old one, or under a new one.
+        mount == \/ ~Matches(acc, path, element)
+                 \/ plain /\ tree[path].gen # 0 - owned
+        gen == IF plain THEN 0 - owned
+               ELSE IF mount THEN (IF path \in DOMAIN acc.gens THEN acc.gens[path] ELSE 0) + 1
                ELSE tree[path].gen
         old == IF mount THEN NewNode(element, gen) ELSE tree[path]
         fresh == mount \/ forced \/ element.props # old.el.props
-        started == IF mount THEN [acc EXCEPT !.gens = Put(@, path, gen)] ELSE acc
+        started == IF mount /\ ~plain THEN [acc EXCEPT !.gens = Put(@, path, gen)] ELSE acc
         below == Children(started, path, element.children, fresh, lanes, 1, stop)
         node == [old EXCEPT !.el = element, !.hidden = FALSE, !.fresh = FALSE,
                             !.reattach = ~mount /\ old.hidden,
-                            !.fx = IF fresh
+                            !.fx = IF plain THEN <<>>
+                                   ELSE IF fresh
                                    THEN Effects(old, <<element.props.ref>>, element.props.ctx)
                                    ELSE Quiet(@),
                             !.kids = ChildPaths(below, path, element.children, 1)]
-    IN [below EXCEPT !.nodes = Put(@, path, node)]
+    IN IF /\ ~mount /\ plain # (old.el.props.ref = NoHostRef)
+          /\ Assert(FALSE, "A DOM element keeps a ref callback or has none for as long as it lives")
+       THEN acc ELSE [below EXCEPT !.nodes = Put(@, path, node)]
 
+\* A text node has no state, ref or children: nor is it counted.
 TextNode(acc, path, element) ==
     LET mount == ~Matches(acc, path, element)
-        gen == IF mount THEN (IF path \in DOMAIN acc.gens THEN acc.gens[path] ELSE 0) + 1
-               ELSE tree[path].gen
-        old == IF mount THEN NewNode(element, gen) ELSE tree[path]
-        started == IF mount THEN [acc EXCEPT !.gens = Put(@, path, gen)] ELSE acc
-    IN [started EXCEPT !.nodes = Put(@, path,
+        old == IF mount THEN NewNode(element, 0 - 1) ELSE tree[path]
+    IN [acc EXCEPT !.nodes = Put(@, path,
             [old EXCEPT !.el = element, !.hidden = FALSE, !.fresh = FALSE])]
 
 (* A context provider: its value holds for what is below it. *)

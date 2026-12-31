@@ -1,0 +1,218 @@
+{
+ "name": "dom-delete",
+ "about": "The cleanups of a deleted subtree find its own elements; those of the next one deleted do not. Also when the same components mount again.",
+ "root": "App",
+ "dom": true,
+ "components": {
+  "App": {
+   "state": {
+    "n": 0
+   },
+   "events": [
+    [
+     "go",
+     [
+      [
+       "set",
+       "n",
+       1
+      ]
+     ]
+    ],
+    [
+     "see",
+     [
+      [
+       "look",
+       "event"
+      ]
+     ]
+    ],
+    [
+     "back",
+     [
+      [
+       "set",
+       "n",
+       0
+      ]
+     ]
+    ]
+   ],
+   "by": "n",
+   "children": [
+    {
+     "type": "A",
+     "key": "a"
+    },
+    {
+     "type": "B",
+     "key": "b"
+    },
+    {
+     "type": "C",
+     "key": "c"
+    }
+   ],
+   "alt": [
+    {
+     "type": "C",
+     "key": "c"
+    }
+   ]
+  },
+  "A": {
+   "children": [
+    {
+     "type": "D",
+     "key": "d"
+    }
+   ],
+   "effects": [
+    {
+     "id": "al",
+     "kind": "layout",
+     "deps": [],
+     "cleanup": [
+      [
+       "look",
+       "al-"
+      ]
+     ]
+    },
+    {
+     "id": "ap",
+     "kind": "passive",
+     "deps": [],
+     "cleanup": [
+      [
+       "look",
+       "ap-"
+      ]
+     ]
+    }
+   ]
+  },
+  "B": {
+   "children": [],
+   "effects": [
+    {
+     "id": "bl",
+     "kind": "layout",
+     "deps": [],
+     "cleanup": [
+      [
+       "look",
+       "bl-"
+      ]
+     ]
+    },
+    {
+     "id": "bp",
+     "kind": "passive",
+     "deps": [],
+     "cleanup": [
+      [
+       "look",
+       "bp-"
+      ]
+     ]
+    }
+   ]
+  },
+  "C": {
+   "children": [],
+   "effects": [
+    {
+     "id": "cl",
+     "kind": "layout",
+     "deps": [],
+     "cleanup": [
+      [
+       "look",
+       "cl-"
+      ]
+     ]
+    },
+    {
+     "id": "cp",
+     "kind": "passive",
+     "deps": [],
+     "cleanup": [
+      [
+       "look",
+       "cp-"
+      ]
+     ]
+    }
+   ]
+  },
+  "D": {
+   "children": [],
+   "effects": [
+    {
+     "id": "dl",
+     "kind": "layout",
+     "deps": [],
+     "cleanup": [
+      [
+       "look",
+       "dl-"
+      ]
+     ]
+    },
+    {
+     "id": "dp",
+     "kind": "passive",
+     "deps": [],
+     "cleanup": [
+      [
+       "look",
+       "dp-"
+      ]
+     ]
+    }
+   ]
+  }
+ },
+ "steps": [
+  {
+   "event": [
+    "App",
+    "",
+    "see"
+   ]
+  },
+  {
+   "event": [
+    "App",
+    "",
+    "go"
+   ]
+  },
+  {
+   "event": [
+    "App",
+    "",
+    "back"
+   ]
+  },
+  {
+   "event": [
+    "App",
+    "",
+    "see"
+   ]
+  },
+  {
+   "event": [
+    "App",
+    "",
+    "go"
+   ]
+  },
+  {
+   "unmount": true
+  }
+ ]
+}

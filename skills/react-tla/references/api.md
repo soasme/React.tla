@@ -51,6 +51,8 @@ always current.
 | `<form action={...}>`, React 19 | `Form(name, children)` |
 | children, keys, `React.memo`, `false` | `Element`, `KeyedElement`, `Memo`, `Hole` |
 | `<Context.Provider>`, `<Suspense>`, a DOM ref callback | `Provider`, `Suspense`, `Host(RefCallback(id, deps), children)` |
+| a DOM element with attributes | `DomElement(attrs, children)`, `WithAttributes(Host(ref, children), attrs)` |
+| `ref.current`, `querySelector`, `getAttribute`, `textContent`, `closest` | in `Do`: `DomNodes(ctx)`, the elements in document order, each `[id, by, attrs, text, hidden, up]`; `by = ctx.self` for your own; `Closest(nodes, i, Test(_))` |
 | `createPortal` | `Portal(key, children)` |
 | `<Activity mode={mode}>`, React 19 | `Activity(mode, children)` |
 | a class, an error boundary | `ClassState(state, methods)` |
@@ -64,7 +66,7 @@ keeps values of one kind; a field for a `ctx.self` starts as `NoInstance`.
 ## For invariants
 
 `Quiescent` (React has nothing left to do), `tasks` (work in flight), `world`,
-`log`, `Instances(type)`, `StateOf(p)`, `PropsOf(p)`. State at a step where
+`log`, `Instances(type)`, `StateOf(p)`, `PropsOf(p)`, `CommittedDom`. State at a step where
 React still has updates to apply is not on screen yet, so guard what the screen
 shows with `Quiescent`. `Bounded(maxMounts, maxTasks)` is for `CONSTRAINT`.
 
