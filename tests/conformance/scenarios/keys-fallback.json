@@ -1,0 +1,152 @@
+{
+  "about": "A fallback and its content may use the same key: they are different children, each with its own state.",
+  "root": "App",
+  "components": {
+    "App": {
+      "state": {
+        "v": 0
+      },
+      "events": [
+        [
+          "load",
+          [
+            [
+              "set",
+              "v",
+              1
+            ],
+            [
+              "task",
+              "data"
+            ]
+          ]
+        ]
+      ],
+      "children": [
+        {
+          "suspense": [
+            {
+              "type": "Kept",
+              "key": "a"
+            },
+            {
+              "type": "Data",
+              "props": [
+                [
+                  "v",
+                  "v"
+                ]
+              ]
+            }
+          ],
+          "fallback": [
+            {
+              "type": "Spare",
+              "key": "a"
+            }
+          ]
+        }
+      ]
+    },
+    "Kept": {
+      "state": {
+        "n": 0
+      },
+      "events": [
+        [
+          "inc",
+          [
+            [
+              "add",
+              "n",
+              1
+            ]
+          ]
+        ]
+      ],
+      "effects": [
+        {
+          "id": "l",
+          "kind": "layout",
+          "deps": []
+        },
+        {
+          "id": "p",
+          "kind": "passive",
+          "deps": []
+        }
+      ]
+    },
+    "Spare": {
+      "state": {
+        "n": 0
+      },
+      "events": [
+        [
+          "inc",
+          [
+            [
+              "add",
+              "n",
+              1
+            ]
+          ]
+        ]
+      ],
+      "effects": [
+        {
+          "id": "l",
+          "kind": "layout",
+          "deps": []
+        },
+        {
+          "id": "p",
+          "kind": "passive",
+          "deps": []
+        }
+      ]
+    },
+    "Data": {
+      "suspends": {
+        "resource": "data",
+        "when": [
+          "v",
+          1
+        ]
+      }
+    }
+  },
+  "steps": [
+    {
+      "event": [
+        "Kept",
+        "a",
+        "inc"
+      ]
+    },
+    {
+      "event": [
+        "App",
+        "",
+        "load"
+      ]
+    },
+    {
+      "event": [
+        "Spare",
+        "a",
+        "inc"
+      ]
+    },
+    {
+      "task": true
+    },
+    {
+      "event": [
+        "Kept",
+        "a",
+        "inc"
+      ]
+    }
+  ]
+}

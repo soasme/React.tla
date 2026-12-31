@@ -10,6 +10,10 @@
   such a render.
 - With `ReactMajor = 18`, StrictMode's replay after a commit with no passive
   effect and no deletion makes urgent updates, as React does.
+- Two siblings with the same key now fail the check with a message. Before, the
+  model kept one instance for both and checked something React does not do.
+- A Suspense fallback and its content may use the same key; before, the model
+  took the two for one instance.
 
 ## 0.4.0
 

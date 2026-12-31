@@ -55,6 +55,8 @@ always current.
 | `<Activity mode={mode}>`, React 19 | `Activity(mode, children)` |
 | a class, an error boundary | `ClassState(state, methods)` |
 
+Siblings need different keys: two with one key fail the check.
+
 `Do` returns `Nothing(world)`, `Result(world, updates, tasks)` or
 `Cancel(result, tasks)`. Tasks of one name take `arg`s of one kind, and so do
 the tasks of one `Cancel` set: TLC cannot compare a number with a tuple. Nor

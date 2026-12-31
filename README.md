@@ -564,7 +564,9 @@ component that remounts or refetches for ever needs
   not covered.
 * Priorities: clicks before other updates, transitions last, and the rebasing of
   their updates.
-* Reconciliation by type, position and key; `React.memo`.
+* Reconciliation by type, position and key; `React.memo`. Two siblings with the
+  same key, which React warns about and does not support, fail the check with a
+  message. A Suspense fallback and its content may use the same key.
 * Context: nested providers, default values, and consumers rendering through
   `React.memo`.
 * `useMemo`: recomputed when a dependency changes, twice under StrictMode.
