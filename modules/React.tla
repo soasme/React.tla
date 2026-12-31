@@ -273,9 +273,42 @@ LOCAL Resume ==
 
 LOCAL PassiveFirst == passive # <<>> /\ (flushNow \/ PendingLane(tree, "sync"))
 
+LOCAL Microtasks == {n \in DOMAIN tasks : IsMicrotask(tasks[n])}
+
+\* The outside waits for React's synchronous work and for microtasks.
+LOCAL Busy == Urgent \/ Microtasks # {}
+
+\* What runs before a microtask: it is part of the JavaScript that queued it.
+LOCAL Synchronous ==
+    \/ resume # <<>>
+    \/ passive # <<>> /\ flushNow
+    \/ status = "mounted" /\ PendingLane(tree, "sync")
+
+\* The n-th task runs.
+LOCAL Finish(n) ==
+    /\ LET task == tasks[n]
+           rest == SubSeq(tasks, 1, n - 1) \o SubSeq(tasks, n + 1, Len(tasks))
+           before == State(tree, world, rest, log)
+           \* An action of useActionState, or any other task.
+           action == IF task.pending = "" THEN <<"task", task.name, task.arg>>
+                     ELSE <<"action", task.name, task.arg[1], task.arg[2]>>
+           result == Committer!Call(before, task.type, action, task.ctx)
+           done == IF task.pending = "" THEN [s |-> before, result |-> result]
+                   ELSE Committer!FinishAction(before, task, result)
+       IN Flushed(done.s, done.result, task.type, task.ctx, "default")
+    /\ blocked' = FALSE
+    /\ UNCHANGED <<gens, passive, flushNow, status, log>>
+
+LOCAL RunMicrotask ==
+    \/ Finish(CHOOSE n \in Microtasks : \A m \in Microtasks : n <= m)
+    \* React 18's scheduler runs the passive effects of a default render in
+    \* the same macrotask, unless the render took long: both orders happen.
+    \/ ReactMajor = 18 /\ FlushPassive /\ UNCHANGED resume
+
 \* What React does by itself. During a flushSync it does only synchronous
 \* work, and no retry or transition.
 Internal ==
+    IF Microtasks # {} /\ ~Synchronous THEN RunMicrotask ELSE
     \* A task from before the first render can call flushSync: the render
     \* waits for the rest of it.
     \/ resume = <<>> /\ Mount /\ UNCHANGED resume
@@ -324,6 +357,7 @@ LOCAL CarryStale(nodes, heard) ==
 Tear(result, At(_)) ==
     /\ resume = <<>>
     /\ UNCHANGED resume
+    /\ Microtasks = {}
     /\ status = "mounted"
     /\ passive = <<>>
     /\ ~PendingLane(tree, "sync") /\ ~PendingLane(tree, "default")
@@ -361,7 +395,7 @@ Tear(result, At(_)) ==
 \* The handler `event` of the instance at `path`: a discrete event.
 Dispatch(path, event) ==
     /\ status = "mounted"
-    /\ ~Urgent
+    /\ ~Busy
     /\ path \in DOMAIN tree
     /\ ~tree[path].hidden
     /\ event \in tree[path].events
@@ -376,7 +410,7 @@ Dispatch(path, event) ==
 \* The form at `path` is submitted.
 SubmitForm(path) ==
     /\ status = "mounted"
-    /\ ~Urgent
+    /\ ~Busy
     /\ path \in DOMAIN tree
     /\ tree[path].type = "$form"
     /\ ~tree[path].hidden
@@ -399,25 +433,14 @@ SubmitForm(path) ==
 
 \* The n-th task finishes.
 FinishTask(n) ==
-    /\ ~Urgent
+    /\ ~Busy
     /\ n \in DOMAIN tasks
-    /\ LET task == tasks[n]
-           rest == SubSeq(tasks, 1, n - 1) \o SubSeq(tasks, n + 1, Len(tasks))
-           before == State(tree, world, rest, log)
-           \* An action of useActionState, or any other task.
-           action == IF task.pending = "" THEN <<"task", task.name, task.arg>>
-                     ELSE <<"action", task.name, task.arg[1], task.arg[2]>>
-           result == Committer!Call(before, task.type, action, task.ctx)
-           done == IF task.pending = "" THEN [s |-> before, result |-> result]
-                   ELSE Committer!FinishAction(before, task, result)
-       IN Flushed(done.s, done.result, task.type, task.ctx, "default")
-    /\ blocked' = FALSE
-    /\ UNCHANGED <<gens, passive, flushNow, status, log>>
+    /\ Finish(n)
 
 \* The world changes by itself: `result` is one of those Env offers.
 Happen(result) ==
     /\ status = "mounted"
-    /\ ~Urgent
+    /\ ~Busy
     /\ UNCHANGED resume
     /\ LET s == Outside(result)
        IN /\ tree' = s.tree
@@ -433,7 +456,7 @@ External == \E result \in Env(world) : Happen(result)
 \* root.unmount()
 Unmount ==
     /\ status = "mounted"
-    /\ ~Urgent
+    /\ ~Busy
     /\ passive = <<>>
     /\ LET layout == Committer!Drop(tree, RootPath, "layout")
            s == Committer!RunOps(State(EmptyTree, world, tasks, log),
@@ -484,6 +507,7 @@ Quiescent ==
     /\ status # "new"
     /\ passive = <<>>
     /\ resume = <<>>
+    /\ Microtasks = {}
     /\ status = "mounted" =>
           /\ ~PendingLane(tree, "sync")
           /\ ~PendingLane(tree, "default")

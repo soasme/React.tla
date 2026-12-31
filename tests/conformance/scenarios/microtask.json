@@ -1,0 +1,189 @@
+{
+  "about": "A microtask runs after React's synchronous work and before anything else: after a handler's render and passive effects, also those a click's commit queued, and before the render of a task's update.",
+  "root": "App",
+  "components": {
+    "App": {
+      "state": {
+        "n": 0,
+        "m": 0,
+        "seen": 0,
+        "t": 0
+      },
+      "events": [
+        [
+          "set",
+          [
+            [
+              "add",
+              "n",
+              1
+            ],
+            [
+              "micro",
+              "a"
+            ]
+          ]
+        ],
+        [
+          "queue",
+          [
+            [
+              "micro",
+              "a"
+            ]
+          ]
+        ],
+        [
+          "task_tick",
+          [
+            [
+              "task",
+              "tick"
+            ]
+          ]
+        ]
+      ],
+      "tasks": [
+        [
+          "a",
+          [
+            [
+              "micro",
+              "b"
+            ],
+            [
+              "fromref",
+              "seen",
+              "p"
+            ],
+            [
+              "add",
+              "m",
+              1
+            ]
+          ]
+        ],
+        [
+          "b",
+          [
+            [
+              "add",
+              "m",
+              10
+            ]
+          ]
+        ],
+        [
+          "tick",
+          [
+            [
+              "add",
+              "t",
+              1
+            ],
+            [
+              "micro",
+              "b"
+            ]
+          ]
+        ]
+      ],
+      "effects": [
+        {
+          "id": "p",
+          "kind": "passive",
+          "deps": [
+            "n"
+          ],
+          "setup": [
+            [
+              "keep",
+              "p",
+              "n"
+            ]
+          ]
+        },
+        {
+          "id": "q",
+          "kind": "passive",
+          "deps": [
+            "m",
+            "t"
+          ]
+        }
+      ],
+      "children": [
+        {
+          "type": "Kid",
+          "if": [
+            "n",
+            1
+          ]
+        }
+      ]
+    },
+    "Kid": {
+      "state": {
+        "k": 0
+      },
+      "tasks": [
+        [
+          "c",
+          [
+            [
+              "add",
+              "k",
+              100
+            ]
+          ]
+        ]
+      ],
+      "effects": [
+        {
+          "id": "l",
+          "kind": "layout",
+          "deps": [],
+          "setup": [
+            [
+              "micro",
+              "c"
+            ]
+          ]
+        },
+        {
+          "id": "kq",
+          "kind": "passive",
+          "deps": [
+            "k"
+          ]
+        }
+      ]
+    }
+  },
+  "steps": [
+    {
+      "event": [
+        "App",
+        "",
+        "set"
+      ]
+    },
+    {
+      "event": [
+        "App",
+        "",
+        "queue"
+      ]
+    },
+    {
+      "event": [
+        "App",
+        "",
+        "task_tick"
+      ]
+    },
+    {
+      "task": true
+    }
+  ]
+}

@@ -17,6 +17,9 @@
 - `KeyedHost(key, ref, children)`: a DOM element with a `key`. A changed key
   replaces the node, so its ref callback is detached and attached again. A
   model that defines its own `KeyedHost` has to rename it.
+- `Microtask(name, arg)` is `queueMicrotask`: it runs after React's synchronous
+  work and before anything else. A model that defines its own `Microtask` or
+  `IsMicrotask` has to rename it.
 
 ## 0.4.0
 
