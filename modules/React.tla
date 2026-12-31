@@ -41,17 +41,20 @@ VARIABLES
     blocked,   \* the pending transition waits for something that suspended
     resume,    \* the rest of a handler that waits for its flushSync
     status,    \* "new", "mounted" or "unmounted"
-    log
+    log,
+    clock      \* units of time passed, under WithClock
 
 vars == <<tree, gens, world, tasks, refs, eventListeners, passive, flushNow, blocked,
-          status, log, resume>>
+          status, log, resume, clock>>
 
 LOCAL Renderer == INSTANCE ReactRender
 LOCAL Committer == INSTANCE ReactCommit
 
 LOCAL EmptyTree == [x \in {} |-> 0]
-LOCAL Started == RootElement.type = "$tasks"
-LOCAL Given == IF Started THEN Head(RootElement.children) ELSE RootElement
+LOCAL Clocked == RootElement.type = "$clock"
+LOCAL Entry == IF Clocked THEN Head(RootElement.children) ELSE RootElement
+LOCAL Started == Entry.type = "$tasks"
+LOCAL Given == IF Started THEN Head(Entry.children) ELSE Entry
 LOCAL Hydrates == Given.type = "$hydrate"
 LOCAL Root == IF Hydrates THEN Head(Given.children) ELSE Given
 
@@ -297,7 +300,7 @@ LOCAL Finish(n) ==
                    ELSE Committer!FinishAction(before, task, result)
        IN Flushed(done.s, done.result, task.type, task.ctx, "default")
     /\ blocked' = FALSE
-    /\ UNCHANGED <<gens, passive, flushNow, status, log>>
+    /\ UNCHANGED <<gens, passive, flushNow, status, log, clock>>
 
 LOCAL RunMicrotask ==
     \/ Finish(CHOOSE n \in Microtasks : \A m \in Microtasks : n <= m)
@@ -308,18 +311,19 @@ LOCAL RunMicrotask ==
 \* What React does by itself. During a flushSync it does only synchronous
 \* work, and no retry or transition.
 Internal ==
-    IF Microtasks # {} /\ ~Synchronous THEN RunMicrotask ELSE
-    \* A task from before the first render can call flushSync: the render
-    \* waits for the rest of it.
-    \/ resume = <<>> /\ Mount /\ UNCHANGED resume
-    \/ IF resume = <<>>
-       THEN /\ IF PassiveFirst THEN FlushPassive
-               ELSE FlushPassive \/ RenderPending \/ Retry
-            /\ UNCHANGED resume
-       ELSE IF PassiveFirst THEN FlushPassive /\ UNCHANGED resume
-       ELSE IF status = "mounted" /\ PendingLane(tree, "sync")
-       THEN RenderPending /\ UNCHANGED resume
-       ELSE Resume
+    /\ UNCHANGED clock
+    /\ IF Microtasks # {} /\ ~Synchronous THEN RunMicrotask ELSE
+       \* A task from before the first render can call flushSync: the render
+       \* waits for the rest of it.
+       \/ resume = <<>> /\ Mount /\ UNCHANGED resume
+       \/ IF resume = <<>>
+          THEN /\ IF PassiveFirst THEN FlushPassive
+                  ELSE FlushPassive \/ RenderPending \/ Retry
+               /\ UNCHANGED resume
+          ELSE IF PassiveFirst THEN FlushPassive /\ UNCHANGED resume
+          ELSE IF status = "mounted" /\ PendingLane(tree, "sync")
+          THEN RenderPending /\ UNCHANGED resume
+          ELSE Resume
 
 (* What an Env result, or a task of the world, runs as: it has no          *)
 (* instance, so its tasks belong to the world.                             *)
@@ -355,6 +359,7 @@ LOCAL CarryStale(nodes, heard) ==
 (* that the screen can tear; useSyncExternalStore notices and React        *)
 (* renders everything again at once. Not inside Suspense.                  *)
 Tear(result, At(_)) ==
+    /\ UNCHANGED clock
     /\ resume = <<>>
     /\ UNCHANGED resume
     /\ Microtasks = {}
@@ -405,7 +410,7 @@ Dispatch(path, event) ==
            result == Committer!Call(State(tree, world, tasks, log),
                                     node.type, <<"event", event>>, ctx)
        IN Flushed(State(tree, world, tasks, log), result, node.type, ctx, "sync")
-    /\ UNCHANGED <<gens, passive, flushNow, blocked, status, log>>
+    /\ UNCHANGED <<gens, passive, flushNow, blocked, status, log, clock>>
 
 \* The form at `path` is submitted.
 SubmitForm(path) ==
@@ -429,7 +434,7 @@ SubmitForm(path) ==
           /\ tasks' = s.tasks
           /\ refs' = s.refs
           /\ eventListeners' = s.eventListeners
-    /\ UNCHANGED <<gens, passive, flushNow, blocked, status, log, resume>>
+    /\ UNCHANGED <<gens, passive, flushNow, blocked, status, log, resume, clock>>
 
 \* React has nothing left to do by itself.
 Quiescent ==
@@ -444,8 +449,16 @@ Quiescent ==
           /\ ~CanRetry
           /\ ~HiddenReady
 
-\* See InOrder and WhenQuiescent.
+LOCAL Timers == {n \in DOMAIN tasks : IsTimer(tasks[n])}
+
+\* A timer finishes when it is due, the earliest due first. See also
+\* InOrder and WhenQuiescent.
 LOCAL Ready(n) ==
+    /\ IsTimer(tasks[n]) =>
+          /\ tasks[n].left <= 0
+          /\ \A m \in Timers :
+                \/ tasks[n].left < tasks[m].left
+                \/ tasks[n].left = tasks[m].left /\ n <= m
     /\ "fifo" \in DOMAIN tasks[n] =>
           \A m \in 1..(n - 1) :
               "fifo" \in DOMAIN tasks[m] => tasks[m].name # tasks[n].name
@@ -470,7 +483,7 @@ Happen(result) ==
           /\ refs' = s.refs
           /\ eventListeners' = s.eventListeners
     /\ blocked' = FALSE
-    /\ UNCHANGED <<gens, passive, flushNow, status, log>>
+    /\ UNCHANGED <<gens, passive, flushNow, status, log, clock>>
 
 External == \E result \in Env(world) : Happen(result)
 
@@ -491,7 +504,23 @@ Unmount ==
     /\ passive' = Committer!Drop(tree, RootPath, "passive")
     /\ flushNow' = TRUE
     /\ status' = "unmounted"
-    /\ UNCHANGED <<gens, blocked, resume>>
+    /\ UNCHANGED <<gens, blocked, resume, clock>>
+
+----------------------------------------------------------------------------
+(* Time passes *)
+
+\* A unit of time passes: every timer in flight comes that much closer.
+Elapse ==
+    /\ Timers # {}
+    /\ \A n \in Timers : tasks[n].left > -tasks[n].slack
+    /\ Clocked => clock < RootElement.props.max
+    /\ Quiescent
+    /\ tasks' = [n \in DOMAIN tasks |->
+                    IF IsTimer(tasks[n]) THEN [tasks[n] EXCEPT !.left = @ - 1]
+                    ELSE tasks[n]]
+    /\ clock' = IF Clocked THEN clock + 1 ELSE clock
+    /\ UNCHANGED <<tree, gens, world, refs, eventListeners, passive, flushNow, blocked,
+                  status, log, resume>>
 
 ----------------------------------------------------------------------------
 Init ==
@@ -499,7 +528,7 @@ Init ==
     /\ gens = EmptyTree
     /\ world = InitialWorld
     /\ tasks = IF Started
-               THEN Committer!Tasks(OutsideCtx, Outsider, RootElement.props.tasks)
+               THEN Committer!Tasks(OutsideCtx, Outsider, Entry.props.tasks)
                ELSE <<>>
     /\ refs = EmptyTree
     /\ eventListeners = <<>>
@@ -509,6 +538,7 @@ Init ==
     /\ status = "new"
     /\ log = <<>>
     /\ resume = <<>>
+    /\ clock = 0
 
 Next ==
     \/ Internal
@@ -517,6 +547,7 @@ Next ==
     \/ \E n \in DOMAIN tasks : FinishTask(n)
     \/ External
     \/ \E result \in Env(world) : Tear(result, LAMBDA p : TRUE)
+    \/ Elapse
 
 Spec == Init /\ [][Next]_vars /\ WF_vars(Internal)
 

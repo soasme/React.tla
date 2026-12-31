@@ -276,7 +276,8 @@ returns one of these:
 | `Action(name, arg)` | a task that is the rest of an async `startTransition` callback |
 | `AddOptimistic(ctx.self, name, reducer, arg)` | `addOptimistic(arg)`; React 19 |
 | `DispatchAction(ctx.self, name, "isPending", arg)` | the dispatch of `useActionState`; React 19 |
-| `Task(name, arg)` | a fetch or timer that finishes later, in any order |
+| `Task(name, arg)` | a fetch or other work that finishes later, in any order |
+| `Timer(name, arg, delay)` | `setTimeout`: see [Timers](#timers) |
 | `Microtask(name, arg)` | `queueMicrotask`: see [Microtasks](#microtasks) |
 | `InOrder(task)`, `WhenQuiescent(task)` | see [The order of tasks](#the-order-of-tasks) |
 | `SetRef(ctx.self, name, value)` | `ref.current = value`, listed with the updates |
@@ -490,22 +491,59 @@ already-scheduled default render that React's scheduler may run right after
 passive effects before a microtask queued during them. Updates made
 in a microtask have the default priority, as a task's do.
 
+### Timers
+
+`Timer(name, arg, delay)` among a `Result`'s tasks is `setTimeout`: `Do` gets
+`<<"task", name, arg>>` once `delay` units of time have passed. Timers run in
+the order they are due, and those due together in the order they were set.
+`CancelNamed(result, {name, ..})` is `clearTimeout` for each of this instance's
+tasks of those names, whatever their `arg`, and `setInterval` is a timer that
+sets itself again.
+
+```tla
+Act(type, action, ctx, w) ==
+    CASE action = <<"setup", "save">> ->
+           Result(w, <<>>, <<Timer("save", ctx.state.text, 2)>>)
+      [] action = <<"cleanup", "save">> -> CancelNamed(Nothing(w), {"save"})
+      [] action[1] = "task" -> Nothing([w EXCEPT !.saved = action[3]])
+```
+
+Units are yours, and only their order matters, so keep them small. A step of
+`Next`, `Elapse`, lets one unit pass. It does so only while a timer is in
+flight, React has nothing left to do, and no timer is due. So a `Timer` of
+delay 0, such as a message on its way, is handled before any time passes, and a
+timer with a delay never comes between a commit and its passive effects. A
+timer that is already due can, as in a browser. `Late(Timer(..), n)` may run up
+to `n` units late, as in a background tab.
+
+For `Date.now()`, make `RootElement` `WithClock(max, element)`: the variable
+`clock` counts the units passed, and `Do` and invariants can read it. Time
+stops at `max`. Without it `clock` stays 0, and timers that set each other
+again make a finite model. `WithClock` goes around `WithTasks` and `Hydrate`.
+[examples/AutoSave.tla](examples/AutoSave.tla) has a debounce that is missing
+its `clearTimeout`.
+
+The time React itself takes to render is not modelled, also in a transition,
+and neither is the delay of a Suspense retry. A model with its own `Next` has
+to include `Elapse`, or its timers with a delay never run.
+
 ### The order of tasks
 
-Tasks finish in any order, also between a commit and its passive effects. Two
-wrappers restrict the order: `InOrder(Task(name, arg))` finishes after every
-task made with `InOrder` that has the same name and started earlier (two
-`setTimeout(fn, 0)` calls, answers on one socket, or a publication queue like
-`examples/sonner`), and `WhenQuiescent(task)` finishes only when React has
-nothing left to do, for work that in practice never overtakes React. Both
-wrappers can be combined in either order.
-[examples/Socket.tla](examples/Socket.tla) shows what order rules out.
+Tasks finish in any order, also between a commit and its passive effects.
+Timers keep their own order (see [Timers](#timers)). Two wrappers restrict the
+order further: `InOrder(Task(name, arg))` finishes after every task made with
+`InOrder` that has the same name and started earlier (two `setTimeout(fn, 0)`
+calls, answers on one socket, or a publication queue like `examples/sonner`),
+and `WhenQuiescent(task)` finishes only when React has nothing left to do, for
+work that in practice never overtakes React. Both wrappers can be combined in
+either order. [examples/Socket.tla](examples/Socket.tla) shows what order rules
+out.
 
 A `setTimeout(fn, 0)` made in a layout effect of a default-priority commit can
 run before that commit's passive effects (and does on React 19.3.1, and on
-18.3.1 when the commit takes over 5 ms), so a task does not wait by default.
-`requestAnimationFrame` ordering relative to timed delays depends on frame rate
-and is left to first-class time (#116).
+18.3.1 when the commit takes over 5 ms), so a `Timer` does not wait by default.
+`requestAnimationFrame` has no operator of its own: `Timer(name, arg, 1)` runs
+after every timer of delay 0 and after React is done, which is the usual case.
 
 ### Work started before the first render
 
@@ -649,6 +687,7 @@ component that remounts or refetches for ever needs
 * `flushSync` in a handler or a task: the synchronous render, its effects, and
   the rest of the handler after it.
 * `queueMicrotask`: `Microtask`.
+* Timers: `Timer`, the order they run in, late ones, `clearTimeout` and a clock.
 * Task ordering: `InOrder(task)` keeps tasks of one name in creation order;
   `WhenQuiescent(task)` waits until React has nothing left to do.
 * `useEffectEvent`: when in a commit an effect event starts to read the new

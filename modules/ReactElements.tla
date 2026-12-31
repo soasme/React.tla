@@ -323,6 +323,34 @@ Discrete(result) == [discrete |-> TRUE] @@ result
 \* so it sees the props and state of that render: a JavaScript closure.
 Task(name, arg) == [name |-> name, arg |-> arg, action |-> FALSE, pending |-> ""]
 
+(* setTimeout(fn, delay), as a task: Do gets <<"task", name, arg>> once    *)
+(* delay units of time have passed, and only when no timer that is due      *)
+(* earlier, or as early and started before it, is still in flight. Time     *)
+(* passes (the step Elapse) only while a timer is in flight, React is       *)
+(* Quiescent and no timer is due, so a Timer of delay 0, such as a message *)
+(* on its way, is handled before any time passes. Units are yours: keep    *)
+(* the numbers small. setInterval is a task that starts its Timer again.   *)
+(* clearTimeout is Cancel or CancelNamed.                                  *)
+Timer(name, arg, delay) == [left |-> delay, slack |-> 0] @@ Task(name, arg)
+\* A timer that can run up to n units late, as in a busy or background tab:
+\* time can pass while it is due.
+Late(timer, n) == [timer EXCEPT !.slack = n]
+IsTimer(task) == "left" \in DOMAIN task
+
+(* RootElement <- WithClock(max, element): the variable clock counts the   *)
+(* units of time passed, Date.now() in Do and in invariants. Time stops at *)
+(* max. WithClock goes around WithTasks and Hydrate. Without it clock      *)
+(* stays 0, and timers that start each other again make a finite model.    *)
+WithClock(max, element) ==
+    [KeyedElement("$clock", NoKey, [max |-> max]) EXCEPT !.children = <<element>>]
+
+\* Also give up this instance's tasks in flight whose name is in `names`,
+\* whatever their arg.
+CancelNamed(result, names) ==
+    ("cancelNames" :>
+        (names \cup IF "cancelNames" \in DOMAIN result THEN result.cancelNames ELSE {}))
+    @@ result
+
 (* queueMicrotask(fn), or promise.then(fn) of a promise already resolved:  *)
 (* Do gets <<"task", name, arg>>. Microtasks run in the order queued, once *)
 (* React's synchronous work is done, and before any other task, event,     *)
@@ -332,9 +360,9 @@ Task(name, arg) == [name |-> name, arg |-> arg, action |-> FALSE, pending |-> ""
 Microtask(name, arg) == [micro |-> TRUE] @@ Task(name, arg)
 IsMicrotask(task) == "micro" \in DOMAIN task
 
-(* A Task that finishes only when React is Quiescent: it never comes       *)
-(* between two of React's own steps. Without it, a task can run before the *)
-(* passive effects of a commit, as a setTimeout(fn, 0) can in a browser.   *)
+(* A Task or Timer that finishes only when React is Quiescent: it never    *)
+(* comes between two of React's own steps. Without it, a timer that is due *)
+(* can run before the passive effects of a commit, as in a browser.        *)
 WhenQuiescent(task) == [idle |-> TRUE] @@ task
 
 (* Tasks made with InOrder that have one name finish in the order they were *)

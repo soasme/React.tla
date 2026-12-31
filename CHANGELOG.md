@@ -25,6 +25,12 @@
 - `WhenQuiescent(task)` finishes only when React has nothing left to do, and
   `InOrder(task)` keeps the tasks of one name in order. A model that defines
   its own `WhenQuiescent` or `InOrder` has to rename it.
+- Time: `Timer(name, arg, delay)` is a task that finishes when it is due, in
+  due order, and `Late` lets it slip. The new step `Elapse` passes time, and
+  `WithClock` counts it in the variable `clock`. A model that defines its own
+  `Timer`, `Late`, `IsTimer`, `Elapse`, `WithClock` or `clock` has to rename
+  it, and a model with its own `Next` needs `Elapse` to use timers.
+- `CancelNamed` gives up an instance's tasks by name, whatever their `arg`.
 
 ## 0.4.0
 
