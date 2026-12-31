@@ -109,6 +109,24 @@
       "result": "safety failure"
     },
     {
+      "spec": "tests/models/Timers.tla"
+    },
+    {
+      "spec": "tests/models/Timers.tla",
+      "config": "tests/models/TimersLate.cfg",
+      "result": "safety failure"
+    },
+    {
+      "spec": "tests/models/Interval.tla"
+    },
+    {
+      "spec": "examples/AutoSave.tla",
+      "result": "safety failure"
+    },
+    {
+      "spec": "examples/AutoSaveFixed.tla"
+    },
+    {
       "spec": "tests/models/EnvResult.tla",
       "result": "safety failure"
     },

@@ -1,0 +1,32 @@
+{
+  "about": "Timers run in the order they are due, and those of one delay in the order they were set; one set by another timer comes in its turn; clearTimeout in a timer and in an effect cleanup stops one.",
+  "root": "App",
+  "components": {
+    "App": {
+      "state": {"n": 1, "q": 0, "saved": 0},
+      "events": [
+        ["go", [["timer", "late", 3], ["timer", "a", 1], ["timer", "c", 1], ["timer", "x", 4], ["timer", "y", 0], ["timer", "z", 0]]],
+        ["type", [["add", "q", 1], ["timer", "again", 1]]]
+      ],
+      "tasks": [
+        ["y", [["flush", [["add", "n", 1]], []]]],
+        ["z", [["flush", [["mul", "n", 3]], []]]],
+        ["a", [["timer", "d", 1], ["flush", [["add", "n", 2]], []]]],
+        ["c", [["flush", [["mul", "n", 5]], []]]],
+        ["d", [["flush", [["add", "n", 4]], []]]],
+        ["late", [["cleartimer", "x"], ["flush", [["mul", "n", 2]], []]]],
+        ["x", [["set", "n", 0]]],
+        ["again", [["add", "q", 1]]],
+        ["save", [["add", "saved", 1]]]
+      ],
+      "effects": [
+        {"id": "show", "kind": "layout", "deps": ["n"]},
+        {"id": "debounce", "kind": "passive", "deps": ["q"], "setup": [["timer", "save", 2]], "cleanup": [["cleartimer", "save"]]}
+      ]
+    }
+  },
+  "steps": [
+    {"event": ["App", "", "go"]},
+    {"event": ["App", "", "type"]}
+  ]
+}

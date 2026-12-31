@@ -54,7 +54,7 @@ SetF(w, n, f) == [w EXCEPT !.f[n] = f]
 Done(w) == [w |-> w, tasks |-> <<>>, cancel |-> {}]
 Out(r, ups) == Cancel(Result(r.w, ups, r.tasks), r.cancel)
 
-Timer(name, n, id) == Task(name, <<n, id>>)
+Later(name, n, id) == Task(name, <<n, id>>)
 
 \* unsubscribe(): listeners[key].splice(listeners[key].indexOf(listener), 1)   (cacheSubscribe.ts:17-18)
 \* indexOf is -1 when the listener is not there, and splice(-1, 1) removes the LAST one.
@@ -83,9 +83,9 @@ Run(w, n) ==
         t1 == w.tid + 1
         t2 == w.tid + 2
         \* onBefore of the plugins, in useRequest.ts:46-55 order
-        clr == (IF UseLoadingDelay /\ f.dT # 0 THEN {Timer("delay", n, f.dT)} ELSE {})   \* loadingDelay:19 cancelTimeout
-               \cup (IF UsePolling /\ f.pT # 0 THEN {Timer("poll", n, f.pT)} ELSE {})     \* polling:34 stopPolling
-               \cup (IF UseRetry /\ f.rT # 0 THEN {Timer("retry", n, f.rT)} ELSE {})      \* retry:21-23
+        clr == (IF UseLoadingDelay /\ f.dT # 0 THEN {Later("delay", n, f.dT)} ELSE {})   \* loadingDelay:19 cancelTimeout
+               \cup (IF UsePolling /\ f.pT # 0 THEN {Later("poll", n, f.pT)} ELSE {})     \* polling:34 stopPolling
+               \cup (IF UseRetry /\ f.rT # 0 THEN {Later("retry", n, f.rT)} ELSE {})      \* retry:21-23
         f1 == [f EXCEPT !.count = IF stop /\ FixStop THEN f.count ELSE cc,
                         !.rc = IF UseRetry /\ ~f.trig THEN 0 ELSE f.rc,                  \* retry:16-18
                         !.trig = IF UseRetry THEN FALSE ELSE f.trig]
@@ -98,12 +98,12 @@ Run(w, n) ==
                             !.err = IF hit THEN FALSE ELSE f.err,
                             !.halt = FALSE]
            wt == [SetF(w, n, f2) EXCEPT !.tid = w.tid + 2]
-           ld == IF armLD THEN <<Timer("delay", n, t1)>> ELSE <<>>
+           ld == IF armLD THEN <<Later("delay", n, t1)>> ELSE <<>>
        IN IF fresh
           THEN IF FixReturn
                THEN \* the fix: onFinally runs, the delay timer is cleared and polling schedules the next run
                     [w |-> SetF(wt, n, [f2 EXCEPT !.dT = f.dT, !.pT = IF UsePolling THEN t2 ELSE f.pT]),
-                     tasks |-> IF UsePolling THEN <<Timer("poll", n, t2)>> ELSE <<>>,
+                     tasks |-> IF UsePolling THEN <<Later("poll", n, t2)>> ELSE <<>>,
                      cancel |-> clr]
                ELSE [w |-> wt, tasks |-> ld, cancel |-> clr]            \* Fetch.ts:67-70 returnNow: no onFinally
           ELSE [w |-> wt,
@@ -127,9 +127,9 @@ Ok(w, n, cc, v) ==
               ELSE w1
     IN IF cc # f.count THEN Done(w)                                         \* Fetch.ts:84-86 CancelledError
        ELSE [w |-> w2,
-             tasks |-> IF UsePolling THEN <<Timer("poll", n, t1)>> ELSE <<>>,
+             tasks |-> IF UsePolling THEN <<Later("poll", n, t1)>> ELSE <<>>,
              cancel |-> {Task("fail", <<n, cc, v>>)} \cup
-                        (IF UseLoadingDelay /\ f.dT # 0 THEN {Timer("delay", n, f.dT)} ELSE {})]   \* loadingDelay:37 onFinally
+                        (IF UseLoadingDelay /\ f.dT # 0 THEN {Later("delay", n, f.dT)} ELSE {})]   \* loadingDelay:37 onFinally
 
 Fail(w, n, cc, v) ==
     LET f == w.f[n]
@@ -143,10 +143,10 @@ Fail(w, n, cc, v) ==
                         !.pT = IF UsePolling THEN t2 ELSE f.pT]
     IN IF cc # f.count THEN Done(w)                                        \* Fetch.ts:107-109
        ELSE [w |-> [SetF(w, n, f1) EXCEPT !.tid = w.tid + 2],
-             tasks |-> (IF retry THEN <<Timer("retry", n, t1)>> ELSE <<>>) \o     \* retry:33-36 setTimeout(refresh)
-                       (IF UsePolling THEN <<Timer("poll", n, t2)>> ELSE <<>>),   \* polling:48 in onFinally
+             tasks |-> (IF retry THEN <<Later("retry", n, t1)>> ELSE <<>>) \o     \* retry:33-36 setTimeout(refresh)
+                       (IF UsePolling THEN <<Later("poll", n, t2)>> ELSE <<>>),   \* polling:48 in onFinally
              cancel |-> {Task("ok", <<n, cc, v>>)} \cup
-                        (IF UseLoadingDelay /\ f.dT # 0 THEN {Timer("delay", n, f.dT)} ELSE {})]
+                        (IF UseLoadingDelay /\ f.dT # 0 THEN {Later("delay", n, f.dT)} ELSE {})]
 
 \* Fetch.cancel, Fetch.ts:142-149. The unmount runs it too (useRequestImplement.ts:58-60).
 CancelOp(w, n) ==
@@ -154,9 +154,9 @@ CancelOp(w, n) ==
         f1 == [f EXCEPT !.count = @ + 1, !.loading = FALSE,
                         !.rc = IF UseRetry THEN 0 ELSE f.rc]               \* retry:42
     IN [w |-> SetF(w, n, f1), tasks |-> <<>>,
-        cancel |-> (IF UseLoadingDelay /\ f.dT # 0 THEN {Timer("delay", n, f.dT)} ELSE {})   \* loadingDelay:40
-                   \cup (IF UsePolling /\ f.pT # 0 THEN {Timer("poll", n, f.pT)} ELSE {})     \* polling:63
-                   \cup (IF UseRetry /\ f.rT # 0 THEN {Timer("retry", n, f.rT)} ELSE {})]     \* retry:43-45
+        cancel |-> (IF UseLoadingDelay /\ f.dT # 0 THEN {Later("delay", n, f.dT)} ELSE {})   \* loadingDelay:40
+                   \cup (IF UsePolling /\ f.pT # 0 THEN {Later("poll", n, f.pT)} ELSE {})     \* polling:63
+                   \cup (IF UseRetry /\ f.rT # 0 THEN {Later("retry", n, f.rT)} ELSE {})]     \* retry:43-45
 
 \* Fetch.mutate, Fetch.ts:161-167.
 MutateOp(w, n, v) ==
