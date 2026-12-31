@@ -278,6 +278,7 @@ returns one of these:
 | `DispatchAction(ctx.self, name, "isPending", arg)` | the dispatch of `useActionState`; React 19 |
 | `Task(name, arg)` | a fetch or timer that finishes later, in any order |
 | `Microtask(name, arg)` | `queueMicrotask`: see [Microtasks](#microtasks) |
+| `InOrder(task)`, `WhenQuiescent(task)` | see [The order of tasks](#the-order-of-tasks) |
 | `SetRef(ctx.self, name, value)` | `ref.current = value`, listed with the updates |
 | `Listen(ctx.self, name)`, `Unlisten(ctx.self, name)` | `addEventListener` and `removeEventListener`, listed with the updates |
 | `DispatchEvent(name)` | `window.dispatchEvent`, listed with the updates; see [Events of the world](#events-of-the-world) |
@@ -481,6 +482,23 @@ already-scheduled default render that React's scheduler may run right after
 passive effects before a microtask queued during them. Updates made
 in a microtask have the default priority, as a task's do.
 
+### The order of tasks
+
+Tasks finish in any order, also between a commit and its passive effects. Two
+wrappers restrict the order: `InOrder(Task(name, arg))` finishes after every
+task made with `InOrder` that has the same name and started earlier (two
+`setTimeout(fn, 0)` calls, answers on one socket, or a publication queue like
+`examples/sonner`), and `WhenQuiescent(task)` finishes only when React has
+nothing left to do, for work that in practice never overtakes React. Both
+wrappers can be combined in either order.
+[examples/Socket.tla](examples/Socket.tla) shows what order rules out.
+
+A `setTimeout(fn, 0)` made in a layout effect of a default-priority commit can
+run before that commit's passive effects (and does on React 19.3.1, and on
+18.3.1 when the commit takes over 5 ms), so a task does not wait by default.
+`requestAnimationFrame` ordering relative to timed delays depends on frame rate
+and is left to first-class time (#116).
+
 ### Work started before the first render
 
 Code that runs when a module is loaded can start work before anything renders,
@@ -623,6 +641,8 @@ component that remounts or refetches for ever needs
 * `flushSync` in a handler or a task: the synchronous render, its effects, and
   the rest of the handler after it.
 * `queueMicrotask`: `Microtask`.
+* Task ordering: `InOrder(task)` keeps tasks of one name in creation order;
+  `WhenQuiescent(task)` waits until React has nothing left to do.
 * `useEffectEvent`: when in a commit an effect event starts to read the new
   render.
 * `useInsertionEffect`: its order against layout effects and refs, and that

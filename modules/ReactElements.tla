@@ -326,6 +326,16 @@ Task(name, arg) == [name |-> name, arg |-> arg, action |-> FALSE, pending |-> ""
 Microtask(name, arg) == [micro |-> TRUE] @@ Task(name, arg)
 IsMicrotask(task) == "micro" \in DOMAIN task
 
+(* A Task that finishes only when React is Quiescent: it never comes       *)
+(* between two of React's own steps. Without it, a task can run before the *)
+(* passive effects of a commit, as a setTimeout(fn, 0) can in a browser.   *)
+WhenQuiescent(task) == [idle |-> TRUE] @@ task
+
+(* Tasks made with InOrder that have one name finish in the order they were *)
+(* started: two setTimeout(fn, 0) calls, the answers on one socket, the     *)
+(* entries of a queue.                                                      *)
+InOrder(task) == [fifo |-> TRUE] @@ task
+
 (* What an async startTransition callback does after its await, as a task.  *)
 (* List it beside the updates of StartTransition. While one is in flight,   *)
 (* React 19 holds every transition back. Updates made when it finishes are  *)

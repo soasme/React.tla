@@ -431,10 +431,31 @@ SubmitForm(path) ==
           /\ eventListeners' = s.eventListeners
     /\ UNCHANGED <<gens, passive, flushNow, blocked, status, log, resume>>
 
+\* React has nothing left to do by itself.
+Quiescent ==
+    /\ status # "new"
+    /\ passive = <<>>
+    /\ resume = <<>>
+    /\ Microtasks = {}
+    /\ status = "mounted" =>
+          /\ ~PendingLane(tree, "sync")
+          /\ ~PendingLane(tree, "default")
+          /\ TransitionReady => blocked
+          /\ ~CanRetry
+          /\ ~HiddenReady
+
+\* See InOrder and WhenQuiescent.
+LOCAL Ready(n) ==
+    /\ "fifo" \in DOMAIN tasks[n] =>
+          \A m \in 1..(n - 1) :
+              "fifo" \in DOMAIN tasks[m] => tasks[m].name # tasks[n].name
+    /\ "idle" \in DOMAIN tasks[n] => Quiescent
+
 \* The n-th task finishes.
 FinishTask(n) ==
     /\ ~Busy
     /\ n \in DOMAIN tasks
+    /\ Ready(n)
     /\ Finish(n)
 
 \* The world changes by itself: `result` is one of those Env offers.
@@ -501,19 +522,6 @@ Spec == Init /\ [][Next]_vars /\ WF_vars(Internal)
 
 ----------------------------------------------------------------------------
 (* For properties *)
-
-\* React has nothing left to do by itself.
-Quiescent ==
-    /\ status # "new"
-    /\ passive = <<>>
-    /\ resume = <<>>
-    /\ Microtasks = {}
-    /\ status = "mounted" =>
-          /\ ~PendingLane(tree, "sync")
-          /\ ~PendingLane(tree, "default")
-          /\ TransitionReady => blocked
-          /\ ~CanRetry
-          /\ ~HiddenReady
 
 \* Every mount and every task in flight makes a new state, so a component that
 \* remounts or refetches forever needs this as a CONSTRAINT.
