@@ -132,7 +132,7 @@ View(type, props, state, w) ==
                                  \cup (IF CanUnmount THEN {"close"} ELSE {}))
     ELSE \* Presence: children is the element, so it renders it only while isPresent (presence.tsx:15-21)
          Output(<<IF state.st \in {"mounted", "unmountSuspended"}
-                  THEN [Host(RefCallback("ref", <<>>), <<>>) EXCEPT !.key = ToString(props.k)]
+                  THEN KeyedHost(ToString(props.k), RefCallback("ref", <<>>), <<>>)
                   ELSE Hole>>,
                 \* The page sets data-state, and the DOM changes before any effect of this commit.
                 <<EveryRender(LayoutEffect("dom", <<>>)),

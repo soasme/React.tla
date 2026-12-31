@@ -1,0 +1,161 @@
+{
+  "about": "A host element with a new key is a new node: the ref callback of the old one is detached and that of the new one attached, also when it is the same function. A keyed one that moves keeps its node.",
+  "root": "App",
+  "components": {
+    "App": {
+      "state": {
+        "k": 0,
+        "order": 0
+      },
+      "callbacks": {
+        "node": {
+          "deps": []
+        },
+        "moved": {
+          "deps": [],
+          "returns": true
+        },
+        "inner": {}
+      },
+      "effects": [
+        {
+          "id": "l",
+          "kind": "layout",
+          "deps": [
+            "k"
+          ]
+        },
+        {
+          "id": "p",
+          "kind": "passive",
+          "deps": [
+            "k"
+          ]
+        }
+      ],
+      "events": [
+        [
+          "rekey",
+          [
+            [
+              "add",
+              "k",
+              1
+            ]
+          ]
+        ],
+        [
+          "flip",
+          [
+            [
+              "set",
+              "order",
+              1
+            ]
+          ]
+        ]
+      ],
+      "by": "order",
+      "children": [
+        {
+          "host": "node",
+          "hostKey": "k",
+          "children": [
+            {
+              "type": "Kid"
+            }
+          ]
+        },
+        {
+          "host": "moved",
+          "key": "a"
+        },
+        {
+          "host": "inner",
+          "key": "b"
+        }
+      ],
+      "alt": [
+        {
+          "host": "node",
+          "hostKey": "k",
+          "children": [
+            {
+              "type": "Kid"
+            }
+          ]
+        },
+        {
+          "host": "inner",
+          "key": "b"
+        },
+        {
+          "host": "moved",
+          "key": "a"
+        }
+      ]
+    },
+    "Kid": {
+      "state": {
+        "n": 0
+      },
+      "events": [
+        [
+          "inc",
+          [
+            [
+              "add",
+              "n",
+              1
+            ]
+          ]
+        ]
+      ],
+      "effects": [
+        {
+          "id": "l",
+          "kind": "layout",
+          "deps": []
+        },
+        {
+          "id": "p",
+          "kind": "passive",
+          "deps": []
+        }
+      ]
+    }
+  },
+  "steps": [
+    {
+      "event": [
+        "Kid",
+        "",
+        "inc"
+      ]
+    },
+    {
+      "event": [
+        "App",
+        "",
+        "rekey"
+      ]
+    },
+    {
+      "event": [
+        "App",
+        "",
+        "flip"
+      ]
+    },
+    {
+      "event": [
+        "App",
+        "",
+        "rekey"
+      ]
+    },
+    {
+      "unmount": true
+    }
+  ]
+}
