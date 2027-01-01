@@ -14,7 +14,7 @@ them for anything this page only names.
 | `ReactMajor`, `StrictMode`, `Trace` | `18` or `19`, `TRUE`/`FALSE`, `TRUE` to record `log` |
 | `RootElement` | `Element(type, props)`, or `Hydrate(serverWorld, element)`; `WithTasks(tasks, ..)`, `WithClock(max, ..)` or `EventsWhenQuiescent(..)` around it in any order |
 | `InitialWorld` | everything outside React |
-| `Render(type, props, state, world)` | `Output(children, effects, events)`, `Suspend`, `SuspendOn(name, arg)` or `Throw` |
+| `Render(type, props, state, world)` | `Output(children, effects, events)`, `WithEvents(output, fn)`, `Suspend`, `SuspendOn(name, arg)` or `Throw` |
 | `InitState(type, props)` | a record, a field for each state hook |
 | `Do(type, action, ctx, world)` | effects, cleanups, handlers, finished tasks |
 | `Apply(fn, value, arg)` | updaters, reducers, memos, snapshots; `NoUpdaters` if none |
@@ -35,7 +35,7 @@ always current.
 | `useEffect`, `useLayoutEffect` | `PassiveEffect(id, deps)`, `LayoutEffect(id, deps)`, `EveryRender(effect)` |
 | `useInsertionEffect` | `InsertionEffect(id, deps)`, among the effects; its `Do` can only `SetRef` |
 | `useEffectEvent`, React 19.2 | `UseEffectEvent` among the effects; its body, where `Do` calls it, reads `EffectEventCtx(ctx).props` and `.state` |
-| an event handler | a name in `events`; `<<"event", name>>` |
+| an event handler | a name in `events`, or `WithEvents(output, fn)` when offered by the current `world`; `<<"event", name>>` |
 | `flushSync(fn)`, in a handler or a task | `FlushSync(result of fn, then)`; the rest of the handler runs on `<<"flushed", then>>` |
 | `await`, `.then` | `Task(name, arg)`; the rest runs on `<<"task", name, arg>>` |
 | `setTimeout`, `setInterval` | `Timer(name, arg, delay)`, run in the order due; `Late(timer, n)` for a background tab. The rest runs on `<<"task", name, arg>>` |
@@ -82,6 +82,7 @@ render's closures.
 `Quiescent` (React has nothing left to do), `tasks` (work in flight), `world`,
 `log`, `Instances(type)`, `StateOf(p)`, `PropsOf(p)`,
 `RefOf(p, name, initial)` (the ref as `ReadRef` would give it now),
+`EventsOf(p)` (the events currently offered by the instance at `p`),
 `Listeners(name)` (attached listeners for `name` in registration order),
 `ListenersOf(p)` (attached listeners for the instance at `p`). State at a step where
 React still has updates to apply is not on screen yet, so guard what the screen

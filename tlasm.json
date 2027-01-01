@@ -786,6 +786,21 @@
     {
       "spec": "examples/ValtioTransition.tla",
       "config": "examples/ValtioTransitionFixed.cfg"
+    },
+    {
+      "spec": "tests/models/WorldEvents.tla"
+    },
+    {
+      "spec": "tests/models/WorldEvents.tla",
+      "config": "tests/models/WorldEvents18.cfg"
+    },
+    {
+      "spec": "examples/DropzoneDrag.tla",
+      "result": "safety failure"
+    },
+    {
+      "spec": "examples/DropzoneDrag.tla",
+      "config": "examples/DropzoneDragFixed.cfg"
     }
   ]
 }

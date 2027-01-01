@@ -99,6 +99,11 @@
   FALSE`). `DoRender` now runs that consistency check before committing a
   transition render even when `world` did not change mid-render (#70). A model
   that defines its own `WithRefs` has to rename it.
+- `WithEvents(output, fn)` lets a component offer events computed from
+  `Apply(fn, world, ctx)` against the current `world` and live `ctx` (including
+  `refs`) without waiting for a render, and `EventsOf(p)` returns the events
+  currently offered by the visible instance at `p` (#91). A model that defines
+  its own `WithEvents` or `EventsOf` has to rename it.
 
 ## 0.4.0
 

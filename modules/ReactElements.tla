@@ -73,6 +73,12 @@ Output(children, effects, events) ==
     [suspend |-> FALSE, error |-> FALSE, children |-> children,
      effects |-> effects, events |-> events]
 
+\* Output whose offered events also depend on the current world without
+\* waiting for a render. When events are enumerated, React offers
+\* events \cup Apply(fn, world, ctx), where ctx has self, parent, root, props,
+\* state, live refs (for ReadRef), and context for a class using WithContext.
+WithEvents(output, fn) == ("eventFn" :> fn) @@ output
+
 \* The component reads something that is not ready (use(), React.lazy).
 Suspend == [suspend |-> TRUE, error |-> FALSE, children |-> <<>>,
             effects |-> <<>>, events |-> {}]
