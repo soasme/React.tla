@@ -532,11 +532,11 @@ to include `Elapse`, or its timers with a delay never run.
 Tasks finish in any order, also between a commit and its passive effects.
 Timers keep their own order (see [Timers](#timers)). Two wrappers restrict the
 order further: `InOrder(Task(name, arg))` finishes after every task made with
-`InOrder` that has the same name and started earlier (two `setTimeout(fn, 0)`
-calls, answers on one socket, or a publication queue like `examples/sonner`;
-`Timer`s still fire by due time first, then set order, also across same-name
-`Task`s), and `WhenQuiescent(task)` finishes only when React has nothing left
-to do, for
+`InOrder` that has the same name and started earlier (answers on one socket, or
+a publication queue like `examples/sonner`). `Timer`s keep their own order (due
+time, then set order) independent of non-timer `Task`s, so neither blocks the
+other, as in a browser. `WhenQuiescent(task)` finishes only when React has
+nothing left to do, for
 work that in practice never overtakes React. Both wrappers can be combined in
 either order. [examples/Socket.tla](examples/Socket.tla) shows what order rules
 out.

@@ -366,9 +366,8 @@ IsMicrotask(task) == "micro" \in DOMAIN task
 WhenQuiescent(task) == [idle |-> TRUE] @@ task
 
 (* Tasks made with InOrder that have one name finish in the order they were *)
-(* started: two setTimeout(fn, 0) calls, the answers on one socket, the     *)
-(* entries of a queue. Timers still fire by due time, then set order, also  *)
-(* across same-name Tasks.                                                  *)
+(* started: the answers on one socket, the entries of a queue. Timers keep  *)
+(* their own order (due time, then set order) and neither blocks the other. *)
 InOrder(task) == [fifo |-> TRUE] @@ task
 
 (* What an async startTransition callback does after its await, as a task.  *)

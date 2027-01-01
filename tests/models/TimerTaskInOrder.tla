@@ -1,14 +1,15 @@
 -------------------------- MODULE TimerTaskInOrder --------------------------
 (***************************************************************************)
 (* Under InOrder with one name, Timer(2), Task, Timer(0), Task must not    *)
-(* deadlock: Timer(0) fires when due even across the intervening Task, and *)
-(* the non-timer Tasks wait for earlier same-name timers and tasks (#162). *)
+(* deadlock: Timers fire by due time then set order (Timer(0), Timer(2)),  *)
+(* and non-timer Tasks keep set order (2, 4), independent of Timers        *)
+(* (#162, #164).                                                           *)
 (***************************************************************************)
 EXTENDS React
 
 App == Element("App", NoProps)
 Root == WithClock(4, App)
-World == [fired |-> <<>>]
+World == [timers |-> <<>>, plain |-> <<>>]
 
 View(type, props, state, w) ==
     Output(<<>>, <<PassiveEffect("start", <<>>)>>, {})
@@ -22,18 +23,25 @@ Start == <<InOrder(Timer("x", 1, 2)),
 
 Act(type, action, ctx, w) ==
     CASE action = <<"setup", "start">> -> Result(w, <<>>, Start)
+      [] action[1] = "task" /\ action[3] \in {1, 3} ->
+           Nothing([w EXCEPT !.timers = Append(@, <<action[3], clock>>)])
       [] action[1] = "task" ->
-           Nothing([w EXCEPT !.fired = Append(@, <<action[3], clock>>)])
+           Nothing([w EXCEPT !.plain = Append(@, action[3])])
 
-Expected == <<<<3, 0>>, <<1, 2>>, <<2, 2>>, <<4, 2>>>>
+ExpectedTimers == <<<<3, 0>>, <<1, 2>>>>
+ExpectedPlain == <<2, 4>>
 
 Done == Quiescent /\ tasks = <<>> /\ UNCHANGED vars
 Run == Init /\ [][Next \/ Done]_vars
 
 TimersAndTasksOrdered ==
-    /\ Len(world.fired) <= Len(Expected)
-    /\ \A i \in DOMAIN world.fired : world.fired[i] = Expected[i]
+    /\ Len(world.timers) <= Len(ExpectedTimers)
+    /\ \A i \in DOMAIN world.timers : world.timers[i] = ExpectedTimers[i]
+    /\ Len(world.plain) <= Len(ExpectedPlain)
+    /\ \A i \in DOMAIN world.plain : world.plain[i] = ExpectedPlain[i]
 
 AllFiredAtRest ==
-    (Quiescent /\ tasks = <<>>) => world.fired = Expected
+    (Quiescent /\ tasks = <<>>) =>
+        /\ world.timers = ExpectedTimers
+        /\ world.plain = ExpectedPlain
 =============================================================================
