@@ -259,7 +259,11 @@ Extend `React` and give a value to each constant in the `.cfg` file.
 
 `Do` gets an `action` that is `<<"setup", id>>`, `<<"cleanup", id>>`,
 `<<"event", name>>` or `<<"task", name, arg>>`, and the `ctx` of the render
-that made the closure, with `ctx.self`, `ctx.props` and `ctx.state`. So a
+that made the closure, with `ctx.self`, `ctx.parent`, `ctx.root`, `ctx.props`
+and `ctx.state` (`ctx.parent` names the nearest enclosing user component, or
+`NoInstance` at the root, and `ctx.root` names the outermost one, including
+during the first commit's layout effects:
+[example](examples/ViewportRegister.tla)). So a
 handler or a task sees old state exactly when your JavaScript would. `Do`
 returns one of these:
 

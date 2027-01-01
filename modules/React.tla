@@ -143,6 +143,7 @@ LOCAL Commit(walk, lanes, base) ==
             IF ~walk.mismatch THEN <<>>
             ELSE <<[run |-> "recoverable", type |-> new[RootPath].type,
                     ctx |-> [self |-> [path |-> RootPath, gen |-> new[RootPath].gen],
+                             parent |-> new[RootPath].parent, root |-> new[RootPath].root,
                              props |-> new[RootPath].el.props,
                              state |-> new[RootPath].state]]>>
         passives == ops("passive") \o Committer!Setups(new, RootPath, "passive")
@@ -411,7 +412,8 @@ Internal ==
 (* instance, so its tasks belong to the world.                             *)
 LOCAL Outsider == "$world"
 LOCAL OutsideCtx ==
-    [self |-> [path |-> <<>>, gen |-> 0], props |-> NoProps, state |-> NoProps]
+    [self |-> NoInstance, parent |-> NoInstance, root |-> NoInstance,
+     props |-> NoProps, state |-> NoProps]
 
 \* The state after an Env result: its world, updates, tasks and refs.
 LOCAL Outside(result) ==
@@ -505,6 +507,7 @@ Dispatch(path, event) ==
     /\ event \in tree[path].events
     /\ LET node == tree[path]
            base == [self |-> [path |-> path, gen |-> node.gen],
+                    parent |-> node.parent, root |-> node.root,
                     props |-> node.el.props, state |-> node.state]
            ctx == IF "$context" \in DOMAIN node.deps
                   THEN Put(base, "context", node.deps["$context"])

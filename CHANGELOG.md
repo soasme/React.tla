@@ -88,6 +88,10 @@
   mid-transition `Tear`, and composes with `WithClock`, `WithTasks` and
   `Hydrate` in any order (#87). A model that defines its own
   `EventsWhenQuiescent` has to rename it.
+- `ctx.parent` and `ctx.root` name the nearest enclosing user component (or
+  `NoInstance` at the root) and the outermost user component in `Do`, including
+  during the first commit's layout effects and ref callbacks when `Instances`
+  is still empty (#113).
 
 ## 0.4.0
 
