@@ -251,7 +251,7 @@ Extend `React` and give a value to each constant in the `.cfg` file.
 | `Trace` | `TRUE` records renders and effects in `log`; `FALSE` checks fewer states |
 | `RootElement` | what `root.render()` gets: `Element(type, props)`, with `Hydrate`, `WithTasks`, `WithClock` or `EventsWhenQuiescent` around it |
 | `InitialWorld` | everything outside React: a server, a store |
-| `Render(type, props, state, world)` | `Output(children, effects, events)`, `Suspend` or `SuspendOn(name, arg)` |
+| `Render(type, props, state, world)` | `Output(children, effects, events)` (or `WithEvents(output, fn)`), `Suspend` or `SuspendOn(name, arg)` |
 | `InitState(type, props)` | a record with one field for each `useState` and `useReducer`, with `WithHooks` for the other hooks |
 | `Do(type, action, ctx, world)` | what an effect, cleanup, handler or finished task does |
 | `Apply(fn, value, arg)` | your functional updaters, reducers, memos and snapshots; `NoUpdaters` if none |
@@ -777,6 +777,10 @@ component that remounts or refetches for ever needs
   offers handler events, form submits and `Env` steps only when React is
   `Quiescent` and disables mid-transition `Tear`
   ([example](examples/ControlledPick.tla)).
+* World-driven events: `WithEvents(output, fn)` offers
+  `events \cup Apply(fn, world, ctx)` evaluated against the current `world` and
+  live `ctx` (including `refs`) without waiting for a render; invariants can
+  read `EventsOf(p)` ([example](examples/DropzoneDrag.tla)).
 * Tasks with outcomes: `Settles(name, arg)` and `WithOutcomes(task, outcomes)`
   let one task finish with `"ok"`, `"error"`, or any outcome in a set.
 * Shared promises: `Shared(task)` remembers a settled outcome so later callers

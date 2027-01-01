@@ -502,20 +502,34 @@ Quiescent ==
 
 LOCAL EventReady == ~Busy /\ (QuietEvents => Quiescent)
 
+LOCAL NodeCtx(path) ==
+    LET node == tree[path]
+        base == [self |-> [path |-> path, gen |-> node.gen],
+                 parent |-> node.parent, root |-> node.root,
+                 props |-> node.el.props, state |-> node.state]
+    IN IF "$context" \in DOMAIN node.deps
+       THEN Put(base, "context", node.deps["$context"])
+       ELSE base
+
+LOCAL LiveCtx(path) ==
+    NodeCtx(path) @@ [refs |-> Committer!RefsOf(refs, [path |-> path, gen |-> tree[path].gen])]
+
+\* The events currently offered by the visible instance at `p`.
+EventsOf(p) ==
+    IF p \notin DOMAIN tree \/ tree[p].hidden THEN {}
+    ELSE LET node == tree[p]
+         IN IF node.eventFn = <<>> THEN node.events
+            ELSE node.events \cup Apply(node.eventFn[1], world, LiveCtx(p))
+
 \* The handler `event` of the instance at `path`: a discrete event.
 Dispatch(path, event) ==
     /\ status = "mounted"
     /\ EventReady
     /\ path \in DOMAIN tree
     /\ ~tree[path].hidden
-    /\ event \in tree[path].events
+    /\ event \in EventsOf(path)
     /\ LET node == tree[path]
-           base == [self |-> [path |-> path, gen |-> node.gen],
-                    parent |-> node.parent, root |-> node.root,
-                    props |-> node.el.props, state |-> node.state]
-           ctx == IF "$context" \in DOMAIN node.deps
-                  THEN Put(base, "context", node.deps["$context"])
-                  ELSE base
+           ctx == NodeCtx(path)
            result == Committer!Call(State(tree, world, tasks, log),
                                     node.type, <<"event", event>>, ctx)
        IN Flushed(State(tree, world, tasks, log), result, node.type, ctx, "sync")
@@ -646,7 +660,7 @@ Init ==
 
 Next ==
     \/ Internal
-    \/ \E p \in DOMAIN tree : \E e \in tree[p].events : Dispatch(p, e)
+    \/ EventReady /\ \E p \in DOMAIN tree : \E e \in EventsOf(p) : Dispatch(p, e)
     \/ \E p \in DOMAIN tree : SubmitForm(p)
     \/ \E n \in DOMAIN tasks : FinishTask(n)
     \/ External
