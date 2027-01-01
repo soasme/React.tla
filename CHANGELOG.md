@@ -46,9 +46,13 @@
 - `ListenWith(ctx.self, name, arg)` and `UnlistenWith(ctx.self, name, arg)` let
   one instance hold and remove several listeners for the same event (delivered
   as `<<"event", name, arg>>`), `Listeners(name)` and `ListenersOf(p)` inspect
-  attached listeners in invariants, and `Env` can fire leaked listeners after
-  root unmount. A model that defines its own `ListenWith`, `UnlistenWith`,
-  `Listeners` or `ListenersOf` has to rename it.
+  attached listeners in invariants, and `Env` can act (including firing leaked
+  listeners) after root unmount. A model that defines its own `ListenWith`,
+  `UnlistenWith`, `Listeners` or `ListenersOf` has to rename it.
+- Repeated `Set` updates to the same hook in the same lane now overwrite in
+  place in the pending queue when no later update touches that hook, keeping
+  models with transitions finite when an event fires again before the
+  transition renders (#120).
 
 ## 0.4.0
 
