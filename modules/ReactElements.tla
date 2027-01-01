@@ -381,7 +381,9 @@ Settles(name, arg) == WithOutcomes(Task(name, arg), {"ok", "error"})
 (* A shared promise: when it finishes, its outcome is remembered so later   *)
 (* callers can Await(name, arg) it while pending or after it has settled.   *)
 (* Cancelling a Shared task silences only that caller's continuation so the *)
-(* shared promise still settles for other awaiters.                         *)
+(* shared promise still settles for other awaiters. For a Shared(Timer),    *)
+(* Cancel or CancelNamed is clearTimeout: the timer is dropped and awaiters *)
+(* stay pending.                                                            *)
 Shared(task) == [shared |-> TRUE] @@ task
 IsShared(task) == "shared" \in DOMAIN task
 

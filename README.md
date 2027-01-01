@@ -571,11 +571,14 @@ pending), it runs as a microtask delivering the same action (`<<"task", name,
 arg, outcome>>` if the shared task had outcomes, or `<<"task", name, arg>>`
 otherwise) with the awaiting instance's `ctx`.
 
-Starting a new `Shared` task with the same `(name, arg)` makes `Await` wait for
-the new one and replaces the remembered outcome when it settles. `Cancel` and
-`CancelNamed` on a `Shared` task silence only that caller's continuation while
-keeping the promise in flight for other `Await`ers, including across a
-`StrictMode` cleanup. Models without `Shared` keep `settled` empty.
+Starting a new `Shared` task with the same `(name, arg)` clears any previous
+remembered outcome, makes `Await` wait for the new one, and replaces the
+outcome when it settles. `Cancel` and `CancelNamed` on a `Shared` task silence
+only that caller's continuation while keeping the promise in flight for other
+`Await`ers, including across a `StrictMode` cleanup. For a `Shared(Timer)`,
+`Cancel` and `CancelNamed` are `clearTimeout`: the timer is dropped so it never
+fires and other `Await`ers stay pending. Models without `Shared` keep `settled`
+empty.
 [examples/SharedFetch.tla](examples/SharedFetch.tla) shows deduplicated views
 where a second caller joins the first request through `Await`.
 

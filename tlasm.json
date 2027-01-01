@@ -184,6 +184,22 @@
       "result": "safety failure"
     },
     {
+      "spec": "tests/models/SharedTimerCancel.tla"
+    },
+    {
+      "spec": "tests/models/SharedTimerCancel.tla",
+      "config": "tests/models/SharedTimerCancelReachClear.cfg",
+      "result": "safety failure"
+    },
+    {
+      "spec": "tests/models/SharedTimerCancel.tla",
+      "config": "tests/models/SharedTimerCancelReachFire.cfg",
+      "result": "safety failure"
+    },
+    {
+      "spec": "tests/models/SharedTimerRestartCancel.tla"
+    },
+    {
       "spec": "examples/SharedFetch.tla",
       "result": "safety failure"
     },
