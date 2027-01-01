@@ -110,6 +110,12 @@
   `PerInstance` and `WithRefs` (#101). Copy it into a ref with
   `EveryRender(LayoutEffect(..))` and `SetRef` for `useEventCallback` or
   `useLatest`. A model that defines its own `UseWorld` has to rename it.
+- `ListenOn(self, node, name)`, `UnlistenOn(self, node, name)` and
+  `DispatchEventOn(node, name)` scope custom DOM event listeners and
+  synchronous dispatch to a target `node`, and `ListenersOn(node, name)`
+  returns the attached listeners for `(node, name)` in registration order
+  (#114). A model that defines its own `ListenOn`, `UnlistenOn`,
+  `DispatchEventOn` or `ListenersOn` has to rename it.
 
 ## 0.4.0
 

@@ -529,6 +529,12 @@ ListenWith(self, name, arg) == [arg |-> arg] @@ Listen(self, name)
 UnlistenWith(self, name, arg) == [arg |-> arg] @@ Unlisten(self, name)
 \* `from` is who dispatched: React's code, the world, or a listener of the world's.
 DispatchEvent(name) == [fn |-> "$emit", hook |-> "$listener", name |-> name, from |-> "react"]
+\* Same, scoped to a target `node` (e.g. a DOM node id or ctx.self) for
+\* node.addEventListener / node.removeEventListener / node.dispatchEvent.
+\* Use one kind of `node` per event `name`: TLC cannot compare e.g. ctx.self with a string or integer id.
+ListenOn(self, node, name) == [node |-> node] @@ Listen(self, name)
+UnlistenOn(self, node, name) == [node |-> node] @@ Unlisten(self, name)
+DispatchEventOn(node, name) == [node |-> node] @@ DispatchEvent(name)
 
 ----------------------------------------------------------------------------
 (* Defaults for constants a component does not use: Apply <- NoUpdaters,   *)
