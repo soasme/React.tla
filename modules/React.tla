@@ -504,8 +504,11 @@ Dispatch(path, event) ==
     /\ ~tree[path].hidden
     /\ event \in tree[path].events
     /\ LET node == tree[path]
-           ctx == [self |-> [path |-> path, gen |-> node.gen],
-                   props |-> node.el.props, state |-> node.state]
+           base == [self |-> [path |-> path, gen |-> node.gen],
+                    props |-> node.el.props, state |-> node.state]
+           ctx == IF "$context" \in DOMAIN node.deps
+                  THEN Put(base, "context", node.deps["$context"])
+                  ELSE base
            result == Committer!Call(State(tree, world, tasks, log),
                                     node.type, <<"event", event>>, ctx)
        IN Flushed(State(tree, world, tasks, log), result, node.type, ctx, "sync")

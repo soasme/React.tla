@@ -723,6 +723,21 @@
       "config": "examples/TransitionCallbackFixed.cfg"
     },
     {
+      "spec": "tests/models/ClassContextType.tla"
+    },
+    {
+      "spec": "tests/models/ClassContextType.tla",
+      "config": "tests/models/ClassContextType18.cfg"
+    },
+    {
+      "spec": "examples/GroupContext.tla",
+      "result": "safety failure"
+    },
+    {
+      "spec": "examples/GroupContext.tla",
+      "config": "examples/GroupContextFixed.cfg"
+    },
+    {
       "spec": "tests/models/EventsWhenQuiescent.tla"
     },
     {

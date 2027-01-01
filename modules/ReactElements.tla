@@ -275,6 +275,7 @@ UseSelf(name) == [kind |-> "self", name |-> name]
 (* the names of the methods the class defines, out of                       *)
 (* "getDerivedStateFromProps", "shouldComponentUpdate",                     *)
 (* "componentDidMount", "componentDidUpdate" and "componentWillUnmount".    *)
+(* Wrap it in WithContext(.., context, default) for static contextType.     *)
 (* this.setState is Set and Update, one for each field; WithCallback(u, id) *)
 (* attaches a callback delivered to Do as <<"setStateCallback", id>> in     *)
 (* the commit that applies that update. Do gets                             *)
@@ -293,6 +294,14 @@ UseSelf(name) == [kind |-> "self", name |-> name]
 (* is the next state, and may define "componentDidCatch".                  *)
 (***************************************************************************)
 ClassState(state, methods) == state @@ ("$class" :> methods)
+
+\* static contextType = context, for a class component: wrap ClassState in
+\* WithContext(.., context, default). The value is state.context in Render
+\* and ctx.context in Do (live while mounted), while this.props and this.state
+\* stay unchanged. Fails the check on a function component or if "context" is
+\* already a field of the state.
+WithContext(state, context, default) ==
+    state @@ ("$context" :> [context |-> context, default |-> default])
 
 \* React's own effect for the lifecycle methods of a class.
 ClassEffect(prev) ==
