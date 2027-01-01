@@ -332,7 +332,15 @@ FinishAction(s, task, result) ==
 (* The instances whose external store now gives another snapshot than the  *)
 (* one they rendered get an urgent render.                                 *)
 \* The stores of an instance for which that is so.
-Moved(path, node, world) ==
+SnapshotArg(h, self, props, refs, inRender) ==
+    IF "refs" \in DOMAIN h
+    THEN [self |-> self, props |-> props,
+          refs |-> RefsOf(refs, self), inRender |-> inRender]
+    ELSE IF "perInstance" \in DOMAIN h
+    THEN [self |-> self, props |-> props]
+    ELSE props
+
+Moved(path, node, world, refs) ==
     IF \/ node.type \in {"$suspense", "$host", "$provider", "$text", "$portal", "$form",
                          "$activity"}
        \/ node.off
@@ -340,16 +348,15 @@ Moved(path, node, world) ==
     ELSE LET init == InitState(node.type, node.el.props)
              hooks == IF "$hooks" \in DOMAIN init THEN init["$hooks"] ELSE <<>>
              self == [path |-> path, gen |-> node.gen]
-             arg(h) == IF "perInstance" \in DOMAIN h
-                       THEN [self |-> self, props |-> node.el.props]
-                       ELSE node.el.props
          IN {hooks[i].name : i \in
                 {j \in DOMAIN hooks :
                     /\ hooks[j].kind = "store"
-                    /\ Apply(hooks[j].name, world, arg(hooks[j])) # node.state[hooks[j].name]}}
+                    /\ Apply(hooks[j].name, world,
+                             SnapshotArg(hooks[j], self, node.el.props, refs, FALSE))
+                       # node.state[hooks[j].name]}}
 
 \* What React reads before a transition commits, subscribed or not.
-Stale(path, node, world) == Moved(path, node, world) # {}
+Stale(path, node, world, refs) == Moved(path, node, world, refs) # {}
 
 (* A store tells its listeners. With a StoreSubscription the instance is   *)
 (* one only between the setup and the cleanup.                             *)
@@ -365,10 +372,10 @@ Force(self) ==
 \* compare the arg of a user's update, which may be of any kind, with 0.
 Forced(q) == \E n \in DOMAIN q : q[n].hook = "$store" /\ q[n].lane = "sync"
 
-Notify(t, world) ==
+Notify(t, world, refs) ==
     [p \in DOMAIN t |->
         LET f == Force([path |-> p, gen |-> t[p].gen])
-        IN IF (\E name \in Moved(p, t[p], world) : Heard(t[p], name)) /\ ~Forced(t[p].q)
+        IN IF (\E name \in Moved(p, t[p], world, refs) : Heard(t[p], name)) /\ ~Forced(t[p].q)
            THEN [t[p] EXCEPT !.q = Append(@, f)]
            ELSE t[p]]
 
@@ -432,11 +439,13 @@ Absorb(s, result, type, ctx, lane) ==
                                                    "$resolve"})
         queued == EnqueueAll(s.tree,
                       IF dispatched = <<>> THEN plain ELSE plain \o d.updates, lane, result.world)
+        nextRefs == FoldSeq(WriteRef, IF dispatched = <<>> THEN s.refs ELSE d.s.refs,
+                            SelectSeq(result.updates, LAMBDA u : u.fn = "$ref"))
         next == [s EXCEPT
             !.world = result.world,
-            !.tree = IF result.world = s.world THEN queued ELSE Notify(queued, result.world),
-            !.refs = FoldSeq(WriteRef, IF dispatched = <<>> THEN @ ELSE d.s.refs,
-                             SelectSeq(result.updates, LAMBDA u : u.fn = "$ref")),
+            !.tree = IF result.world = s.world THEN queued
+                     ELSE Notify(queued, result.world, nextRefs),
+            !.refs = nextRefs,
             !.settled = FoldSeq(ResolveOne, @,
                                 SelectSeq(result.updates, LAMBDA u : u.fn = "$resolve")),
             !.tasks = CancelTasks(@, ctx.self, result)
@@ -561,7 +570,7 @@ RunSubscription(s, op, lane) ==
         after == Absorb(before, Call(before, op.type, <<op.run, op.id>>, op.ctx),
                         op.type, op.ctx, lane)
     \* React reads the snapshot again: it may have changed since the render.
-    IN IF setup THEN [after EXCEPT !.tree = Notify(@, after.world)] ELSE after
+    IN IF setup THEN [after EXCEPT !.tree = Notify(@, after.world, after.refs)] ELSE after
 
 RunOp(s, op, lane) ==
     IF op.run = "renders" THEN [s EXCEPT !.log = @ \o op.log]
@@ -582,7 +591,7 @@ RunOp(s, op, lane) ==
     \* React checks the snapshot again when it subscribes: after hydration it
     \* may differ from the server's.
     ELSE IF op.tag = "store" /\ op.run = "setup"
-    THEN [s EXCEPT !.tree = Notify(@, s.world),
+    THEN [s EXCEPT !.tree = Notify(@, s.world, s.refs),
                    !.log = Trail(@, [e |-> Phase(op), c |-> op.type, k |-> op.key,
                                      id |-> op.id, d |-> op.deps])]
     ELSE LET result == IF op.tag = "store" THEN Nothing(s.world)

@@ -162,6 +162,15 @@ Field(state, props, name) == IF name \in DOMAIN state THEN state[name] ELSE prop
 (* at holds what the render sees: env, world, lanes and the optimistic     *)
 (* updates in force. In acc, run is the                                    *)
 (* memos computed, and behind is whether a deferred value lags.            *)
+SnapshotArg(h, self, props, refs, inRender) ==
+    IF "refs" \in DOMAIN h
+    THEN [self |-> self, props |-> props,
+          refs |-> IF self \in DOMAIN refs THEN refs[self] ELSE EmptyFn,
+          inRender |-> inRender]
+    ELSE IF "perInstance" \in DOMAIN h
+    THEN [self |-> self, props |-> props]
+    ELSE props
+
 RECURSIVE Derive(_, _, _, _, _)
 Derive(hooks, props, old, at, acc) ==
     IF hooks = <<>> THEN acc
@@ -170,9 +179,7 @@ Derive(hooks, props, old, at, acc) ==
              next ==
                 CASE h.kind = "store" ->
                        put(Apply(h.name, at.world,
-                                 IF "perInstance" \in DOMAIN h
-                                 THEN [self |-> at.self, props |-> props]
-                                 ELSE props))
+                                 SnapshotArg(h, at.self, props, at.refs, TRUE)))
                   [] h.kind = "self" ->
                        put(at.self)
                   [] h.kind = "context" ->
@@ -305,9 +312,9 @@ Component(acc, path, element, forced, lanes, stop) ==
         torn == ~mount /\ ~old.off /\ \E i \in DOMAIN hooks :
                     /\ hooks[i].kind = "store"
                     /\ Apply(hooks[i].name, acc.world,
-                             IF "perInstance" \in DOMAIN hooks[i]
-                             THEN [self |-> [path |-> path, gen |-> gen], props |-> element.props]
-                             ELSE element.props) # old.state[hooks[i].name]
+                             SnapshotArg(hooks[i], [path |-> path, gen |-> gen],
+                                         element.props, acc.refs, FALSE))
+                       # old.state[hooks[i].name]
         \* Optimistic updates hold until the transition around them renders.
         opt == (IF "transition" \in lanes /\ "held" \notin lanes THEN <<>> ELSE old.opt)
                \o SelectSeq(old.q, LAMBDA u : u.fn = "$optimistic" /\ u.lane \in lanes)
@@ -328,8 +335,8 @@ Component(acc, path, element, forced, lanes, stop) ==
                     THEN acc.refs[mine][n]
                     ELSE reads[n]]
         derived == Derive(hooks, element.props, old,
-                          [env |-> acc.env, world |-> acc.snapshot, lanes |-> lanes,
-                           opt |-> opt, self |-> [path |-> path, gen |-> gen]],
+                          [env |-> acc.env, world |-> acc.snapshot, refs |-> acc.refs,
+                           lanes |-> lanes, opt |-> opt, self |-> [path |-> path, gen |-> gen]],
                           [state |-> read @@ P.state, deps |-> EmptyFn, run |-> <<>>,
                            behind |-> FALSE])
         about == [type |-> element.type, props |-> element.props]

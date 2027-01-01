@@ -183,12 +183,16 @@ LOCAL CleanRetry(paths) == Renderer!RetryTree(Root, paths, world, refs)
 
 LOCAL DoRender(lanes) ==
     LET walk == Clean(lanes)
+        stale == /\ "transition" \in lanes /\ ~walk.abort /\ ~walk.err
+                 /\ \E p \in DOMAIN walk.nodes :
+                       Committer!Stale(p, walk.nodes[p], world, refs)
+        done == IF stale THEN [walk EXCEPT !.log = @ \o @] ELSE walk
     IN IF walk.abort
        THEN /\ blocked' = [on |-> TRUE, waits |-> walk.waits]
             /\ log' = Log(walk.log)
             /\ UNCHANGED <<tree, gens, world, tasks, refs, eventListeners, passive, flushNow,
                            status, settled>>
-       ELSE Commit(walk, lanes, State(tree, world, tasks, log))
+       ELSE Commit(done, lanes, State(tree, world, tasks, log))
 
 LOCAL DoRenderRetry(paths) ==
     Commit(CleanRetry(paths), {}, State(tree, world, tasks, log))
@@ -424,7 +428,7 @@ LOCAL Outside(result) ==
         lane == IF "discrete" \in DOMAIN result THEN "sync" ELSE "default"
         s == Committer!Absorb(State(tree, world, tasks, log), mine, Outsider,
                               OutsideCtx, lane)
-    IN [s EXCEPT !.tree = Committer!Notify(@, s.world)]
+    IN [s EXCEPT !.tree = Committer!Notify(@, s.world, s.refs)]
 
 \* The tree without the updates that no one hears of.
 LOCAL Unstale(t) == [p \in DOMAIN t |-> [t[p] EXCEPT !.stale = {}]]
@@ -464,7 +468,7 @@ Tear(result, At(_)) ==
                     redo == Renderer!RenderTree(Root, TransitionLanes,
                                                 heard.world, heard.refs, Renderer!NoCut)
                     stale == \E p \in DOMAIN walk.nodes :
-                                 Committer!Stale(p, walk.nodes[p], heard.world)
+                                 Committer!Stale(p, walk.nodes[p], heard.world, heard.refs)
                 IN /\ n < Len(clean.order)
                    /\ At(clean.nodes[at])
                    /\ IF Unstale(heard.tree) # Unstale(tree)

@@ -92,6 +92,13 @@
   `NoInstance` at the root) and the outermost user component in `Do`, including
   during the first commit's layout effects and ref callbacks when `Instances`
   is still empty (#113).
+- `WithRefs(UseSyncExternalStore(name, deps))` passes `[self, props, refs,
+  inRender]` to `Apply` so `getSnapshot` can read the instance's refs with
+  `ReadRef` and tell a render (`inRender = TRUE`) from notifications, subscribe
+  setup and the consistency check before a transition commits (`inRender =
+  FALSE`). `DoRender` now runs that consistency check before committing a
+  transition render even when `world` did not change mid-render (#70). A model
+  that defines its own `WithRefs` has to rename it.
 
 ## 0.4.0
 
