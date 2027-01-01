@@ -254,6 +254,29 @@
       "spec": "examples/SensorListenersFixed.tla"
     },
     {
+      "spec": "tests/models/StorePropTransition.tla"
+    },
+    {
+      "spec": "tests/models/StorePropTransition.tla",
+      "config": "tests/models/StorePropTransitionStrict.cfg"
+    },
+    {
+      "spec": "tests/models/StorePropTransition.tla",
+      "config": "tests/models/StorePropTransition18.cfg"
+    },
+    {
+      "spec": "tests/models/StorePropTransition.tla",
+      "config": "tests/models/StorePropTransitionTorn.cfg",
+      "result": "safety failure"
+    },
+    {
+      "spec": "examples/ZombieProp.tla",
+      "result": "safety failure"
+    },
+    {
+      "spec": "examples/ZombiePropFixed.tla"
+    },
+    {
       "spec": "tests/models/InstanceStore.tla"
     },
     {
