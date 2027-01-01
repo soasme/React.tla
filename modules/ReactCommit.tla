@@ -49,6 +49,21 @@ FxOps(path, node, kind, run, Keep(_), Ctx(_), Deps(_)) ==
     LET mine == SelectSeq(node.fx, LAMBDA f : f.kind = kind /\ Keep(f))
     IN [n \in 1..Len(mine) |-> Op(run, path, node, mine[n], Ctx(mine[n]), Deps(mine[n]))]
 
+\* First mounted DOM node rendered by the subtree at `path`, or NoInstance.
+RECURSIVE FirstDom(_, _)
+RECURSIVE FirstDomOf(_, _)
+FirstDomOf(t, kids) ==
+    IF kids = <<>> THEN NoInstance
+    ELSE LET d == FirstDom(t, Head(kids))
+         IN IF d # NoInstance THEN d ELSE FirstDomOf(t, Tail(kids))
+
+FirstDom(t, path) ==
+    IF path \notin DOMAIN t \/ t[path].hidden THEN NoInstance
+    ELSE LET node == t[path]
+         IN IF node.type \in {"$host", "$text", "$form"}
+            THEN [path |-> path, gen |-> node.gen]
+            ELSE FirstDomOf(t, node.kids)
+
 \* The cleanups of a subtree that goes away (gone), or that is hidden: parent
 \* first. Insertion effects stay while hidden, and go with the layout effects:
 \* in React 19 each component's before its layout effects, in React 18 in hook
@@ -66,7 +81,10 @@ Subtree(old, path, kind, gone) ==
                 ELSE SelectSeq(live, LAMBDA f : f.kind = "insertion")
                      \o SelectSeq(live, LAMBDA f : f.kind # "insertion")
     IN [n \in 1..Len(mine) |->
-            Op("cleanup", path, node, mine[n], mine[n].ctx, mine[n].deps)]
+            LET op == Op("cleanup", path, node, mine[n], mine[n].ctx, mine[n].deps)
+            IN IF kind = "layout" /\ ~IsRef(mine[n])
+               THEN ("dom" :> FirstDom(old, path)) @@ op
+               ELSE op]
        \o Concat([n \in 1..Len(node.kids) |-> Subtree(old, node.kids[n], kind, gone)])
 
 Drop(old, path, kind) == Subtree(old, path, kind, TRUE)
@@ -379,21 +397,6 @@ Notify(t, world, refs) ==
            THEN [t[p] EXCEPT !.q = Append(@, f)]
            ELSE t[p]]
 
-\* First mounted DOM node rendered by the subtree at `path`, or NoInstance.
-RECURSIVE FirstDom(_, _)
-RECURSIVE FirstDomOf(_, _)
-FirstDomOf(t, kids) ==
-    IF kids = <<>> THEN NoInstance
-    ELSE LET d == FirstDom(t, Head(kids))
-         IN IF d # NoInstance THEN d ELSE FirstDomOf(t, Tail(kids))
-
-FirstDom(t, path) ==
-    IF path \notin DOMAIN t \/ t[path].hidden THEN NoInstance
-    ELSE LET node == t[path]
-         IN IF node.type \in {"$host", "$text", "$form"}
-            THEN [path |-> path, gen |-> node.gen]
-            ELSE FirstDomOf(t, node.kids)
-
 \* Do, with the instance's refs and DOM node as they are now.
 Call(s, type, action, ctx) ==
     LET \* The methods of a class read this, not the render they come from.
@@ -563,9 +566,10 @@ RunClass(s, op, lane) ==
         action == IF method = "componentDidUpdate" THEN <<method>> \o op.deps
                   ELSE <<method>>
         entry == [e |-> method, c |-> op.type, k |-> op.key, id |-> "", d |-> <<>>]
+        callCtx == IF "dom" \in DOMAIN op THEN op.ctx @@ [dom |-> op.dom] ELSE op.ctx
     IN IF method \notin InitState(op.type, op.ctx.props)["$class"] THEN s
        ELSE Absorb([s EXCEPT !.log = Trail(@, entry)],
-                   Call(s, op.type, action, op.ctx), op.type, op.ctx, lane)
+                   Call(s, op.type, action, callCtx), op.type, op.ctx, lane)
 
 RunCallback(s, op, lane) ==
     LET entry == [e |-> "setStateCallback", c |-> op.type, k |-> op.key,
@@ -627,6 +631,8 @@ RunOp(s, op, lane) ==
                         THEN op.ctx @@ [dom |-> IF op.run = "setup" /\ op.path \in DOMAIN s.tree
                                                 THEN [path |-> op.path, gen |-> s.tree[op.path].gen]
                                                 ELSE NoInstance]
+                        ELSE IF "dom" \in DOMAIN op
+                        THEN op.ctx @@ [dom |-> op.dom]
                         ELSE op.ctx
              result == IF op.tag = "store" THEN Nothing(s.world)
                        ELSE Call(s, op.type, <<op.run, op.id>>, callCtx)
