@@ -35,6 +35,11 @@
   with any outcome in a non-empty set (`"ok"` or `"error"` for `Settles`); `Do`
   gets `<<"task", name, arg, outcome>>`. A model that defines its own
   `WithOutcomes` or `Settles` has to rename it.
+- `Shared(task)` remembers a task's settled outcome in the new variable
+  `settled`, and `Await(name, arg)` waits for it (or runs at once as a
+  microtask if already settled) with the awaiting instance's `ctx`. A model
+  that defines its own `Shared`, `IsShared`, `Await`, `IsAwait` or `settled`
+  has to rename it.
 
 ## 0.4.0
 

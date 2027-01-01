@@ -151,6 +151,29 @@
       "spec": "examples/FetchStatusFixed.tla"
     },
     {
+      "spec": "tests/models/SharedTask.tla"
+    },
+    {
+      "spec": "tests/models/SharedTask.tla",
+      "config": "tests/models/SharedTaskOk.cfg",
+      "result": "safety failure"
+    },
+    {
+      "spec": "tests/models/SharedTask.tla",
+      "config": "tests/models/SharedTaskError.cfg",
+      "result": "safety failure"
+    },
+    {
+      "spec": "tests/models/SharedTaskRestart.tla"
+    },
+    {
+      "spec": "examples/SharedFetch.tla",
+      "result": "safety failure"
+    },
+    {
+      "spec": "examples/SharedFetchFixed.tla"
+    },
+    {
       "spec": "tests/models/Timers.tla",
       "config": "tests/models/TimersLate.cfg",
       "result": "safety failure"
