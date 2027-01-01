@@ -118,6 +118,19 @@
       "spec": "tests/models/TimerTaskInOrder.tla"
     },
     {
+      "spec": "tests/models/TaskBeforeTimer.tla"
+    },
+    {
+      "spec": "tests/models/TaskBeforeTimer.tla",
+      "config": "tests/models/TaskBeforeTimerFirst.cfg",
+      "result": "safety failure"
+    },
+    {
+      "spec": "tests/models/TaskBeforeTimer.tla",
+      "config": "tests/models/TaskBeforeTimerSecond.cfg",
+      "result": "safety failure"
+    },
+    {
       "spec": "tests/models/Timers.tla",
       "config": "tests/models/TimersLate.cfg",
       "result": "safety failure"
