@@ -63,6 +63,13 @@
   at render time (and an eager `Update` on an empty queue reuses its
   dispatch-time value, #52). A model that defines its own `WithWorld` has to
   rename it.
+- `SuspendOn(name, arg)` lets a suspended render name the promise its Suspense
+  boundary waits on, and `Resolve(name, arg)` marks a promise settled in
+  `settled` from `Env` or `Do` alongside `Shared` tasks (#53). A boundary
+  waiting on a named promise retries only once that promise settles, and a
+  transition suspended on `SuspendOn` stays blocked across unrelated `Env`
+  changes until it settles. Plain `Suspend` keeps its previous behavior. A
+  model that defines its own `SuspendOn` or `Resolve` has to rename it.
 
 ## 0.4.0
 

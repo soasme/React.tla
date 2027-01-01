@@ -251,7 +251,7 @@ Extend `React` and give a value to each constant in the `.cfg` file.
 | `Trace` | `TRUE` records renders and effects in `log`; `FALSE` checks fewer states |
 | `RootElement` | what `root.render()` gets: `Element(type, props)`, with `Hydrate` or `WithTasks` around it |
 | `InitialWorld` | everything outside React: a server, a store |
-| `Render(type, props, state, world)` | `Output(children, effects, events)`, or `Suspend` |
+| `Render(type, props, state, world)` | `Output(children, effects, events)`, `Suspend` or `SuspendOn(name, arg)` |
 | `InitState(type, props)` | a record with one field for each `useState` and `useReducer`, with `WithHooks` for the other hooks |
 | `Do(type, action, ctx, world)` | what an effect, cleanup, handler or finished task does |
 | `Apply(fn, value, arg)` | your functional updaters, reducers, memos and snapshots; `NoUpdaters` if none |
@@ -283,6 +283,7 @@ returns one of these:
 | `InOrder(task)`, `WhenQuiescent(task)` | see [The order of tasks](#the-order-of-tasks) |
 | `Settles(name, arg)`, `WithOutcomes(task, outcomes)` | a task that can resolve or reject: see [Tasks that can fail](#tasks-that-can-fail) |
 | `Shared(task)`, `Await(name, arg)` | a promise awaited again later: see [Shared promises](#shared-promises) |
+| `SuspendOn(name, arg)`, `Resolve(name, arg)` | suspend on a named promise until it settles: see [Shared promises](#shared-promises) |
 | `SetRef(ctx.self, name, value)` | `ref.current = value`, listed with the updates |
 | `Listen(ctx.self, name)`, `Unlisten(ctx.self, name)` | `addEventListener` and `removeEventListener`, listed with the updates |
 | `ListenWith(ctx.self, name, arg)`, `UnlistenWith(ctx.self, name, arg)` | same, with an `arg` delivered as `<<"event", name, arg>>` |
@@ -598,6 +599,16 @@ empty.
 [examples/SharedFetch.tla](examples/SharedFetch.tla) shows deduplicated views
 where a second caller joins the first request through `Await`.
 
+`SuspendOn(name, arg)` names the promise a suspended render waits on, so its
+Suspense boundary retries only once `(name, arg)` is in `settled` — either
+when a `Shared` task of that name and `arg` finishes, or when a `Result` from
+`Do` or `Env` includes `Resolve(name, arg)`. A transition that suspends on
+`SuspendOn` also stays blocked until that promise settles or the tree changes.
+Plain `Suspend` keeps its existing behavior.
+[examples/StalePromise.tla](examples/StalePromise.tla) models a wrapper
+promise tied to another store's atom, which leaves a boundary stuck on its
+fallback even after the new data is ready.
+
 ### Work started before the first render
 
 Code that runs when a module is loaded can start work before anything renders,
@@ -746,7 +757,9 @@ component that remounts or refetches for ever needs
 * Tasks with outcomes: `Settles(name, arg)` and `WithOutcomes(task, outcomes)`
   let one task finish with `"ok"`, `"error"`, or any outcome in a set.
 * Shared promises: `Shared(task)` remembers a settled outcome so later callers
-  can `Await(name, arg)` it as a microtask.
+  can `Await(name, arg)` it as a microtask. `SuspendOn(name, arg)` lets a
+  Suspense boundary wait on a named promise settled by `Shared` or
+  `Resolve(name, arg)`.
 * `useEffectEvent`: when in a commit an effect event starts to read the new
   render.
 * `useInsertionEffect`: its order against layout effects and refs, and that

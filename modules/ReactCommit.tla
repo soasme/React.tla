@@ -400,9 +400,14 @@ CancelTasks(ts, self, result) ==
          IN [i \in DOMAIN kept |->
                 IF Hit(kept[i]) THEN Put(kept[i], "silent", TRUE) ELSE kept[i]]
 
-\* What a Result does to the state s = [tree, world, tasks, refs, eventListeners, log].
+\* What a Result does to the state s = [tree, world, tasks, refs, eventListeners, log, settled].
 \* A ref outlives its instance: a late task can still read it. Dispatches to
 \* useActionState only add refs, updates and tasks.
+ResolveOne(st, u) ==
+    IF u.name \in DOMAIN st /\ u.arg \in DOMAIN st[u.name] THEN st
+    ELSE Put(st, u.name, Put(IF u.name \in DOMAIN st THEN st[u.name] ELSE EmptyFn,
+                             u.arg, [done |-> TRUE]))
+
 Absorb(s, result, type, ctx, lane) ==
     IF /\ Flushes(result)
        /\ ~Assert(FALSE, "FlushSync is for a handler or a task. In an effect or a lifecycle method React warns and does not flush; in an Env result, a listener of an event, a form action, useActionState or a method of a handle it is not modelled")
@@ -413,7 +418,8 @@ Absorb(s, result, type, ctx, lane) ==
                            LAMBDA u : u.fn \in {"$invoke", "$listen", "$unlisten", "$emit"})
         plain == SelectSeq(result.updates,
                            LAMBDA u : u.fn \notin {"$ref", "$action", "$invoke",
-                                                   "$listen", "$unlisten", "$emit"})
+                                                   "$listen", "$unlisten", "$emit",
+                                                   "$resolve"})
         queued == EnqueueAll(s.tree,
                       IF dispatched = <<>> THEN plain ELSE plain \o d.updates, lane, result.world)
         next == [s EXCEPT
@@ -421,6 +427,8 @@ Absorb(s, result, type, ctx, lane) ==
             !.tree = IF result.world = s.world THEN queued ELSE Notify(queued, result.world),
             !.refs = FoldSeq(WriteRef, IF dispatched = <<>> THEN @ ELSE d.s.refs,
                              SelectSeq(result.updates, LAMBDA u : u.fn = "$ref")),
+            !.settled = FoldSeq(ResolveOne, @,
+                                SelectSeq(result.updates, LAMBDA u : u.fn = "$resolve")),
             !.tasks = CancelTasks(@, ctx.self, result)
                       \o Tasks(ctx, type, IF dispatched = <<>> THEN result.tasks
                                            ELSE result.tasks \o d.tasks)]

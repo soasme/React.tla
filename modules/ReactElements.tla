@@ -70,6 +70,11 @@ Output(children, effects, events) ==
 Suspend == [suspend |-> TRUE, error |-> FALSE, children |-> <<>>,
             effects |-> <<>>, events |-> {}]
 
+\* The component reads a promise that has not settled yet. The Suspense
+\* boundary above it retries only when (name, arg) settles: through a Shared
+\* task of that name and arg, or Resolve(name, arg) in a Result's updates.
+SuspendOn(name, arg) == [wait |-> [name |-> name, arg |-> arg]] @@ Suspend
+
 (* The component throws while it renders. The nearest class with           *)
 (* "getDerivedStateFromError" above it catches: see ClassState. Without    *)
 (* one, the whole tree is removed. A render that throws is not in the log. *)
@@ -408,6 +413,11 @@ IsShared(task) == "shared" \in DOMAIN task
 (* pending), with the awaiting instance's ctx and the same outcome.         *)
 Await(name, arg) == [await |-> TRUE] @@ Task(name, arg)
 IsAwait(task) == "await" \in DOMAIN task
+
+\* Mark the promise (name, arg) as settled, among the updates of a Result
+\* (for a promise resolved by the world or by code, rather than a Shared task).
+Resolve(name, arg) ==
+    [fn |-> "$resolve", hook |-> "$promise", name |-> name, arg |-> arg]
 
 (* What an async startTransition callback does after its await, as a task.  *)
 (* List it beside the updates of StartTransition. While one is in flight,   *)

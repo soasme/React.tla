@@ -15,6 +15,14 @@ Queue == INSTANCE ReactQueue
 EmptyFn == [x \in {} |-> 0]
 Put(f, k, v) == (k :> v) @@ f
 
+AddWait(waits, name, arg) ==
+    Put(waits, name, (IF name \in DOMAIN waits THEN waits[name] ELSE {}) \cup {arg})
+
+MergeWaits(a, b) ==
+    [k \in DOMAIN a \cup DOMAIN b |->
+        (IF k \in DOMAIN a THEN a[k] ELSE {})
+        \cup (IF k \in DOMAIN b THEN b[k] ELSE {})]
+
 RECURSIVE FoldSeq(_, _, _)
 FoldSeq(Op(_, _), acc, s) ==
     IF s = <<>> THEN acc ELSE FoldSeq(Op, Op(acc, Head(s)), Tail(s))
@@ -59,7 +67,7 @@ NewNode(element, gen) ==
      \* that React has still in the queue: see Enqueue.
      stale |-> {},
      reattach |-> FALSE, alt |-> FALSE, showing |-> "content",
-     content |-> <<>>, fallback |-> <<>>,
+     content |-> <<>>, fallback |-> <<>>, waits |-> EmptyFn,
      \* Activity. off: hidden by one, with no effects set up. back: shown by
      \* this render. owed: what its hidden subtree has still to render. last:
      \* the ctx of the latest render of a component under one.
@@ -71,9 +79,9 @@ NewNode(element, gen) ==
 (* world is what the render reads. With a cut, the world changes after the *)
 (* component at cut.at rendered; order lists what rendered, and mark is    *)
 (* how long the log was at the cut.                                        *)
-EmptyWalk(world, refs, cut) ==
+EmptyWalk(world, refs, cut, retry) ==
     [nodes |-> EmptyFn, gens |-> gens, log |-> <<>>, pre |-> <<>>,
-     susp |-> FALSE, abort |-> FALSE, env |-> EmptyFn,
+     susp |-> FALSE, waits |-> EmptyFn, retry |-> retry, abort |-> FALSE, env |-> EmptyFn,
      world |-> world, refs |-> refs, cut |-> cut, order |-> <<>>, mark |-> 0,
      \* err: a component threw and nothing has caught it yet. errored: one
      \* threw at all. failed: the boundaries that are rendering fallbacks.
@@ -404,6 +412,9 @@ Component(acc, path, element, forced, lanes, stop) ==
            IF out.error THEN [started EXCEPT !.err = TRUE, !.errored = TRUE]
            ELSE IF out.suspend THEN
                [started EXCEPT !.susp = TRUE,
+                    !.waits = IF "wait" \in DOMAIN out
+                              THEN AddWait(@, out.wait.name, out.wait.arg)
+                              ELSE @,
                     !.log = IF ~Trace THEN @ ELSE
                         @ \o <<Rendered(element)>> \o
                         [i \in DOMAIN derived.run |->
@@ -446,15 +457,16 @@ Boundary(acc, path, element, forced, lanes, stop) ==
         old == IF mount THEN NewNode(element, gen) ELSE tree[path]
         fresh == forced \/ element # old.el
         started == IF mount THEN [acc EXCEPT !.gens = Put(@, path, gen)] ELSE acc
-        probe == [started EXCEPT !.susp = FALSE, !.log = <<>>, !.pre = <<>>]
+        probe == [started EXCEPT !.susp = FALSE, !.waits = EmptyFn, !.log = <<>>, !.pre = <<>>]
         \* React 19 also tries again when a context above has a new value.
         moved == ReactMajor >= 19 /\ ~mount /\ old.showing = "fallback" /\ acc.env # old.deps
+        retrying == path \in acc.retry
         \* A fallback's content is left alone until the boundary gets a new
-        \* element or there is a retry (lanes = {}).
-        idle == ~mount /\ old.showing = "fallback" /\ ~fresh /\ ~moved /\ lanes # {}
+        \* element or there is a retry.
+        idle == ~mount /\ old.showing = "fallback" /\ ~fresh /\ ~moved /\ ~retrying
         again == fresh \/ old.showing = "fallback"
         all == Children(probe, path, element.children, again, lanes, 1, FALSE)
-        first == IF idle THEN [probe EXCEPT !.susp = TRUE]
+        first == IF idle THEN [probe EXCEPT !.susp = TRUE, !.waits = old.waits]
                  ELSE IF ReactMajor = 18 THEN all
                  ELSE Children(probe, path, element.children, again, lanes, 1, TRUE)
         shown == [old EXCEPT !.el = element, !.fresh = FALSE, !.hidden = FALSE,
@@ -462,15 +474,18 @@ Boundary(acc, path, element, forced, lanes, stop) ==
     IN IF ~first.susp \/ first.abort THEN
            LET kids == ChildPaths(first, path, element.children, 1)
                node == [shown EXCEPT !.showing = "content", !.kids = kids,
-                                     !.content = kids, !.fallback = <<>>]
+                                     !.content = kids, !.fallback = <<>>,
+                                     !.waits = EmptyFn]
            IN [first EXCEPT !.nodes = Put(@, path, node), !.susp = acc.susp,
+                            !.waits = IF first.abort THEN first.waits ELSE acc.waits,
                             !.log = acc.log \o @, !.pre = acc.pre \o @]
        ELSE IF "transition" \in lanes /\ ~mount /\ old.showing = "content"
                /\ old.content # <<>> THEN
            \* A transition never hides what is on screen: it waits.
            LET spare == Children([probe EXCEPT !.nodes = EmptyFn], path,
                                  element.fallback, TRUE, lanes, -1, FALSE)
-           IN [started EXCEPT !.abort = TRUE, !.log = acc.log \o first.log \o spare.log,
+           IN [started EXCEPT !.abort = TRUE, !.waits = first.waits,
+                              !.log = acc.log \o first.log \o spare.log,
                               !.errored = @ \/ first.errored]
        ELSE
            LET kept == IF mount THEN <<>> ELSE old.content
@@ -478,10 +493,15 @@ Boundary(acc, path, element, forced, lanes, stop) ==
                spare == Children([hidden EXCEPT !.log = <<>>], path, element.fallback,
                                  fresh \/ old.showing = "content", lanes, -1, FALSE)
                others == ChildPaths(spare, path, element.fallback, -1)
+               waits == IF ~idle /\ ~retrying /\ old.showing = "fallback"
+                           /\ old.waits # EmptyFn /\ first.waits # EmptyFn
+                        THEN MergeWaits(old.waits, first.waits)
+                        ELSE first.waits
                node == [shown EXCEPT !.showing = "fallback", !.kids = kept \o others,
-                                     !.content = kept, !.fallback = others]
+                                     !.content = kept, !.fallback = others,
+                                     !.waits = waits]
                after == IF ReactMajor = 18 THEN <<>>
-                        ELSE IF mount \/ old.showing = "content" \/ (~idle /\ lanes # {})
+                        ELSE IF mount \/ old.showing = "content" \/ (~idle /\ ~retrying)
                              THEN all.log ELSE <<>>
            IN IF /\ \E n \in DOMAIN kept, p \in DOMAIN tree :
                      /\ tree[p].type = "$activity"
@@ -670,16 +690,20 @@ Concealed(nodes) ==
     IN [p \in DOMAIN nodes |-> settle(p)]
 
 RenderTree(root, lanes, world, refs, cut) ==
-    LET walk == Walk(EmptyWalk(world, refs, cut), Root, root, FALSE, lanes, FALSE)
+    LET walk == Walk(EmptyWalk(world, refs, cut, {}), Root, root, FALSE, lanes, FALSE)
+    IN [walk EXCEPT !.nodes = Concealed(@)]
+
+RetryTree(root, retry, world, refs) ==
+    LET walk == Walk(EmptyWalk(world, refs, NoCut, retry), Root, root, FALSE, {}, FALSE)
     IN [walk EXCEPT !.nodes = Concealed(@)]
 
 (* Server rendering and hydration *)
 ServerRender(root, world) ==
-    Walk([EmptyWalk(world, EmptyFn, NoCut) EXCEPT !.server = TRUE],
+    Walk([EmptyWalk(world, EmptyFn, NoCut, {}) EXCEPT !.server = TRUE],
          Root, root, FALSE, {"default"}, FALSE)
 
 HydrationRender(root, world, snapshot) ==
-    Walk([EmptyWalk(world, EmptyFn, NoCut) EXCEPT !.snapshot = snapshot],
+    Walk([EmptyWalk(world, EmptyFn, NoCut, {}) EXCEPT !.snapshot = snapshot],
          Root, root, FALSE, {"default"}, FALSE)
 
 RECURSIVE Html(_, _)
