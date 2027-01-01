@@ -355,6 +355,15 @@ LOCAL Synchronous ==
     \/ passive # <<>> /\ flushNow
     \/ status = "mounted" /\ PendingLane(tree, "sync")
 
+LOCAL NodeCtx(path) ==
+    LET node == tree[path]
+        base == [self |-> [path |-> path, gen |-> node.gen],
+                 parent |-> node.parent, root |-> node.root,
+                 props |-> node.el.props, state |-> node.state]
+    IN IF "$context" \in DOMAIN node.deps
+       THEN Put(base, "context", node.deps["$context"])
+       ELSE base
+
 \* The n-th task runs with `action`.
 LOCAL RunTask(n, action) ==
     /\ LET task == tasks[n]
@@ -372,10 +381,28 @@ LOCAL RunTask(n, action) ==
     /\ blocked' = Unblock(TRUE, settled', tree')
     /\ UNCHANGED <<gens, passive, flushNow, status, log, clock>>
 
+\* A posted message is delivered to its receiving instance (or dropped if gone).
+LOCAL RunMessage(n) ==
+    /\ LET task == tasks[n]
+           rest == SubSeq(tasks, 1, n - 1) \o SubSeq(tasks, n + 1, Len(tasks))
+           before == State(tree, world, rest, log)
+       IN IF ~Committer!Alive(tree, task.to)
+          THEN /\ tasks' = rest
+               /\ UNCHANGED <<tree, world, refs, eventListeners, resume, settled, blocked>>
+          ELSE LET node == tree[task.to.path]
+                   rctx == NodeCtx(task.to.path)
+                   result == Committer!Call(before, node.type,
+                                            <<"message", task.name, task.arg>>, rctx)
+               IN /\ Flushed(before, result, node.type, rctx, "default")
+                  /\ blocked' = Unblock(TRUE, settled', tree')
+    /\ UNCHANGED <<gens, passive, flushNow, status, log, clock>>
+
 \* The n-th task finishes (once per outcome, if it has outcomes).
 LOCAL Finish(n) ==
     LET task == tasks[n]
-    IN IF task.pending # ""
+    IN IF IsMessage(task)
+       THEN RunMessage(n)
+       ELSE IF task.pending # ""
        THEN RunTask(n, <<"action", task.name, task.arg[1], task.arg[2]>>)
        ELSE IF IsAwait(task)
        THEN LET entry == settled[task.name][task.arg]
@@ -502,15 +529,6 @@ Quiescent ==
 
 LOCAL EventReady == ~Busy /\ (QuietEvents => Quiescent)
 
-LOCAL NodeCtx(path) ==
-    LET node == tree[path]
-        base == [self |-> [path |-> path, gen |-> node.gen],
-                 parent |-> node.parent, root |-> node.root,
-                 props |-> node.el.props, state |-> node.state]
-    IN IF "$context" \in DOMAIN node.deps
-       THEN Put(base, "context", node.deps["$context"])
-       ELSE base
-
 LOCAL LiveCtx(path) ==
     NodeCtx(path) @@ [refs |-> Committer!RefsOf(refs, [path |-> path, gen |-> tree[path].gen])]
 
@@ -576,6 +594,12 @@ LOCAL Ready(n) ==
           \A m \in 1..(n - 1) :
               ("fifo" \in DOMAIN tasks[m] /\ ~IsTimer(tasks[m])) =>
                   tasks[m].name # tasks[n].name
+    /\ IsMessage(tasks[n]) =>
+          \A m \in 1..(n - 1) :
+              IsMessage(tasks[m]) =>
+                  ~(tasks[m].name = tasks[n].name
+                    /\ tasks[m].ctx.self = tasks[n].ctx.self
+                    /\ tasks[m].to = tasks[n].to)
     /\ "idle" \in DOMAIN tasks[n] => Quiescent
 
 \* The n-th task finishes.

@@ -116,6 +116,12 @@
   returns the attached listeners for `(node, name)` in registration order
   (#114). A model that defines its own `ListenOn`, `UnlistenOn`,
   `DispatchEventOn` or `ListenersOn` has to rename it.
+- `PostMessage(channel, to, message)` and `IsMessage(task)` model a
+  `BroadcastChannel` between instances: messages are delivered later, FIFO per
+  `(channel, sender, receiver)`, as `<<"message", channel, message>>` with the
+  receiving instance's `ctx`, live `refs`, and `Cancel` / `CancelNamed` scope,
+  and dropped silently if `to` is no longer mounted (#115). A model that
+  defines its own `PostMessage` or `IsMessage` has to rename it.
 
 ## 0.4.0
 
