@@ -106,7 +106,7 @@ Cleanups(old, new, path, kind) ==
         mine == IF node.hidden THEN <<>>
                 ELSE FxOps(path, node, kind, "cleanup",
                            \* componentWillUnmount does not run for an update.
-                           LAMBDA f : /\ known /\ f.go /\ f.tag \notin {"class", "catch"}
+                           LAMBDA f : /\ known /\ f.go /\ f.tag \notin {"class", "catch", "callback"}
                                       /\ ~node.back
                                       /\ ~(node.reattach /\ kind = "layout"),
                            LAMBDA f : f.old, LAMBDA f : f.oldDeps)
@@ -193,7 +193,7 @@ StrictOps(old, new) ==
                       \* without componentDidMount. Neither version replays
                       \* componentDidCatch.
                       LAMBDA f :
-                          /\ f.tag # "catch"
+                          /\ f.tag \notin {"catch", "callback"}
                           /\ ReactMajor >= 19 \/ ~IsRef(f)
                           /\ ReactMajor >= 19 \/ f.tag # "class"
                              \/ "componentDidMount" \in
@@ -224,6 +224,10 @@ Alive(t, self) == self.path \in DOMAIN t /\ t[self.path].gen = self.gen
 (* kept, in stale.                                                         *)
 Enqueue(t, u, lane, world) ==
     IF ~Alive(t, u.to) THEN t
+    ELSE IF "callback" \in DOMAIN u
+            /\ ~Assert(t[u.to.path].type # "$form" /\ IsClass(t[u.to.path].type, t[u.to.path].el.props),
+                       "WithCallback is for a class component: useState has no callback")
+    THEN t
     ELSE IF u.fn = "$optimistic"
             /\ Assert(ReactMajor >= 19,
                       "AddOptimistic needs ReactMajor = 19: React 18 has no useOptimistic")
@@ -234,7 +238,8 @@ Enqueue(t, u, lane, world) ==
              l == IF u.trans THEN "transition" ELSE lane
              base == [to |-> u.to, hook |-> u.hook, fn |-> u.fn, arg |-> u.arg,
                       trans |-> u.trans, lane |-> l]
-             raw == IF "readsWorld" \in DOMAIN u THEN Put(base, "readsWorld", TRUE) ELSE base
+             raw0 == IF "readsWorld" \in DOMAIN u THEN Put(base, "readsWorld", TRUE) ELSE base
+             raw == IF "callback" \in DOMAIN u THEN Put(raw0, "callback", u.callback) ELSE raw0
              canEager == u.eager /\ (node.type = "$form" \/ ~IsClass(node.type, node.el.props))
                          /\ node.q = <<>> /\ ~node.alt
              eagerState == IF canEager THEN Queue!ApplyUpdateWith(node.state, raw, world)
@@ -248,12 +253,13 @@ Enqueue(t, u, lane, world) ==
              \* A Set overwrites an earlier Set to the same hook in the same
              \* lane when no later update touches that hook, keeping pending
              \* queues finite when an event fires again before a transition renders.
-             same == IF queued.fn # "set" THEN {}
+             same == IF queued.fn # "set" \/ "callback" \in DOMAIN queued THEN {}
                      ELSE {i \in DOMAIN node.q :
                               /\ node.q[i].hook = queued.hook
                               /\ node.q[i].fn = "set"
                               /\ node.q[i].lane = queued.lane
                               /\ node.q[i].trans = queued.trans
+                              /\ "callback" \notin DOMAIN node.q[i]
                               /\ \A j \in (i + 1)..Len(node.q) : node.q[j].hook # queued.hook}
          IN IF eager
             THEN IF node.type = "$form" THEN t
@@ -519,6 +525,13 @@ RunClass(s, op, lane) ==
        ELSE Absorb([s EXCEPT !.log = Trail(@, entry)],
                    Call(s, op.type, action, op.ctx), op.type, op.ctx, lane)
 
+RunCallback(s, op, lane) ==
+    LET entry == [e |-> "setStateCallback", c |-> op.type, k |-> op.key,
+                  id |-> op.id, d |-> <<>>]
+    IN Absorb([s EXCEPT !.log = Trail(@, entry)],
+              Call(s, op.type, <<"setStateCallback", op.id>>, op.ctx),
+              op.type, op.ctx, lane)
+
 \* The handle of useImperativeHandle: setting it up writes the ref that was
 \* the last dependency, and cleaning it up empties it.
 RunHandle(s, op) ==
@@ -561,6 +574,7 @@ RunOp(s, op, lane) ==
     ELSE IF op.tag = "handle" THEN RunHandle(s, op)
     ELSE IF op.tag = "subscribe" THEN RunSubscription(s, op, lane)
     ELSE IF op.tag \in {"class", "catch"} THEN RunClass(s, op, lane)
+    ELSE IF op.tag = "callback" THEN RunCallback(s, op, lane)
     \* React checks the snapshot again when it subscribes: after hydration it
     \* may differ from the server's.
     ELSE IF op.tag = "store" /\ op.run = "setup"
@@ -584,8 +598,8 @@ RunOps(s, ops, lane) == FoldSeq(LAMBDA a, op : RunOp(a, op, lane), s, ops)
 Settle(t) ==
     [p \in DOMAIN t |->
         [t[p] EXCEPT !.reattach = FALSE, !.fresh = FALSE, !.back = FALSE,
-            !.fx = [n \in DOMAIN SelectSeq(t[p].fx, LAMBDA x : x.tag # "catch") |->
-                       LET f == SelectSeq(t[p].fx, LAMBDA x : x.tag # "catch")[n]
+            !.fx = [n \in DOMAIN SelectSeq(t[p].fx, LAMBDA x : x.tag \notin {"catch", "callback"}) |->
+                       LET f == SelectSeq(t[p].fx, LAMBDA x : x.tag \notin {"catch", "callback"})[n]
                            \* componentDidUpdate's arguments are used up.
                            deps == IF f.tag = "class" THEN <<>> ELSE f.deps
                        IN [f EXCEPT !.go = FALSE, !.old = f.ctx, !.deps = deps,

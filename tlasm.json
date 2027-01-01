@@ -703,6 +703,24 @@
     {
       "spec": "examples/StalePromise.tla",
       "config": "examples/StalePromiseFixed.cfg"
+    },
+    {
+      "spec": "tests/models/SetStateCallback.tla"
+    },
+    {
+      "spec": "tests/models/SetStateCallback.tla",
+      "config": "tests/models/SetStateCallback18.cfg"
+    },
+    {
+      "spec": "tests/models/SetStateCallbackLanes.tla"
+    },
+    {
+      "spec": "examples/TransitionCallback.tla",
+      "result": "safety failure"
+    },
+    {
+      "spec": "examples/TransitionCallback.tla",
+      "config": "examples/TransitionCallbackFixed.cfg"
     }
   ]
 }

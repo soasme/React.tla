@@ -351,6 +351,12 @@ Component(acc, path, element, forced, lanes, stop) ==
                          deps |-> <<>>, go |-> TRUE, ctx |-> ctx, old |-> ctx,
                          oldDeps |-> <<>>]>>
                  ELSE <<>>
+        \* setState callbacks run once, in FIFO order, right after componentDidUpdate
+        \* (and still run when shouldComponentUpdate returns FALSE).
+        callbacks == [i \in 1..Len(P.callbacks) |->
+                         [kind |-> "layout", tag |-> "callback", id |-> P.callbacks[i],
+                          deps |-> <<>>, go |-> TRUE, ctx |-> ctx, old |-> ctx,
+                          oldDeps |-> <<>>]]
         rendered == Render(element.type, element.props, state, acc.world)
         \* React's own effect for each external store comes before the others,
         \* unless the render lists its StoreSubscription among them.
@@ -426,7 +432,7 @@ Component(acc, path, element, forced, lanes, stop) ==
                     done == [node EXCEPT
                                 !.fx = Effects(old, IF class THEN lifecycle
                                                    ELSE subscriptions \o effects, ctx)
-                                       \o catch,
+                                       \o catch \o callbacks,
                                 !.events = out.events,
                                 !.alt = IF changed THEN TRUE ELSE @,
                                 !.kids = ChildPaths(below, path, out.children, 1)]
@@ -437,10 +443,10 @@ Component(acc, path, element, forced, lanes, stop) ==
                 below == FoldSeq(LAMBDA a, c : Bail(a, c, lanes, stop), seen, old.kids)
                 done == [node EXCEPT
                             \* this is the latest, also after a skip.
-                            !.fx = IF skip
-                                   THEN [n \in DOMAIN @ |->
-                                            [@[n] EXCEPT !.go = FALSE, !.ctx = ctx]]
-                                   ELSE Quiet(@),
+                            !.fx = (IF skip
+                                    THEN [n \in DOMAIN @ |->
+                                             [@[n] EXCEPT !.go = FALSE, !.ctx = ctx]]
+                                    ELSE Quiet(@)) \o callbacks,
                             !.alt = IF P.processed THEN FALSE ELSE @,
                             !.last = IF skip /\ acc.under THEN ctx ELSE @,
                             !.kids = SelectSeq(old.kids, LAMBDA c : c \in DOMAIN below.nodes)]

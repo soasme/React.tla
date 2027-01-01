@@ -70,6 +70,12 @@
   transition suspended on `SuspendOn` stays blocked across unrelated `Env`
   changes until it settles. Plain `Suspend` keeps its previous behavior. A
   model that defines its own `SuspendOn` or `Resolve` has to rename it.
+- `WithCallback(update, id)` models `this.setState(next, callback)` on class
+  components: `Do` gets `<<"setStateCallback", id>>` in the commit that applies
+  the update, in FIFO order right after `componentDidUpdate` (and even when
+  `shouldComponentUpdate` returns `FALSE`, #66). Passing `WithCallback` to a
+  function component fails the check. A model that defines its own
+  `WithCallback` has to rename it.
 
 ## 0.4.0
 
