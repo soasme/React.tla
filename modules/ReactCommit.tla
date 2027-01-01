@@ -236,9 +236,21 @@ Enqueue(t, u, lane) ==
                         trans |-> u.trans, lane |-> l]
              eager == u.eager /\ (node.type = "$form" \/ ~IsClass(node.type, node.el.props)) /\ node.q = <<>> /\ ~node.alt
                       /\ Queue!ApplyUpdate(node.state, queued) = node.state
+             \* A Set overwrites an earlier Set to the same hook in the same
+             \* lane when no later update touches that hook, keeping pending
+             \* queues finite when an event fires again before a transition renders.
+             same == IF queued.fn # "set" THEN {}
+                     ELSE {i \in DOMAIN node.q :
+                              /\ node.q[i].hook = queued.hook
+                              /\ node.q[i].fn = "set"
+                              /\ node.q[i].lane = queued.lane
+                              /\ node.q[i].trans = queued.trans
+                              /\ \A j \in (i + 1)..Len(node.q) : node.q[j].hook # queued.hook}
          IN IF eager
             THEN IF node.type = "$form" THEN t
                  ELSE [t EXCEPT ![u.to.path].stale = @ \cup {l}]
+            ELSE IF same # {}
+            THEN [t EXCEPT ![u.to.path].q[CHOOSE i \in same : TRUE] = queued]
             ELSE [t EXCEPT ![u.to.path].q = Append(@, queued)]
 
 EnqueueAll(t, updates, lane) ==
