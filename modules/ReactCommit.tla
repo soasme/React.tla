@@ -376,8 +376,12 @@ Notify(t, world) ==
 Call(s, type, action, ctx) ==
     LET \* The methods of a class read this, not the render they come from.
         now == IF Alive(s.tree, ctx.self) /\ IsClass(type, ctx.props)
-               THEN [ctx EXCEPT !.props = s.tree[ctx.self.path].el.props,
-                                !.state = s.tree[ctx.self.path].state]
+               THEN LET live == s.tree[ctx.self.path]
+                        base == [ctx EXCEPT !.props = live.el.props,
+                                            !.state = live.state]
+                    IN IF "$context" \in DOMAIN live.deps
+                       THEN Put(base, "context", live.deps["$context"])
+                       ELSE base
                ELSE ctx
     IN Do(type, action, now @@ [refs |-> RefsOf(s.refs, ctx.self)], s.world)
 

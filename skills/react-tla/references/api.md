@@ -61,7 +61,7 @@ always current.
 | `<Context.Provider>`, `<Suspense>`, a DOM ref callback | `Provider`, `Suspense`, `Host(RefCallback(id, deps), children)`, `KeyedHost(key, ref, children)` |
 | `createPortal` | `Portal(key, children)` |
 | `<Activity mode={mode}>`, React 19 | `Activity(mode, children)` |
-| a class, an error boundary | `ClassState(state, methods)`, `WithCallback(update, id)` for `this.setState(next, cb)` |
+| a class, an error boundary | `ClassState(state, methods)`, `WithCallback(update, id)` for `this.setState(next, cb)`, `WithContext(state, context, default)` for `contextType` |
 
 Siblings need different keys: two with one key fail the check.
 
