@@ -175,8 +175,9 @@ Reduce(self, hook, reducer, action) ==
     [Update(self, hook, reducer, action) EXCEPT !.eager = FALSE]
 
 \* The same Update or Reduce, with the current world passed to Apply as
-\* Apply(fn, old, [arg |-> arg, world |-> world]) when React runs it
-\* (during render, or on eager evaluation of Update).
+\* Apply(fn, old, [arg |-> arg, world |-> world]). On an empty queue,
+\* WithWorld(Update) computes eagerState at dispatch and reuses it at render;
+\* WithWorld(Reduce) (or an Update on a non-empty queue) runs at render.
 WithWorld(update) == [readsWorld |-> TRUE] @@ update
 
 \* The same update made inside startTransition.

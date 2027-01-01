@@ -234,9 +234,17 @@ Enqueue(t, u, lane, world) ==
              l == IF u.trans THEN "transition" ELSE lane
              base == [to |-> u.to, hook |-> u.hook, fn |-> u.fn, arg |-> u.arg,
                       trans |-> u.trans, lane |-> l]
-             queued == IF "readsWorld" \in DOMAIN u THEN Put(base, "readsWorld", TRUE) ELSE base
-             eager == u.eager /\ (node.type = "$form" \/ ~IsClass(node.type, node.el.props)) /\ node.q = <<>> /\ ~node.alt
-                      /\ Queue!ApplyUpdateWith(node.state, queued, world) = node.state
+             raw == IF "readsWorld" \in DOMAIN u THEN Put(base, "readsWorld", TRUE) ELSE base
+             canEager == u.eager /\ (node.type = "$form" \/ ~IsClass(node.type, node.el.props))
+                         /\ node.q = <<>> /\ ~node.alt
+             eagerState == IF canEager THEN Queue!ApplyUpdateWith(node.state, raw, world)
+                           ELSE node.state
+             eager == canEager /\ eagerState = node.state
+             \* React computes eagerState at dispatch on an empty queue and reuses
+             \* it at render (hasEagerState): keep a WithWorld(Update)'s value as a set.
+             queued == IF canEager /\ "readsWorld" \in DOMAIN u /\ u.fn # "set"
+                       THEN [base EXCEPT !.fn = "set", !.arg = eagerState[u.hook]]
+                       ELSE raw
              \* A Set overwrites an earlier Set to the same hook in the same
              \* lane when no later update touches that hook, keeping pending
              \* queues finite when an event fires again before a transition renders.
