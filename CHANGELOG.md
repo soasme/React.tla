@@ -58,6 +58,11 @@
   as `state.name` in `Render` so per-instance stores need no parent `gen` prop
   (#108). A model that defines its own `PerInstance` or `UseSelf` has to rename
   it.
+- `WithWorld(update)` passes `[arg |-> arg, world |-> world]` to `Apply` when
+  React runs an `Update` or `Reduce`, so a reducer can read the live `world`
+  at render time (and an eager `Update` on an empty queue reuses its
+  dispatch-time value, #52). A model that defines its own `WithWorld` has to
+  rename it.
 
 ## 0.4.0
 

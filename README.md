@@ -271,6 +271,7 @@ returns one of these:
 | `Set(ctx.self, hook, value)` | `setHook(value)` |
 | `Update(ctx.self, hook, fn, arg)` | `setHook(old => ...)` |
 | `Reduce(ctx.self, hook, reducer, action)` | `dispatch(action)` of `useReducer` |
+| `WithWorld(update)` | `Update` or `Reduce` whose `Apply(fn, old, [arg \|-> arg, world \|-> world])` reads the live `world` when React runs it ([example](examples/StoreReducer.tla)) |
 | `Transition(update)` | the update, inside `startTransition` |
 | `StartTransition(ctx.self, "isPending", updates)` | `startTransition` of `useTransition`; a sequence of updates |
 | `Action(name, arg)` | a task that is the rest of an async `startTransition` callback |

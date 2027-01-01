@@ -296,6 +296,33 @@
       "spec": "examples/QueryObserverFixed.tla"
     },
     {
+      "spec": "tests/models/WorldReducer.tla"
+    },
+    {
+      "spec": "tests/models/WorldReducer.tla",
+      "config": "tests/models/WorldReducerStrict.cfg"
+    },
+    {
+      "spec": "tests/models/WorldReducer.tla",
+      "config": "tests/models/WorldReducerWindow.cfg",
+      "result": "safety failure"
+    },
+    {
+      "spec": "tests/models/WorldUpdateEager.tla"
+    },
+    {
+      "spec": "tests/models/WorldUpdateEager.tla",
+      "config": "tests/models/WorldUpdateEagerMutated.cfg",
+      "result": "safety failure"
+    },
+    {
+      "spec": "examples/StoreReducer.tla",
+      "result": "safety failure"
+    },
+    {
+      "spec": "examples/StoreReducerFixed.tla"
+    },
+    {
       "spec": "examples/StaleSearch.tla",
       "result": "safety failure"
     },

@@ -222,7 +222,7 @@ Alive(t, self) == self.path \in DOMAIN t /\ t[self.path].gen = self.gen
 (* A dropped one asks for no render, but stays in React's queue until the  *)
 (* component is next called. It changes no state then, so only its lane is *)
 (* kept, in stale.                                                         *)
-Enqueue(t, u, lane) ==
+Enqueue(t, u, lane, world) ==
     IF ~Alive(t, u.to) THEN t
     ELSE IF u.fn = "$optimistic"
             /\ Assert(ReactMajor >= 19,
@@ -232,10 +232,19 @@ Enqueue(t, u, lane) ==
              lane |-> "sync"])]
     ELSE LET node == t[u.to.path]
              l == IF u.trans THEN "transition" ELSE lane
-             queued == [to |-> u.to, hook |-> u.hook, fn |-> u.fn, arg |-> u.arg,
-                        trans |-> u.trans, lane |-> l]
-             eager == u.eager /\ (node.type = "$form" \/ ~IsClass(node.type, node.el.props)) /\ node.q = <<>> /\ ~node.alt
-                      /\ Queue!ApplyUpdate(node.state, queued) = node.state
+             base == [to |-> u.to, hook |-> u.hook, fn |-> u.fn, arg |-> u.arg,
+                      trans |-> u.trans, lane |-> l]
+             raw == IF "readsWorld" \in DOMAIN u THEN Put(base, "readsWorld", TRUE) ELSE base
+             canEager == u.eager /\ (node.type = "$form" \/ ~IsClass(node.type, node.el.props))
+                         /\ node.q = <<>> /\ ~node.alt
+             eagerState == IF canEager THEN Queue!ApplyUpdateWith(node.state, raw, world)
+                           ELSE node.state
+             eager == canEager /\ eagerState = node.state
+             \* React computes eagerState at dispatch on an empty queue and reuses
+             \* it at render (hasEagerState): keep a WithWorld(Update)'s value as a set.
+             queued == IF canEager /\ "readsWorld" \in DOMAIN u /\ u.fn # "set"
+                       THEN [base EXCEPT !.fn = "set", !.arg = eagerState[u.hook]]
+                       ELSE raw
              \* A Set overwrites an earlier Set to the same hook in the same
              \* lane when no later update touches that hook, keeping pending
              \* queues finite when an event fires again before a transition renders.
@@ -253,8 +262,8 @@ Enqueue(t, u, lane) ==
             THEN [t EXCEPT ![u.to.path].q[CHOOSE i \in same : TRUE] = queued]
             ELSE [t EXCEPT ![u.to.path].q = Append(@, queued)]
 
-EnqueueAll(t, updates, lane) ==
-    FoldSeq(LAMBDA a, u : Enqueue(a, u, lane), t, updates)
+EnqueueAll(t, updates, lane, world) ==
+    FoldSeq(LAMBDA a, u : Enqueue(a, u, lane, world), t, updates)
 
 Tasks(ctx, type, started) ==
     [n \in 1..Len(started) |-> [type |-> type, ctx |-> ctx] @@ started[n]]
@@ -406,7 +415,7 @@ Absorb(s, result, type, ctx, lane) ==
                            LAMBDA u : u.fn \notin {"$ref", "$action", "$invoke",
                                                    "$listen", "$unlisten", "$emit"})
         queued == EnqueueAll(s.tree,
-                      IF dispatched = <<>> THEN plain ELSE plain \o d.updates, lane)
+                      IF dispatched = <<>> THEN plain ELSE plain \o d.updates, lane, result.world)
         next == [s EXCEPT
             !.world = result.world,
             !.tree = IF result.world = s.world THEN queued ELSE Notify(queued, result.world),

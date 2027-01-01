@@ -281,7 +281,7 @@ Component(acc, path, element, forced, lanes, stop) ==
                   ELSE init
         old == IF mount THEN [blank EXCEPT !.state = queued, !.base = queued]
                ELSE tree[path]
-        P == Queue!Process(old.base, old.q, lanes)
+        P == Queue!ProcessWith(old.base, old.q, lanes, acc.world)
         reshown == ~mount /\ old.hidden
         changed == ~mount /\ \E h \in DOMAIN P.state : P.state[h] # old.state[h]
         \* A new value from a provider renders its consumers, memo or not.
@@ -545,7 +545,7 @@ FormNode(acc, path, element, forced, lanes, stop) ==
         idle == [pending |-> FALSE, data |-> 0]
         old == IF mount THEN [NewNode(element, gen) EXCEPT !.state = idle, !.base = idle]
                ELSE tree[path]
-        P == Queue!Process(old.base, old.q, lanes)
+        P == Queue!ProcessWith(old.base, old.q, lanes, acc.world)
         fresh == mount \/ forced \/ element # old.el
         started == IF mount THEN [acc EXCEPT !.gens = Put(@, path, gen)] ELSE acc
         inside == [started EXCEPT !.env = Put(@, "$formStatus", P.state)]
