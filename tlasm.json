@@ -801,6 +801,21 @@
     {
       "spec": "examples/DropzoneDrag.tla",
       "config": "examples/DropzoneDragFixed.cfg"
+    },
+    {
+      "spec": "tests/models/NodeListeners.tla"
+    },
+    {
+      "spec": "tests/models/NodeListeners.tla",
+      "config": "tests/models/NodeListeners18.cfg"
+    },
+    {
+      "spec": "examples/ToastPause.tla",
+      "result": "safety failure"
+    },
+    {
+      "spec": "examples/ToastPause.tla",
+      "config": "examples/ToastPauseFixed.cfg"
     }
   ]
 }

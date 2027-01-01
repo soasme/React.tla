@@ -104,6 +104,12 @@
   `refs`) without waiting for a render, and `EventsOf(p)` returns the events
   currently offered by the visible instance at `p` (#91). A model that defines
   its own `WithEvents` or `EventsOf` has to rename it.
+- `ListenOn(self, node, name)`, `UnlistenOn(self, node, name)` and
+  `DispatchEventOn(node, name)` scope custom DOM event listeners and
+  synchronous dispatch to a target `node`, and `ListenersOn(node, name)`
+  returns the attached listeners for `(node, name)` in registration order
+  (#114). A model that defines its own `ListenOn`, `UnlistenOn`,
+  `DispatchEventOn` or `ListenersOn` has to rename it.
 
 ## 0.4.0
 

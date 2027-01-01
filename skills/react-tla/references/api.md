@@ -47,8 +47,8 @@ always current.
 | a shared promise awaited again later | `Shared(task)`, `Await(name, arg)`; runs as a microtask with the settled outcome |
 | Suspense waiting on a named promise | `SuspendOn(name, arg)` in `Render`; settled by `Shared` or `Resolve(name, arg)` in `Result.updates` |
 | ignore flag or `AbortController` in a cleanup | `Cancel(result, {Task(name, arg)})` |
-| `addEventListener` on `window`, an observer's callback | `Listen(ctx.self, name)`, `Unlisten(ctx.self, name)`, `ListenWith(ctx.self, name, arg)`, `UnlistenWith(ctx.self, name, arg)` among the updates of setup, cleanup, handler or timer; `Do` gets `<<"event", name>>` or `<<"event", name, arg>>` |
-| the browser or your code dispatching it | `DispatchEvent(name)` among the updates of an `Env` result, or of any `Result` |
+| `addEventListener` on `window`, a node, or an observer's callback | `Listen(ctx.self, name)`, `Unlisten(ctx.self, name)`, `ListenWith(ctx.self, name, arg)`, `UnlistenWith(ctx.self, name, arg)`, `ListenOn(ctx.self, node, name)`, `UnlistenOn(ctx.self, node, name)` among the updates of setup, cleanup, handler or timer; `Do` gets `<<"event", name>>` or `<<"event", name, arg>>` |
+| the browser or your code dispatching it | `DispatchEvent(name)` or `DispatchEventOn(node, name)` among the updates of an `Env` result, or of any `Result` |
 | a discrete native event (`click`, `mouseup`, `touchend`) behind an `Env` result | `Discrete(result)` |
 | `useRef` | `SetRef`, `ReadRef(ctx, name, initial)` |
 | `forwardRef`, `useImperativeHandle` | `WithRef(element, ref)`, `ImperativeHandle(id, ForwardedRef(props), deps)`, `Invoke(handle, method, arg)` |
@@ -84,6 +84,7 @@ render's closures.
 `RefOf(p, name, initial)` (the ref as `ReadRef` would give it now),
 `EventsOf(p)` (the events currently offered by the instance at `p`),
 `Listeners(name)` (attached listeners for `name` in registration order),
+`ListenersOn(node, name)` (attached listeners for `(node, name)` in registration order),
 `ListenersOf(p)` (attached listeners for the instance at `p`). State at a step where
 React still has updates to apply is not on screen yet, so guard what the screen
 shows with `Quiescent`. `Bounded(maxMounts, maxTasks)` is for `CONSTRAINT`.

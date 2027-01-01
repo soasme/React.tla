@@ -690,9 +690,12 @@ RefOf(p, name, initial) ==
     IN IF self \in DOMAIN refs /\ name \in DOMAIN refs[self] THEN refs[self][name]
        ELSE initial
 
-\* Attached listeners for `name` (in registration order), or those of the
-\* instance at `p`.
+\* Attached listeners for `name` (in registration order), those on a target
+\* `node` for `name`, or those of the instance at `p`.
 Listeners(name) == SelectSeq(eventListeners, LAMBDA l : l.name = name)
+ListenersOn(node, name) ==
+    SelectSeq(eventListeners,
+              LAMBDA l : l.name = name /\ "node" \in DOMAIN l /\ l.node = node)
 ListenersOf(p) ==
     LET self == [path |-> p, gen |-> tree[p].gen]
     IN SelectSeq(eventListeners, LAMBDA l : l.ctx.self = self)

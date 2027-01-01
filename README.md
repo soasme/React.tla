@@ -292,7 +292,8 @@ returns one of these:
 | `SetRef(ctx.self, name, value)` | `ref.current = value`, listed with the updates |
 | `Listen(ctx.self, name)`, `Unlisten(ctx.self, name)` | `addEventListener` and `removeEventListener`, listed with the updates |
 | `ListenWith(ctx.self, name, arg)`, `UnlistenWith(ctx.self, name, arg)` | same, with an `arg` delivered as `<<"event", name, arg>>` |
-| `DispatchEvent(name)` | `window.dispatchEvent`, listed with the updates; see [Events of the world](#events-of-the-world) |
+| `ListenOn(ctx.self, node, name)`, `UnlistenOn(ctx.self, node, name)` | `node.addEventListener` and `node.removeEventListener` scoped to `node` |
+| `DispatchEvent(name)`, `DispatchEventOn(node, name)` | `window.dispatchEvent` or `node.dispatchEvent`, listed with the updates; see [Events of the world](#events-of-the-world) |
 
 Tasks of one `name` take `arg`s of one kind: TLC cannot compare `1` with
 `<<1, "end">>`, and stops with "Attempted to compare". Tasks of different names
@@ -493,9 +494,12 @@ sensors on `keydown`), use `ListenWith(ctx.self, name, arg)` and
 with that listener's `ctx`, and `UnlistenWith` removes only the matching `arg`.
 Listeners can be added or removed from effects, handlers, or timers, and `Env`
 can fire a leaked listener even after the root unmounts. Invariants can read
-the attached listeners with `Listeners(name)` (in registration order) and
+the attached listeners with `Listeners(name)` (in registration order),
+`ListenersOn(node, name)` (for a target `node`), and
 `ListenersOf(p)`. [examples/SensorListeners.tla](examples/SensorListeners.tla)
-shows a sensor that attaches `pointerup` immediately and `keydown` from a timer.
+shows a sensor that attaches `pointerup` immediately and `keydown` from a timer,
+and [examples/ToastPause.tla](examples/ToastPause.tla) shows `ListenOn`,
+`UnlistenOn` and `DispatchEventOn` for custom DOM events on a shared node.
 In a real browser React can render between two listeners of a
 user's event; the model, like `dispatchEvent`, does not.
 `FlushSync` in a listener's `Do`, or in an `Env` result, is not modelled: the

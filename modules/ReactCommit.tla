@@ -459,17 +459,21 @@ Called(s, u, type, ctx, lane) ==
     CASE u.fn = "$invoke" -> Invoked(s, u, lane)
       [] u.fn = "$listen" ->
            [s EXCEPT !.eventListeners = Append(@,
-               IF "arg" \in DOMAIN u
-               THEN [name |-> u.name, type |-> type, ctx |-> ctx, arg |-> u.arg]
-               ELSE [name |-> u.name, type |-> type, ctx |-> ctx])]
+               (IF "node" \in DOMAIN u THEN ("node" :> u.node) ELSE EmptyFn)
+               @@ (IF "arg" \in DOMAIN u THEN ("arg" :> u.arg) ELSE EmptyFn)
+               @@ [name |-> u.name, type |-> type, ctx |-> ctx])]
       \* The one that this closure added, or else the oldest of the instance.
       [] u.fn = "$unlisten" ->
-           LET SameArg(l) == IF "arg" \in DOMAIN u
+           LET SameNode(l) == IF "node" \in DOMAIN u
+                              THEN "node" \in DOMAIN l /\ l.node = u.node
+                              ELSE "node" \notin DOMAIN l
+               SameArg(l) == IF "arg" \in DOMAIN u
                              THEN "arg" \in DOMAIN l /\ l.arg = u.arg
                              ELSE "arg" \notin DOMAIN l
                mine == {n \in DOMAIN s.eventListeners :
                            /\ s.eventListeners[n].name = u.name
                            /\ s.eventListeners[n].ctx.self = u.to
+                           /\ SameNode(s.eventListeners[n])
                            /\ SameArg(s.eventListeners[n])}
                same == {n \in mine : s.eventListeners[n].ctx = ctx}
                among == IF same # {} THEN same ELSE mine
@@ -484,7 +488,11 @@ Called(s, u, type, ctx, lane) ==
 (* an event that a listener of an event of the world dispatches has its    *)
 (* own, the default one.                                                   *)
 Emitted(s, u, lane) ==
-    LET mine == SelectSeq(s.eventListeners, LAMBDA l : l.name = u.name)
+    LET SameNode(l) == IF "node" \in DOMAIN u
+                       THEN "node" \in DOMAIN l /\ l.node = u.node
+                       ELSE "node" \notin DOMAIN l
+        mine == SelectSeq(s.eventListeners,
+                          LAMBDA l : l.name = u.name /\ SameNode(l))
         now == IF u.from = "listener" THEN "default" ELSE lane
         Inner(updates) ==
             [n \in DOMAIN updates |->
@@ -495,6 +503,8 @@ Emitted(s, u, lane) ==
             \E n \in DOMAIN a.eventListeners :
                 LET m == a.eventListeners[n]
                 IN m.name = l.name /\ m.type = l.type /\ m.ctx.self = l.ctx.self
+                   /\ ("node" \in DOMAIN m <=> "node" \in DOMAIN l)
+                   /\ ("node" \in DOMAIN l => m.node = l.node)
                    /\ ("arg" \in DOMAIN m <=> "arg" \in DOMAIN l)
                    /\ ("arg" \in DOMAIN l => m.arg = l.arg)
                    /\ m.ctx = l.ctx
