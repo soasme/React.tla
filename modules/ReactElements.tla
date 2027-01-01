@@ -370,6 +370,14 @@ WhenQuiescent(task) == [idle |-> TRUE] @@ task
 (* their own order (due time, then set order) and neither blocks the other. *)
 InOrder(task) == [fifo |-> TRUE] @@ task
 
+(* A task that can finish with any outcome in `outcomes` (a non-empty set), *)
+(* such as {"ok", "error"}. Do gets <<"task", name, arg, outcome>>.         *)
+WithOutcomes(task, outcomes) == [outcomes |-> outcomes] @@ task
+
+(* A promise that resolves or rejects: Do gets <<"task", name, arg, "ok">>  *)
+(* or <<"task", name, arg, "error">>.                                       *)
+Settles(name, arg) == WithOutcomes(Task(name, arg), {"ok", "error"})
+
 (* What an async startTransition callback does after its await, as a task.  *)
 (* List it beside the updates of StartTransition. While one is in flight,   *)
 (* React 19 holds every transition back. Updates made when it finishes are  *)

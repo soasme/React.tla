@@ -31,6 +31,10 @@
   `Timer`, `Late`, `IsTimer`, `Elapse`, `WithClock` or `clock` has to rename
   it, and a model with its own `Next` needs `Elapse` to use timers.
 - `CancelNamed` gives up an instance's tasks by name, whatever their `arg`.
+- `WithOutcomes(task, outcomes)` and `Settles(name, arg)` let one task finish
+  with any outcome in a non-empty set (`"ok"` or `"error"` for `Settles`); `Do`
+  gets `<<"task", name, arg, outcome>>`. A model that defines its own
+  `WithOutcomes` or `Settles` has to rename it.
 
 ## 0.4.0
 

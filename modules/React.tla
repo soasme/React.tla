@@ -287,20 +287,29 @@ LOCAL Synchronous ==
     \/ passive # <<>> /\ flushNow
     \/ status = "mounted" /\ PendingLane(tree, "sync")
 
-\* The n-th task runs.
-LOCAL Finish(n) ==
+\* The n-th task runs with `action`.
+LOCAL RunTask(n, action) ==
     /\ LET task == tasks[n]
            rest == SubSeq(tasks, 1, n - 1) \o SubSeq(tasks, n + 1, Len(tasks))
            before == State(tree, world, rest, log)
-           \* An action of useActionState, or any other task.
-           action == IF task.pending = "" THEN <<"task", task.name, task.arg>>
-                     ELSE <<"action", task.name, task.arg[1], task.arg[2]>>
            result == Committer!Call(before, task.type, action, task.ctx)
            done == IF task.pending = "" THEN [s |-> before, result |-> result]
                    ELSE Committer!FinishAction(before, task, result)
        IN Flushed(done.s, done.result, task.type, task.ctx, "default")
     /\ blocked' = FALSE
     /\ UNCHANGED <<gens, passive, flushNow, status, log, clock>>
+
+\* The n-th task finishes (once per outcome, if it has outcomes).
+LOCAL Finish(n) ==
+    LET task == tasks[n]
+    IN IF task.pending # ""
+       THEN RunTask(n, <<"action", task.name, task.arg[1], task.arg[2]>>)
+       ELSE IF "outcomes" \in DOMAIN task
+       THEN /\ Assert(task.outcomes # {},
+                      "WithOutcomes needs at least one outcome")
+            /\ \E outcome \in task.outcomes :
+                  RunTask(n, <<"task", task.name, task.arg, outcome>>)
+       ELSE RunTask(n, <<"task", task.name, task.arg>>)
 
 LOCAL RunMicrotask ==
     \/ Finish(CHOOSE n \in Microtasks : \A m \in Microtasks : n <= m)

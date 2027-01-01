@@ -58,6 +58,7 @@ for (const [spec, why] of [
   ['React18EffectEvent', 'UseEffectEvent needs ReactMajor = 19'],
   ['FlushSyncInEffect', 'FlushSync is for a handler or a task'],
   ['DuplicateKey', 'Two siblings have the same key'],
+  ['EmptyOutcomes', 'WithOutcomes needs at least one outcome'],
 ].filter(() => shard === 1)) {
   const run = check(`tests/models/${spec}.tla`);
   const ok = run.status !== 0 && (run.stdout + run.stderr).includes(why);
