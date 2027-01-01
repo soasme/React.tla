@@ -131,6 +131,26 @@
       "result": "safety failure"
     },
     {
+      "spec": "tests/models/TaskOutcomes.tla"
+    },
+    {
+      "spec": "tests/models/TaskOutcomes.tla",
+      "config": "tests/models/TaskOutcomesOk.cfg",
+      "result": "safety failure"
+    },
+    {
+      "spec": "tests/models/TaskOutcomes.tla",
+      "config": "tests/models/TaskOutcomesError.cfg",
+      "result": "safety failure"
+    },
+    {
+      "spec": "examples/FetchStatus.tla",
+      "result": "safety failure"
+    },
+    {
+      "spec": "examples/FetchStatusFixed.tla"
+    },
+    {
       "spec": "tests/models/Timers.tla",
       "config": "tests/models/TimersLate.cfg",
       "result": "safety failure"

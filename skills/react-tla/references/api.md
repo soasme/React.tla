@@ -43,6 +43,7 @@ always current.
 | `Date.now()` | `WithClock(max, element)` as `RootElement`, and the variable `clock` |
 | `queueMicrotask`, `.then` of a resolved promise | `Microtask(name, arg)` |
 | answers that arrive in order; work that never overtakes React | `InOrder(task)`, `WhenQuiescent(task)` |
+| a fetch or promise that can resolve or reject | `Settles(name, arg)`, `WithOutcomes(task, outcomes)`; `Do` gets `<<"task", name, arg, outcome>>` |
 | ignore flag or `AbortController` in a cleanup | `Cancel(result, {Task(name, arg)})` |
 | `addEventListener` on `window`, an observer's callback | `Listen(ctx.self, name)`, `Unlisten(ctx.self, name)` among the updates of setup and cleanup; `Do` gets `<<"event", name>>` |
 | the browser or your code dispatching it | `DispatchEvent(name)` among the updates of an `Env` result, or of any `Result` |

@@ -280,6 +280,7 @@ returns one of these:
 | `Timer(name, arg, delay)` | `setTimeout`: see [Timers](#timers) |
 | `Microtask(name, arg)` | `queueMicrotask`: see [Microtasks](#microtasks) |
 | `InOrder(task)`, `WhenQuiescent(task)` | see [The order of tasks](#the-order-of-tasks) |
+| `Settles(name, arg)`, `WithOutcomes(task, outcomes)` | a task that can resolve or reject: see [Tasks that can fail](#tasks-that-can-fail) |
 | `SetRef(ctx.self, name, value)` | `ref.current = value`, listed with the updates |
 | `Listen(ctx.self, name)`, `Unlisten(ctx.self, name)` | `addEventListener` and `removeEventListener`, listed with the updates |
 | `DispatchEvent(name)` | `window.dispatchEvent`, listed with the updates; see [Events of the world](#events-of-the-world) |
@@ -547,6 +548,18 @@ run before that commit's passive effects (and does on React 19.3.1, and on
 `requestAnimationFrame` has no operator of its own: `Timer(name, arg, 1)` runs
 after every timer of delay 0 and after React is done, which is the usual case.
 
+### Tasks that can fail
+
+A fetch can resolve or reject. `Settles(name, arg)` is one task in flight that
+finishes with either `<<"task", name, arg, "ok">>` or
+`<<"task", name, arg, "error">>`, and `WithOutcomes(task, outcomes)` generalizes
+that to any non-empty set of outcomes (`Do` gets
+`<<"task", name, arg, outcome>>`). Both compose with `Cancel`, `CancelNamed`,
+`InOrder`, `WhenQuiescent`, `Timer`, `Late`, `Microtask`, and `FlushSync`.
+Passing an empty set fails the check with a message.
+[examples/FetchStatus.tla](examples/FetchStatus.tla) shows a profile load whose
+stale request can overwrite the screen unless cancelled.
+
 ### Work started before the first render
 
 Code that runs when a module is loaded can start work before anything renders,
@@ -692,6 +705,8 @@ component that remounts or refetches for ever needs
 * Timers: `Timer`, the order they run in, late ones, `clearTimeout` and a clock.
 * Task ordering: `InOrder(task)` keeps tasks of one name in creation order;
   `WhenQuiescent(task)` waits until React has nothing left to do.
+* Tasks with outcomes: `Settles(name, arg)` and `WithOutcomes(task, outcomes)`
+  let one task finish with `"ok"`, `"error"`, or any outcome in a set.
 * `useEffectEvent`: when in a commit an effect event starts to read the new
   render.
 * `useInsertionEffect`: its order against layout effects and refs, and that
