@@ -31,7 +31,7 @@ always current.
 
 | React | model |
 |---|---|
-| `useState`, `useReducer` | a field of `InitState`; `Set`, `Update`, `Reduce` |
+| `useState`, `useReducer` | a field of `InitState`; `Set`, `Update`, `Reduce`, `WithWorld` |
 | `useEffect`, `useLayoutEffect` | `PassiveEffect(id, deps)`, `LayoutEffect(id, deps)`, `EveryRender(effect)` |
 | `useInsertionEffect` | `InsertionEffect(id, deps)`, among the effects; its `Do` can only `SetRef` |
 | `useEffectEvent`, React 19.2 | `UseEffectEvent` among the effects; its body, where `Do` calls it, reads `EffectEventCtx(ctx).props` and `.state` |

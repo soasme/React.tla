@@ -174,6 +174,11 @@ Update(self, hook, fn, arg) ==
 Reduce(self, hook, reducer, action) ==
     [Update(self, hook, reducer, action) EXCEPT !.eager = FALSE]
 
+\* The same Update or Reduce, with the current world passed to Apply as
+\* Apply(fn, old, [arg |-> arg, world |-> world]) when React runs it
+\* (during render, or on eager evaluation of Update).
+WithWorld(update) == [readsWorld |-> TRUE] @@ update
+
 \* The same update made inside startTransition.
 Transition(update) == [update EXCEPT !.trans = TRUE]
 
