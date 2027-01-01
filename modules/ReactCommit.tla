@@ -363,6 +363,16 @@ Cancelled(t, cancel) ==
 CancelledByName(t, result) ==
     "cancelNames" \in DOMAIN result /\ ~t.action /\ t.name \in result.cancelNames
 
+\* Cancelling a Shared task silences only this caller's continuation so the
+\* promise still settles for other Awaiters (as a JS ignore flag does).
+CancelTasks(ts, self, result) ==
+    IF result.cancel = {} /\ "cancelNames" \notin DOMAIN result THEN ts
+    ELSE LET Hit(t) == t.ctx.self = self /\ (\/ Cancelled(t, result.cancel)
+                                             \/ CancelledByName(t, result))
+             kept == SelectSeq(ts, LAMBDA t : ~(Hit(t) /\ ~IsShared(t)))
+         IN [i \in DOMAIN kept |->
+                IF Hit(kept[i]) THEN Put(kept[i], "silent", TRUE) ELSE kept[i]]
+
 \* What a Result does to the state s = [tree, world, tasks, refs, eventListeners, log].
 \* A ref outlives its instance: a late task can still read it. Dispatches to
 \* useActionState only add refs, updates and tasks.
@@ -384,9 +394,7 @@ Absorb(s, result, type, ctx, lane) ==
             !.tree = IF result.world = s.world THEN queued ELSE Notify(queued, result.world),
             !.refs = FoldSeq(WriteRef, IF dispatched = <<>> THEN @ ELSE d.s.refs,
                              SelectSeq(result.updates, LAMBDA u : u.fn = "$ref")),
-            !.tasks = SelectSeq(@, LAMBDA t :
-                          ~(t.ctx.self = ctx.self /\ (\/ Cancelled(t, result.cancel)
-                                                     \/ CancelledByName(t, result))))
+            !.tasks = CancelTasks(@, ctx.self, result)
                       \o Tasks(ctx, type, IF dispatched = <<>> THEN result.tasks
                                            ELSE result.tasks \o d.tasks)]
     IN IF calls = <<>> THEN next

@@ -281,6 +281,7 @@ returns one of these:
 | `Microtask(name, arg)` | `queueMicrotask`: see [Microtasks](#microtasks) |
 | `InOrder(task)`, `WhenQuiescent(task)` | see [The order of tasks](#the-order-of-tasks) |
 | `Settles(name, arg)`, `WithOutcomes(task, outcomes)` | a task that can resolve or reject: see [Tasks that can fail](#tasks-that-can-fail) |
+| `Shared(task)`, `Await(name, arg)` | a promise awaited again later: see [Shared promises](#shared-promises) |
 | `SetRef(ctx.self, name, value)` | `ref.current = value`, listed with the updates |
 | `Listen(ctx.self, name)`, `Unlisten(ctx.self, name)` | `addEventListener` and `removeEventListener`, listed with the updates |
 | `DispatchEvent(name)` | `window.dispatchEvent`, listed with the updates; see [Events of the world](#events-of-the-world) |
@@ -560,6 +561,24 @@ Passing an empty set fails the check with a message.
 [examples/FetchStatus.tla](examples/FetchStatus.tla) shows a profile load whose
 stale request can overwrite the screen unless cancelled.
 
+### Shared promises
+
+`Shared(task)` remembers a task's settled outcome in the variable `settled`, so
+later callers can `Await(name, arg)` it. An `Await` waits while a `Shared` task
+with the same `(name, arg)` is in flight; once it has settled (or immediately
+if it already settled and no new `Shared` task with that `(name, arg)` is
+pending), it runs as a microtask delivering the same action (`<<"task", name,
+arg, outcome>>` if the shared task had outcomes, or `<<"task", name, arg>>`
+otherwise) with the awaiting instance's `ctx`.
+
+Starting a new `Shared` task with the same `(name, arg)` makes `Await` wait for
+the new one and replaces the remembered outcome when it settles. `Cancel` and
+`CancelNamed` on a `Shared` task silence only that caller's continuation while
+keeping the promise in flight for other `Await`ers, including across a
+`StrictMode` cleanup. Models without `Shared` keep `settled` empty.
+[examples/SharedFetch.tla](examples/SharedFetch.tla) shows deduplicated views
+where a second caller joins the first request through `Await`.
+
 ### Work started before the first render
 
 Code that runs when a module is loaded can start work before anything renders,
@@ -707,6 +726,8 @@ component that remounts or refetches for ever needs
   `WhenQuiescent(task)` waits until React has nothing left to do.
 * Tasks with outcomes: `Settles(name, arg)` and `WithOutcomes(task, outcomes)`
   let one task finish with `"ok"`, `"error"`, or any outcome in a set.
+* Shared promises: `Shared(task)` remembers a settled outcome so later callers
+  can `Await(name, arg)` it as a microtask.
 * `useEffectEvent`: when in a commit an effect event starts to read the new
   render.
 * `useInsertionEffect`: its order against layout effects and refs, and that

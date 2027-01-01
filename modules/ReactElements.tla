@@ -378,6 +378,19 @@ WithOutcomes(task, outcomes) == [outcomes |-> outcomes] @@ task
 (* or <<"task", name, arg, "error">>.                                       *)
 Settles(name, arg) == WithOutcomes(Task(name, arg), {"ok", "error"})
 
+(* A shared promise: when it finishes, its outcome is remembered so later   *)
+(* callers can Await(name, arg) it while pending or after it has settled.   *)
+(* Cancelling a Shared task silences only that caller's continuation so the *)
+(* shared promise still settles for other awaiters.                         *)
+Shared(task) == [shared |-> TRUE] @@ task
+IsShared(task) == "shared" \in DOMAIN task
+
+(* Await a Shared task of the same (name, arg). Runs as a microtask once    *)
+(* that task has settled (or at once if already settled and none is         *)
+(* pending), with the awaiting instance's ctx and the same outcome.         *)
+Await(name, arg) == [await |-> TRUE] @@ Task(name, arg)
+IsAwait(task) == "await" \in DOMAIN task
+
 (* What an async startTransition callback does after its await, as a task.  *)
 (* List it beside the updates of StartTransition. While one is in flight,   *)
 (* React 19 holds every transition back. Updates made when it finishes are  *)
