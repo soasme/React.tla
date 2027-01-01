@@ -801,6 +801,21 @@
     {
       "spec": "examples/DropzoneDrag.tla",
       "config": "examples/DropzoneDragFixed.cfg"
+    },
+    {
+      "spec": "tests/models/WorldClosure.tla"
+    },
+    {
+      "spec": "tests/models/WorldClosure.tla",
+      "config": "tests/models/WorldClosure18.cfg"
+    },
+    {
+      "spec": "examples/FormikCallback.tla",
+      "result": "safety failure"
+    },
+    {
+      "spec": "examples/FormikCallback.tla",
+      "config": "examples/FormikCallbackFixed.cfg"
     }
   ]
 }
