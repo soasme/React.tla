@@ -104,6 +104,12 @@
   `refs`) without waiting for a render, and `EventsOf(p)` returns the events
   currently offered by the visible instance at `p` (#91). A model that defines
   its own `WithEvents` or `EventsOf` has to rename it.
+- `UseWorld(name)` in `WithHooks` captures `Apply(name, world, arg)` during
+  render (against the same `world` `Render` sees) into `state.name` and
+  `ctx.state.name` without subscribing to world changes, composing with
+  `PerInstance` and `WithRefs` (#101). Copy it into a ref with
+  `EveryRender(LayoutEffect(..))` and `SetRef` for `useEventCallback` or
+  `useLatest`. A model that defines its own `UseWorld` has to rename it.
 - `ListenOn(self, node, name)`, `UnlistenOn(self, node, name)` and
   `DispatchEventOn(node, name)` scope custom DOM event listeners and
   synchronous dispatch to a target `node`, and `ListenersOn(node, name)`

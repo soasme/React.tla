@@ -398,6 +398,15 @@ fields, so a list that misses `query` leaves `shown` stale, as in React.
 For context, `Provider(context, value, children)` is an element, and a consumer
 declares `UseContext(name, context, default)` next to its memos.
 
+For a render-time snapshot of `world` without subscribing (such as reading a
+state ref in the render body for `useEventCallback` or `useLatest`), declare
+`UseWorld(name)` in `WithHooks`: `Apply(name, world, arg)` runs during render
+and its value is `state.name` in `Render` and `ctx.state.name` in that render's
+effects, handlers and tasks. World changes do not re-render it, and it composes
+with `PerInstance` and `WithRefs`. Copy it into a ref with
+`EveryRender(LayoutEffect(..))` and `SetRef`
+([example](examples/FormikCallback.tla)).
+
 For an external store, declare `UseSyncExternalStore(name, deps)` there too.
 `Apply(name, world, props)` is its `getSnapshot`, and `deps` are those of the
 `useCallback` around `subscribe`. React does the subscribing, so `Do` is not
@@ -500,6 +509,8 @@ the attached listeners with `Listeners(name)` (in registration order),
 shows a sensor that attaches `pointerup` immediately and `keydown` from a timer,
 and [examples/ToastPause.tla](examples/ToastPause.tla) shows `ListenOn`,
 `UnlistenOn` and `DispatchEventOn` for custom DOM events on a shared node.
+Listeners of one `name` take `node`s of one kind: TLC cannot compare a
+`ctx.self` with a string or integer id.
 In a real browser React can render between two listeners of a
 user's event; the model, like `dispatchEvent`, does not.
 `FlushSync` in a listener's `Do`, or in an `Env` result, is not modelled: the
