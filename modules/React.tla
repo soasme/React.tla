@@ -285,11 +285,16 @@ LOCAL RecordSettled(task, action) ==
                       THEN [outcome |-> action[4]]
                       ELSE [done |-> TRUE]
          IN Put(settled, task.name, Put(SettledOf(task.name), task.arg, entry))
-LOCAL PendingShared(t) ==
-    \E m \in DOMAIN tasks :
-        IsShared(tasks[m]) /\ tasks[m].name = t.name /\ tasks[m].arg = t.arg
+LOCAL DropSettled(s, ts) ==
+    IF s = EmptyTree \/ ~\E m \in DOMAIN ts : IsShared(ts[m]) /\ ts[m].name \in DOMAIN s
+    THEN s
+    ELSE LET keep(name) ==
+                 {a \in DOMAIN s[name] :
+                     ~\E m \in DOMAIN ts :
+                         IsShared(ts[m]) /\ ts[m].name = name /\ ts[m].arg = a}
+             names == {name \in DOMAIN s : keep(name) # {}}
+         IN [name \in names |-> [a \in keep(name) |-> s[name][a]]]
 LOCAL Settled(t) ==
-    /\ ~PendingShared(t)
     /\ t.name \in DOMAIN settled
     /\ t.arg \in DOMAIN settled[t.name]
 
@@ -318,7 +323,7 @@ LOCAL RunTask(n, action) ==
                    done == IF task.pending = "" THEN [s |-> before, result |-> result]
                            ELSE Committer!FinishAction(before, task, result)
                IN Flushed(done.s, done.result, task.type, task.ctx, "default")
-    /\ settled' = RecordSettled(tasks[n], action)
+    /\ settled' = DropSettled(RecordSettled(tasks[n], action), tasks')
     /\ blocked' = FALSE
     /\ UNCHANGED <<gens, passive, flushNow, status, log, clock>>
 
@@ -343,15 +348,14 @@ LOCAL RunMicrotask ==
     \/ Finish(CHOOSE n \in Microtasks : \A m \in Microtasks : n <= m)
     \* React 18's scheduler runs the passive effects of a default render in
     \* the same macrotask, unless the render took long: both orders happen.
-    \/ ReactMajor = 18 /\ FlushPassive /\ UNCHANGED <<resume, settled>>
+    \/ ReactMajor = 18 /\ FlushPassive /\ UNCHANGED resume /\ settled' = DropSettled(settled, tasks')
 
 \* What React does by itself. During a flushSync it does only synchronous
 \* work, and no retry or transition.
 Internal ==
     /\ UNCHANGED clock
     /\ IF Microtasks # {} /\ ~Synchronous THEN RunMicrotask
-       ELSE /\ UNCHANGED settled
-            /\ \* A task from before the first render can call flushSync: the render
+       ELSE /\ \* A task from before the first render can call flushSync: the render
                \* waits for the rest of it.
                \/ resume = <<>> /\ Mount /\ UNCHANGED resume
                \/ IF resume = <<>>
@@ -362,6 +366,7 @@ Internal ==
                   ELSE IF status = "mounted" /\ PendingLane(tree, "sync")
                   THEN RenderPending /\ UNCHANGED resume
                   ELSE Resume
+            /\ settled' = DropSettled(settled, tasks')
 
 (* What an Env result, or a task of the world, runs as: it has no          *)
 (* instance, so its tasks belong to the world.                             *)
@@ -397,7 +402,7 @@ LOCAL CarryStale(nodes, heard) ==
 (* that the screen can tear; useSyncExternalStore notices and React        *)
 (* renders everything again at once. Not inside Suspense.                  *)
 Tear(result, At(_)) ==
-    /\ UNCHANGED <<clock, settled>>
+    /\ UNCHANGED clock
     /\ resume = <<>>
     /\ UNCHANGED resume
     /\ Microtasks = {}
@@ -431,6 +436,7 @@ Tear(result, At(_)) ==
                       ELSE LET done == IF stale THEN [redo EXCEPT !.log = walk.log \o @] ELSE walk
                            IN Commit([done EXCEPT !.nodes = CarryStale(@, heard.tree)],
                                      {"transition"}, heard)
+    /\ settled' = DropSettled(settled, tasks')
 
 ----------------------------------------------------------------------------
 (* What happens outside React: it waits while React has synchronous work.  *)
@@ -448,7 +454,8 @@ Dispatch(path, event) ==
            result == Committer!Call(State(tree, world, tasks, log),
                                     node.type, <<"event", event>>, ctx)
        IN Flushed(State(tree, world, tasks, log), result, node.type, ctx, "sync")
-    /\ UNCHANGED <<gens, passive, flushNow, blocked, status, log, clock, settled>>
+    /\ settled' = DropSettled(settled, tasks')
+    /\ UNCHANGED <<gens, passive, flushNow, blocked, status, log, clock>>
 
 \* The form at `path` is submitted.
 SubmitForm(path) ==
@@ -472,7 +479,8 @@ SubmitForm(path) ==
           /\ tasks' = s.tasks
           /\ refs' = s.refs
           /\ eventListeners' = s.eventListeners
-    /\ UNCHANGED <<gens, passive, flushNow, blocked, status, log, resume, clock, settled>>
+    /\ settled' = DropSettled(settled, tasks')
+    /\ UNCHANGED <<gens, passive, flushNow, blocked, status, log, resume, clock>>
 
 \* React has nothing left to do by itself.
 Quiescent ==
@@ -523,7 +531,8 @@ Happen(result) ==
           /\ refs' = s.refs
           /\ eventListeners' = s.eventListeners
     /\ blocked' = FALSE
-    /\ UNCHANGED <<gens, passive, flushNow, status, log, clock, settled>>
+    /\ settled' = DropSettled(settled, tasks')
+    /\ UNCHANGED <<gens, passive, flushNow, status, log, clock>>
 
 External == \E result \in Env(world) : Happen(result)
 
@@ -544,7 +553,8 @@ Unmount ==
     /\ passive' = Committer!Drop(tree, RootPath, "passive")
     /\ flushNow' = TRUE
     /\ status' = "unmounted"
-    /\ UNCHANGED <<gens, blocked, resume, clock, settled>>
+    /\ settled' = DropSettled(settled, tasks')
+    /\ UNCHANGED <<gens, blocked, resume, clock>>
 
 ----------------------------------------------------------------------------
 (* Time passes *)

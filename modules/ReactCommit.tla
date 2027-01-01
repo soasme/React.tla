@@ -365,11 +365,13 @@ CancelledByName(t, result) ==
 
 \* Cancelling a Shared task silences only this caller's continuation so the
 \* promise still settles for other Awaiters (as a JS ignore flag does).
+\* For a Shared(Timer), Cancel / CancelNamed is clearTimeout: the timer is
+\* dropped so it never fires and other Awaiters stay pending.
 CancelTasks(ts, self, result) ==
     IF result.cancel = {} /\ "cancelNames" \notin DOMAIN result THEN ts
     ELSE LET Hit(t) == t.ctx.self = self /\ (\/ Cancelled(t, result.cancel)
                                              \/ CancelledByName(t, result))
-             kept == SelectSeq(ts, LAMBDA t : ~(Hit(t) /\ ~IsShared(t)))
+             kept == SelectSeq(ts, LAMBDA t : ~(Hit(t) /\ (~IsShared(t) \/ IsTimer(t))))
          IN [i \in DOMAIN kept |->
                 IF Hit(kept[i]) THEN Put(kept[i], "silent", TRUE) ELSE kept[i]]
 

@@ -39,7 +39,8 @@
   `settled`, and `Await(name, arg)` waits for it (or runs at once as a
   microtask if already settled) with the awaiting instance's `ctx`; cancelling
   a `Shared` task silences only that caller's continuation so other awaiters
-  still settle. A model
+  still settle, while cancelling a `Shared(Timer)` clears the timer
+  (`clearTimeout`) so awaiters stay pending. A model
   that defines its own `Shared`, `IsShared`, `Await`, `IsAwait` or `settled`
   has to rename it.
 
