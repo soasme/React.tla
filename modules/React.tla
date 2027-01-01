@@ -521,7 +521,7 @@ FinishTask(n) ==
 
 \* The world changes by itself: `result` is one of those Env offers.
 Happen(result) ==
-    /\ status = "mounted"
+    /\ status # "new"
     /\ ~Busy
     /\ UNCHANGED resume
     /\ LET s == Outside(result)
@@ -622,4 +622,11 @@ RefOf(p, name, initial) ==
     LET self == [path |-> p, gen |-> tree[p].gen]
     IN IF self \in DOMAIN refs /\ name \in DOMAIN refs[self] THEN refs[self][name]
        ELSE initial
+
+\* Attached listeners for `name` (in registration order), or those of the
+\* instance at `p`.
+Listeners(name) == SelectSeq(eventListeners, LAMBDA l : l.name = name)
+ListenersOf(p) ==
+    LET self == [path |-> p, gen |-> tree[p].gen]
+    IN SelectSeq(eventListeners, LAMBDA l : l.ctx.self = self)
 =============================================================================

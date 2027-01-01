@@ -284,6 +284,7 @@ returns one of these:
 | `Shared(task)`, `Await(name, arg)` | a promise awaited again later: see [Shared promises](#shared-promises) |
 | `SetRef(ctx.self, name, value)` | `ref.current = value`, listed with the updates |
 | `Listen(ctx.self, name)`, `Unlisten(ctx.self, name)` | `addEventListener` and `removeEventListener`, listed with the updates |
+| `ListenWith(ctx.self, name, arg)`, `UnlistenWith(ctx.self, name, arg)` | same, with an `arg` delivered as `<<"event", name, arg>>` |
 | `DispatchEvent(name)` | `window.dispatchEvent`, listed with the updates; see [Events of the world](#events-of-the-world) |
 
 Tasks of one `name` take `arg`s of one kind: TLC cannot compare `1` with
@@ -468,6 +469,15 @@ under `ReactMajor = 18`.
 
 A task that a listener starts belongs to its instance, and `Cancel` in a cleanup
 gives it up, unlike one of the `Env` result itself. An event is a name, so keep its details in the world.
+When one instance needs several listeners for the same event (such as two
+sensors on `keydown`), use `ListenWith(ctx.self, name, arg)` and
+`UnlistenWith(ctx.self, name, arg)`: `Do` receives `<<"event", name, arg>>`
+with that listener's `ctx`, and `UnlistenWith` removes only the matching `arg`.
+Listeners can be added or removed from effects, handlers, or timers, and `Env`
+can fire a leaked listener even after the root unmounts. Invariants can read
+the attached listeners with `Listeners(name)` (in registration order) and
+`ListenersOf(p)`. [examples/SensorListeners.tla](examples/SensorListeners.tla)
+shows a sensor that attaches `pointerup` immediately and `keydown` from a timer.
 In a real browser React can render between two listeners of a
 user's event; the model, like `dispatchEvent`, does not.
 `FlushSync` in a listener's `Do`, or in an `Env` result, is not modelled: the

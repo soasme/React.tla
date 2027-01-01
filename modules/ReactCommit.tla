@@ -406,11 +406,19 @@ Absorb(s, result, type, ctx, lane) ==
 Called(s, u, type, ctx, lane) ==
     CASE u.fn = "$invoke" -> Invoked(s, u, lane)
       [] u.fn = "$listen" ->
-           [s EXCEPT !.eventListeners = Append(@, [name |-> u.name, type |-> type, ctx |-> ctx])]
+           [s EXCEPT !.eventListeners = Append(@,
+               IF "arg" \in DOMAIN u
+               THEN [name |-> u.name, type |-> type, ctx |-> ctx, arg |-> u.arg]
+               ELSE [name |-> u.name, type |-> type, ctx |-> ctx])]
       \* The one that this closure added, or else the oldest of the instance.
       [] u.fn = "$unlisten" ->
-           LET mine == {n \in DOMAIN s.eventListeners :
-                           s.eventListeners[n].name = u.name /\ s.eventListeners[n].ctx.self = u.to}
+           LET SameArg(l) == IF "arg" \in DOMAIN u
+                             THEN "arg" \in DOMAIN l /\ l.arg = u.arg
+                             ELSE "arg" \notin DOMAIN l
+               mine == {n \in DOMAIN s.eventListeners :
+                           /\ s.eventListeners[n].name = u.name
+                           /\ s.eventListeners[n].ctx.self = u.to
+                           /\ SameArg(s.eventListeners[n])}
                same == {n \in mine : s.eventListeners[n].ctx = ctx}
                among == IF same # {} THEN same ELSE mine
                first == CHOOSE n \in among : \A m \in among : n <= m
@@ -435,10 +443,14 @@ Emitted(s, u, lane) ==
             \E n \in DOMAIN a.eventListeners :
                 LET m == a.eventListeners[n]
                 IN m.name = l.name /\ m.type = l.type /\ m.ctx.self = l.ctx.self
+                   /\ ("arg" \in DOMAIN m <=> "arg" \in DOMAIN l)
+                   /\ ("arg" \in DOMAIN l => m.arg = l.arg)
                    /\ m.ctx = l.ctx
         Deliver(a, l) ==
             IF ~There(a, l) THEN a ELSE
-            LET result == Call(a, l.type, <<"event", u.name>>, l.ctx)
+            LET action == IF "arg" \in DOMAIN l THEN <<"event", u.name, l.arg>>
+                          ELSE <<"event", u.name>>
+                result == Call(a, l.type, action, l.ctx)
             IN Absorb(a, [result EXCEPT !.updates = Inner(@)], l.type, l.ctx, now)
     IN FoldSeq(Deliver, s, mine)
 

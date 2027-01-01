@@ -46,7 +46,7 @@ always current.
 | a fetch or promise that can resolve or reject | `Settles(name, arg)`, `WithOutcomes(task, outcomes)`; `Do` gets `<<"task", name, arg, outcome>>` |
 | a shared promise awaited again later | `Shared(task)`, `Await(name, arg)`; runs as a microtask with the settled outcome |
 | ignore flag or `AbortController` in a cleanup | `Cancel(result, {Task(name, arg)})` |
-| `addEventListener` on `window`, an observer's callback | `Listen(ctx.self, name)`, `Unlisten(ctx.self, name)` among the updates of setup and cleanup; `Do` gets `<<"event", name>>` |
+| `addEventListener` on `window`, an observer's callback | `Listen(ctx.self, name)`, `Unlisten(ctx.self, name)`, `ListenWith(ctx.self, name, arg)`, `UnlistenWith(ctx.self, name, arg)` among the updates of setup, cleanup, handler or timer; `Do` gets `<<"event", name>>` or `<<"event", name, arg>>` |
 | the browser or your code dispatching it | `DispatchEvent(name)` among the updates of an `Env` result, or of any `Result` |
 | a discrete native event (`click`, `mouseup`, `touchend`) behind an `Env` result | `Discrete(result)` |
 | `useRef` | `SetRef`, `ReadRef(ctx, name, initial)` |
@@ -80,7 +80,9 @@ render's closures.
 
 `Quiescent` (React has nothing left to do), `tasks` (work in flight), `world`,
 `log`, `Instances(type)`, `StateOf(p)`, `PropsOf(p)`,
-`RefOf(p, name, initial)` (the ref as `ReadRef` would give it now). State at a step where
+`RefOf(p, name, initial)` (the ref as `ReadRef` would give it now),
+`Listeners(name)` (attached listeners for `name` in registration order),
+`ListenersOf(p)` (attached listeners for the instance at `p`). State at a step where
 React still has updates to apply is not on screen yet, so guard what the screen
 shows with `Quiescent`. `Bounded(maxMounts, maxTasks)` is for `CONSTRAINT`.
 

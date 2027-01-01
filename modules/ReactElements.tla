@@ -446,6 +446,10 @@ DispatchAction(self, name, isPending, arg) ==
 (***************************************************************************)
 Listen(self, name) == [fn |-> "$listen", hook |-> "$listener", to |-> self, name |-> name]
 Unlisten(self, name) == [Listen(self, name) EXCEPT !.fn = "$unlisten"]
+\* Same, with an `arg` (e.g. a sensor id) delivered as <<"event", name, arg>>
+\* so one instance can hold and remove several listeners for the same event.
+ListenWith(self, name, arg) == [arg |-> arg] @@ Listen(self, name)
+UnlistenWith(self, name, arg) == [arg |-> arg] @@ Unlisten(self, name)
 \* `from` is who dispatched: React's code, the world, or a listener of the world's.
 DispatchEvent(name) == [fn |-> "$emit", hook |-> "$listener", name |-> name, from |-> "react"]
 

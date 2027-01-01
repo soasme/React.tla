@@ -230,6 +230,30 @@
       "result": "safety failure"
     },
     {
+      "spec": "tests/models/Listeners.tla"
+    },
+    {
+      "spec": "tests/models/Listeners.tla",
+      "config": "tests/models/ListenersRepeat.cfg",
+      "result": "safety failure"
+    },
+    {
+      "spec": "tests/models/Listeners.tla",
+      "config": "tests/models/ListenersLeak.cfg",
+      "result": "safety failure"
+    },
+    {
+      "spec": "tests/models/ListenersUnmount.tla",
+      "result": "safety failure"
+    },
+    {
+      "spec": "examples/SensorListeners.tla",
+      "result": "safety failure"
+    },
+    {
+      "spec": "examples/SensorListenersFixed.tla"
+    },
+    {
       "spec": "examples/StaleSearch.tla",
       "result": "safety failure"
     },
