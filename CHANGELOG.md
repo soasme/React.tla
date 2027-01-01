@@ -76,6 +76,11 @@
   `shouldComponentUpdate` returns `FALSE`, #66). Passing `WithCallback` to a
   function component fails the check. A model that defines its own
   `WithCallback` has to rename it.
+- `EventsWhenQuiescent(element)` around `RootElement` offers handler events,
+  form submits and `Env` steps only when React is `Quiescent`, disables
+  mid-transition `Tear`, and composes with `WithClock`, `WithTasks` and
+  `Hydrate` in any order (#87). A model that defines its own
+  `EventsWhenQuiescent` has to rename it.
 
 ## 0.4.0
 
