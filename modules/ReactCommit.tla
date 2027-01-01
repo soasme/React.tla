@@ -379,7 +379,22 @@ Notify(t, world, refs) ==
            THEN [t[p] EXCEPT !.q = Append(@, f)]
            ELSE t[p]]
 
-\* Do, with the instance's refs as they are now.
+\* First mounted DOM node rendered by the subtree at `path`, or NoInstance.
+RECURSIVE FirstDom(_, _)
+RECURSIVE FirstDomOf(_, _)
+FirstDomOf(t, kids) ==
+    IF kids = <<>> THEN NoInstance
+    ELSE LET d == FirstDom(t, Head(kids))
+         IN IF d # NoInstance THEN d ELSE FirstDomOf(t, Tail(kids))
+
+FirstDom(t, path) ==
+    IF path \notin DOMAIN t \/ t[path].hidden THEN NoInstance
+    ELSE LET node == t[path]
+         IN IF node.type \in {"$host", "$text", "$form"}
+            THEN [path |-> path, gen |-> node.gen]
+            ELSE FirstDomOf(t, node.kids)
+
+\* Do, with the instance's refs and DOM node as they are now.
 Call(s, type, action, ctx) ==
     LET \* The methods of a class read this, not the render they come from.
         now == IF Alive(s.tree, ctx.self) /\ IsClass(type, ctx.props)
@@ -390,7 +405,10 @@ Call(s, type, action, ctx) ==
                        THEN Put(base, "context", live.deps["$context"])
                        ELSE base
                ELSE ctx
-    IN Do(type, action, now @@ [refs |-> RefsOf(s.refs, ctx.self)], s.world)
+        dom == IF "dom" \in DOMAIN ctx THEN ctx.dom
+               ELSE IF Alive(s.tree, ctx.self) THEN FirstDom(s.tree, ctx.self.path)
+               ELSE NoInstance
+    IN Do(type, action, now @@ [refs |-> RefsOf(s.refs, ctx.self), dom |-> dom], s.world)
 
 RECURSIVE Absorb(_, _, _, _, _)
 RECURSIVE Called(_, _, _, _, _)
@@ -605,8 +623,13 @@ RunOp(s, op, lane) ==
     THEN [s EXCEPT !.tree = Notify(@, s.world, s.refs),
                    !.log = Trail(@, [e |-> Phase(op), c |-> op.type, k |-> op.key,
                                      id |-> op.id, d |-> op.deps])]
-    ELSE LET result == IF op.tag = "store" THEN Nothing(s.world)
-                       ELSE Call(s, op.type, <<op.run, op.id>>, op.ctx)
+    ELSE LET callCtx == IF IsRef(op)
+                        THEN op.ctx @@ [dom |-> IF op.run = "setup" /\ op.path \in DOMAIN s.tree
+                                                THEN [path |-> op.path, gen |-> s.tree[op.path].gen]
+                                                ELSE NoInstance]
+                        ELSE op.ctx
+             result == IF op.tag = "store" THEN Nothing(s.world)
+                       ELSE Call(s, op.type, <<op.run, op.id>>, callCtx)
              entry == [e |-> Phase(op), c |-> op.type, k |-> op.key, id |-> op.id,
                        d |-> op.deps]
          IN IF /\ op.kind = "insertion"

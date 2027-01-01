@@ -52,6 +52,7 @@ always current.
 | the browser or your code dispatching it | `DispatchEvent(name)` or `DispatchEventOn(node, name)` among the updates of an `Env` result, or of any `Result` |
 | a discrete native event (`click`, `mouseup`, `touchend`) behind an `Env` result | `Discrete(result)` |
 | `useRef` | `SetRef`, `ReadRef(ctx, name, initial)` |
+| `findDOMNode`, removed APIs | `ctx.dom` (mounted DOM node `[path, gen]` or `NoInstance`; exact `$host` node in `RefCallback`), `FindDOMNode(ctx)`, `RemovedIn(major, api, value)` |
 | `forwardRef`, `useImperativeHandle` | `WithRef(element, ref)`, `ImperativeHandle(id, ForwardedRef(props), deps)`, `Invoke(handle, method, arg)` |
 | `useMemo`, `useContext`, `useSyncExternalStore`, `useDeferredValue`, `useOptimistic`, `useId`, `useFormStatus` | `WithHooks(state, <<UseMemo(..), UseContext(..), UseId(..), UseSelf(..), UseWorld(..), PerInstance(UseSyncExternalStore(..)), WithRefs(UseSyncExternalStore(..)), ..>>)` |
 | a `subscribe` of `useSyncExternalStore` that does something | also `StoreSubscription(name)` among the effects, where the hook is called; `<<"setup", name>>`, `<<"cleanup", name>>` |

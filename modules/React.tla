@@ -723,4 +723,16 @@ ListenersOn(node, name) ==
 ListenersOf(p) ==
     LET self == [path |-> p, gen |-> tree[p].gen]
     IN SelectSeq(eventListeners, LAMBDA l : l.ctx.self = self)
+
+\* Fail the check when ReactMajor >= major, naming the removed API.
+RemovedIn(major, api, value) ==
+    IF Assert(ReactMajor < major,
+              api \o " was removed in React " \o ToString(major)
+              \o ": needs ReactMajor < " \o ToString(major))
+    THEN value ELSE value
+
+\* ReactDOM.findDOMNode(this): returns the first mounted DOM node ([path, gen]
+\* or NoInstance) rendered by the component. Removed in React 19.
+FindDOMNode(ctx) ==
+    RemovedIn(19, "ReactDOM.findDOMNode", ctx.dom)
 =============================================================================

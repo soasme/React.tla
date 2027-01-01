@@ -291,6 +291,7 @@ returns one of these:
 | `Shared(task)`, `Await(name, arg)` | a promise awaited again later: see [Shared promises](#shared-promises) |
 | `SuspendOn(name, arg)`, `Resolve(name, arg)` | suspend on a named promise until it settles: see [Shared promises](#shared-promises) |
 | `SetRef(ctx.self, name, value)` | `ref.current = value`, listed with the updates |
+| `FindDOMNode(ctx)`, `RemovedIn(major, api, value)` | `ReactDOM.findDOMNode(this)` (first mounted DOM node `ctx.dom`, or `NoInstance`), failing the check when `ReactMajor >= major` ([example](examples/TransitionNodeRef.tla)) |
 | `Listen(ctx.self, name)`, `Unlisten(ctx.self, name)` | `addEventListener` and `removeEventListener`, listed with the updates |
 | `ListenWith(ctx.self, name, arg)`, `UnlistenWith(ctx.self, name, arg)` | same, with an `arg` delivered as `<<"event", name, arg>>` |
 | `ListenOn(ctx.self, node, name)`, `UnlistenOn(ctx.self, node, name)` | `node.addEventListener` and `node.removeEventListener` scoped to `node` |

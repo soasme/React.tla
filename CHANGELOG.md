@@ -122,6 +122,11 @@
   receiving instance's `ctx`, live `refs`, and `Cancel` / `CancelNamed` scope,
   and dropped silently if `to` is no longer mounted (#115). A model that
   defines its own `PostMessage` or `IsMessage` has to rename it.
+- `ctx.dom`, `FindDOMNode(ctx)` and `RemovedIn(major, api, value)` model a
+  component's first mounted DOM node (and the exact `$host` node during
+  `RefCallback` setup, or `NoInstance` on cleanup) and fail the check when an
+  API removed in `ReactMajor >= major` is called (#69). A model that defines
+  its own `FindDOMNode` or `RemovedIn` has to rename it.
 
 ## 0.4.0
 
