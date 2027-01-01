@@ -61,6 +61,8 @@ for (const [spec, why] of [
   ['EmptyOutcomes', 'WithOutcomes needs at least one outcome'],
   ['CallbackInFunction', 'WithCallback is for a class component: useState has no callback'],
   ['ContextInFunction', 'WithContext is for a class component, and context is not a field of its state'],
+  ['React19FindDOMNode', 'ReactDOM.findDOMNode was removed in React 19'],
+  ['React19RemovedApi', 'ReactDOM.render was removed in React 19'],
 ].filter(() => shard === 1)) {
   const run = check(`tests/models/${spec}.tla`);
   const ok = run.status !== 0 && (run.stdout + run.stderr).includes(why);

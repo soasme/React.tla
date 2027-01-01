@@ -846,6 +846,25 @@
     {
       "spec": "examples/CrossTabIdle.tla",
       "config": "examples/CrossTabIdleFixed.cfg"
+    },
+    {
+      "spec": "tests/models/FindDOMNodeTest.tla"
+    },
+    {
+      "spec": "tests/models/FindDOMNodeTest.tla",
+      "config": "tests/models/FindDOMNodeRef19.cfg"
+    },
+    {
+      "spec": "examples/TransitionNodeRef.tla",
+      "result": "safety failure"
+    },
+    {
+      "spec": "examples/TransitionNodeRef.tla",
+      "config": "examples/TransitionNodeRefFixed.cfg"
+    },
+    {
+      "spec": "examples/TransitionNodeRef.tla",
+      "config": "examples/TransitionNodeRef18.cfg"
     }
   ]
 }

@@ -118,7 +118,7 @@ UseEffectEvent ==
 EffectEventCtx(ctx) ==
     IF Assert("$event" \in DOMAIN ctx.refs,
               "EffectEventCtx needs UseEffectEvent among the effects of the component")
-    THEN ctx.refs["$event"] @@ [refs |-> ctx.refs]
+    THEN ctx.refs["$event"] @@ [refs |-> ctx.refs, dom |-> ctx.dom]
     ELSE ctx
 \* An effect with no dependency array runs after every render.
 EveryRender(effect) == [effect EXCEPT !.always = TRUE]
