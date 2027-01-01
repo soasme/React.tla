@@ -158,7 +158,13 @@ Derive(hooks, props, old, at, acc) ==
     ELSE LET h == Head(hooks)
              put(value) == [acc EXCEPT !.state = (h.name :> value) @@ @]
              next ==
-                CASE h.kind = "store" -> put(Apply(h.name, at.world, props))
+                CASE h.kind = "store" ->
+                       put(Apply(h.name, at.world,
+                                 IF "perInstance" \in DOMAIN h
+                                 THEN [self |-> at.self, props |-> props]
+                                 ELSE props))
+                  [] h.kind = "self" ->
+                       put(at.self)
                   [] h.kind = "context" ->
                        IF Status(h)
                        THEN [put(Value(at.env, h)) EXCEPT
@@ -285,7 +291,10 @@ Component(acc, path, element, forced, lanes, stop) ==
         \* A hidden component is not subscribed to its stores.
         torn == ~mount /\ ~old.off /\ \E i \in DOMAIN hooks :
                     /\ hooks[i].kind = "store"
-                    /\ Apply(hooks[i].name, acc.world, element.props) # old.state[hooks[i].name]
+                    /\ Apply(hooks[i].name, acc.world,
+                             IF "perInstance" \in DOMAIN hooks[i]
+                             THEN [self |-> [path |-> path, gen |-> gen], props |-> element.props]
+                             ELSE element.props) # old.state[hooks[i].name]
         \* Optimistic updates hold until the transition around them renders.
         opt == (IF "transition" \in lanes /\ "held" \notin lanes THEN <<>> ELSE old.opt)
                \o SelectSeq(old.q, LAMBDA u : u.fn = "$optimistic" /\ u.lane \in lanes)

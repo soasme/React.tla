@@ -393,7 +393,12 @@ declares `UseContext(name, context, default)` next to its memos.
 For an external store, declare `UseSyncExternalStore(name, deps)` there too.
 `Apply(name, world, props)` is its `getSnapshot`, and `deps` are those of the
 `useCallback` around `subscribe`. React does the subscribing, so `Do` is not
-called for it.
+called for it. Wrap it in `PerInstance(UseSyncExternalStore(name, deps))` for
+a per-instance store such as an observer created in `useState`: `Apply` then
+receives `[self |-> self, props |-> props]` instead of `props`. Declare
+`UseSelf(name)` beside it when `Render` also reads that instance's entry from
+`world`, keyed by `state.name`. [examples/QueryObserver.tla](examples/QueryObserver.tla)
+shows a per-instance observer keyed by `ctx.self`.
 
 When subscribing does something, as a query observer that starts a fetch does,
 also list `StoreSubscription(name)` among the effects of `Output`, where the

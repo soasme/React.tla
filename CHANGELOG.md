@@ -53,6 +53,11 @@
   place in the pending queue when no later update touches that hook, keeping
   models with transitions finite when an event fires again before the
   transition renders (#120).
+- `PerInstance(UseSyncExternalStore(name, deps))` passes `[self |-> self, props
+  |-> props]` to `Apply`, and `UseSelf(name)` exposes the instance's `ctx.self`
+  as `state.name` in `Render` so per-instance stores need no parent `gen` prop
+  (#108). A model that defines its own `PerInstance` or `UseSelf` has to rename
+  it.
 
 ## 0.4.0
 

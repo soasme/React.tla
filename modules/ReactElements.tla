@@ -241,6 +241,11 @@ WithReads(state, reads) == state @@ ("$reads" :> reads)
 (* at the same place, has it. Its text is not modelled.                     *)
 UseId(name) == [kind |-> "id", name |-> name]
 
+(* The instance's own ctx.self ([path, gen]), available as state.name in  *)
+(* Render (and in UseMemo / StoreSubscription deps), so Render can read   *)
+(* per-instance data from world keyed by ctx.self.                        *)
+UseSelf(name) == [kind |-> "self", name |-> name]
+
 (***************************************************************************)
 (* A class component. InitState returns this.state through ClassState, with *)
 (* the names of the methods the class defines, out of                       *)
@@ -282,6 +287,11 @@ UseContext(name, context, default) ==
 \* gives another snapshot renders the component at once. When subscribing
 \* or unsubscribing does something, list StoreSubscription among the effects.
 UseSyncExternalStore(name, deps) == [kind |-> "store", name |-> name, deps |-> deps]
+
+\* A UseSyncExternalStore whose getSnapshot is per instance: Apply receives
+\* [self |-> self, props |-> props] instead of props, where self is the
+\* instance's ctx.self.
+PerInstance(store) == [perInstance |-> TRUE] @@ store
 
 (* The subscribe of the UseSyncExternalStore called name, listed among the  *)
 (* effects of Output where the hook is called: React subscribes in a        *)

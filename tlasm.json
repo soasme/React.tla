@@ -277,6 +277,25 @@
       "spec": "examples/ZombiePropFixed.tla"
     },
     {
+      "spec": "tests/models/InstanceStore.tla"
+    },
+    {
+      "spec": "tests/models/InstanceStore.tla",
+      "config": "tests/models/InstanceStoreStrict.cfg"
+    },
+    {
+      "spec": "tests/models/InstanceStore.tla",
+      "config": "tests/models/InstanceStoreReach.cfg",
+      "result": "safety failure"
+    },
+    {
+      "spec": "examples/QueryObserver.tla",
+      "result": "safety failure"
+    },
+    {
+      "spec": "examples/QueryObserverFixed.tla"
+    },
+    {
       "spec": "examples/StaleSearch.tla",
       "result": "safety failure"
     },
