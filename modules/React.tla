@@ -311,10 +311,13 @@ LOCAL RunTask(n, action) ==
     /\ LET task == tasks[n]
            rest == SubSeq(tasks, 1, n - 1) \o SubSeq(tasks, n + 1, Len(tasks))
            before == State(tree, world, rest, log)
-           result == Committer!Call(before, task.type, action, task.ctx)
-           done == IF task.pending = "" THEN [s |-> before, result |-> result]
-                   ELSE Committer!FinishAction(before, task, result)
-       IN Flushed(done.s, done.result, task.type, task.ctx, "default")
+       IN IF "silent" \in DOMAIN task
+          THEN /\ tasks' = rest
+               /\ UNCHANGED <<tree, world, refs, eventListeners, resume>>
+          ELSE LET result == Committer!Call(before, task.type, action, task.ctx)
+                   done == IF task.pending = "" THEN [s |-> before, result |-> result]
+                           ELSE Committer!FinishAction(before, task, result)
+               IN Flushed(done.s, done.result, task.type, task.ctx, "default")
     /\ settled' = RecordSettled(tasks[n], action)
     /\ blocked' = FALSE
     /\ UNCHANGED <<gens, passive, flushNow, status, log, clock>>

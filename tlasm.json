@@ -167,6 +167,23 @@
       "spec": "tests/models/SharedTaskRestart.tla"
     },
     {
+      "spec": "tests/models/SharedTaskCancel.tla"
+    },
+    {
+      "spec": "tests/models/SharedTaskCancel.tla",
+      "config": "tests/models/SharedTaskCancelProd.cfg"
+    },
+    {
+      "spec": "tests/models/SharedTaskCancel.tla",
+      "config": "tests/models/SharedTaskCancelOk.cfg",
+      "result": "safety failure"
+    },
+    {
+      "spec": "tests/models/SharedTaskCancel.tla",
+      "config": "tests/models/SharedTaskCancelError.cfg",
+      "result": "safety failure"
+    },
+    {
       "spec": "examples/SharedFetch.tla",
       "result": "safety failure"
     },

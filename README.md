@@ -572,8 +572,10 @@ arg, outcome>>` if the shared task had outcomes, or `<<"task", name, arg>>`
 otherwise) with the awaiting instance's `ctx`.
 
 Starting a new `Shared` task with the same `(name, arg)` makes `Await` wait for
-the new one and replaces the remembered outcome when it settles. Models without
-`Shared` keep `settled` empty.
+the new one and replaces the remembered outcome when it settles. `Cancel` and
+`CancelNamed` on a `Shared` task silence only that caller's continuation while
+keeping the promise in flight for other `Await`ers, including across a
+`StrictMode` cleanup. Models without `Shared` keep `settled` empty.
 [examples/SharedFetch.tla](examples/SharedFetch.tla) shows deduplicated views
 where a second caller joins the first request through `Await`.
 

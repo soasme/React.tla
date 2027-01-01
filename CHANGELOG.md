@@ -37,7 +37,9 @@
   `WithOutcomes` or `Settles` has to rename it.
 - `Shared(task)` remembers a task's settled outcome in the new variable
   `settled`, and `Await(name, arg)` waits for it (or runs at once as a
-  microtask if already settled) with the awaiting instance's `ctx`. A model
+  microtask if already settled) with the awaiting instance's `ctx`; cancelling
+  a `Shared` task silences only that caller's continuation so other awaiters
+  still settle. A model
   that defines its own `Shared`, `IsShared`, `Await`, `IsAwait` or `settled`
   has to rename it.
 
