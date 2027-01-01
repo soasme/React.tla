@@ -286,6 +286,7 @@ returns one of these:
 | `Timer(name, arg, delay)` | `setTimeout`: see [Timers](#timers) |
 | `Microtask(name, arg)` | `queueMicrotask`: see [Microtasks](#microtasks) |
 | `InOrder(task)`, `WhenQuiescent(task)` | see [The order of tasks](#the-order-of-tasks) |
+| `PostMessage(channel, to, message)` | a `BroadcastChannel` message delivered later, FIFO per `(channel, sender, receiver)`, to `to` as `<<"message", channel, message>>` ([example](examples/CrossTabIdle.tla)) |
 | `Settles(name, arg)`, `WithOutcomes(task, outcomes)` | a task that can resolve or reject: see [Tasks that can fail](#tasks-that-can-fail) |
 | `Shared(task)`, `Await(name, arg)` | a promise awaited again later: see [Shared promises](#shared-promises) |
 | `SuspendOn(name, arg)`, `Resolve(name, arg)` | suspend on a named promise until it settles: see [Shared promises](#shared-promises) |

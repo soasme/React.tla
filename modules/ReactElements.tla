@@ -442,6 +442,16 @@ WhenQuiescent(task) == [idle |-> TRUE] @@ task
 (* their own order (due time, then set order) and neither blocks the other. *)
 InOrder(task) == [fifo |-> TRUE] @@ task
 
+(* A message posted to another instance's channel (BroadcastChannel):       *)
+(* delivered later, FIFO per (channel, sender, receiver), as                *)
+(* <<"message", channel, message>> with the receiver's ctx and live refs.   *)
+(* SetRef, Cancel/CancelNamed and new tasks belong to the receiver. If `to` *)
+(* is no longer mounted, the message is dropped silently. Channel names     *)
+(* take messages of one kind, and already-posted messages are not cancelled *)
+(* by the sender's Cancel or CancelNamed.                                   *)
+PostMessage(channel, to, message) == [to |-> to] @@ Task(channel, message)
+IsMessage(task) == "to" \in DOMAIN task
+
 (* A task that can finish with any outcome in `outcomes` (a non-empty set), *)
 (* such as {"ok", "error"}. Do gets <<"task", name, arg, outcome>>.         *)
 WithOutcomes(task, outcomes) == [outcomes |-> outcomes] @@ task

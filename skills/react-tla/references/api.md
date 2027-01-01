@@ -43,6 +43,7 @@ always current.
 | `Date.now()` | `WithClock(max, element)` as `RootElement`, and the variable `clock` |
 | `queueMicrotask`, `.then` of a resolved promise | `Microtask(name, arg)` |
 | answers that arrive in order; work that never overtakes React | `InOrder(task)`, `WhenQuiescent(task)` |
+| `BroadcastChannel` message to another instance | `PostMessage(channel, to, message)`; delivered FIFO per `(channel, sender, receiver)` as `<<"message", channel, message>>` with the receiver's `ctx` and live `refs` |
 | a fetch or promise that can resolve or reject | `Settles(name, arg)`, `WithOutcomes(task, outcomes)`; `Do` gets `<<"task", name, arg, outcome>>` |
 | a shared promise awaited again later | `Shared(task)`, `Await(name, arg)`; runs as a microtask with the settled outcome |
 | Suspense waiting on a named promise | `SuspendOn(name, arg)` in `Render`; settled by `Shared` or `Resolve(name, arg)` in `Result.updates` |

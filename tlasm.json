@@ -831,6 +831,21 @@
     {
       "spec": "examples/ToastPause.tla",
       "config": "examples/ToastPauseFixed.cfg"
+    },
+    {
+      "spec": "tests/models/ChannelMessages.tla"
+    },
+    {
+      "spec": "tests/models/ChannelMessages.tla",
+      "config": "tests/models/ChannelMessages18.cfg"
+    },
+    {
+      "spec": "examples/CrossTabIdle.tla",
+      "result": "safety failure"
+    },
+    {
+      "spec": "examples/CrossTabIdle.tla",
+      "config": "examples/CrossTabIdleFixed.cfg"
     }
   ]
 }
