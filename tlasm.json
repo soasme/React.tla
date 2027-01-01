@@ -756,6 +756,21 @@
     {
       "spec": "examples/ControlledPick.tla",
       "config": "examples/ControlledPickQuiet.cfg"
+    },
+    {
+      "spec": "tests/models/ContextAncestors.tla"
+    },
+    {
+      "spec": "tests/models/ContextAncestors.tla",
+      "config": "tests/models/ContextAncestors18.cfg"
+    },
+    {
+      "spec": "examples/ViewportRegister.tla",
+      "result": "safety failure"
+    },
+    {
+      "spec": "examples/ViewportRegister.tla",
+      "config": "examples/ViewportRegisterFixed.cfg"
     }
   ]
 }

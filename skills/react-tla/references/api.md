@@ -23,7 +23,7 @@ them for anything this page only names.
 One `Render`, `InitState` and `Do` serve every component, so branch on `type`.
 
 `action` is `<<"setup", id>>`, `<<"cleanup", id>>`, `<<"event", name>>`,
-`<<"task", name, arg>>`, `<<"setStateCallback", id>>` (or `<<"flushed", then>>`). `ctx` has `self`, `props` and `state`, those of the
+`<<"task", name, arg>>`, `<<"setStateCallback", id>>` (or `<<"flushed", then>>`). `ctx` has `self`, `parent`, `root`, `props` and `state`, those of the
 render that made the closure. `world`, read through the last argument, is
 always current.
 

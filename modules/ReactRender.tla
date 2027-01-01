@@ -68,6 +68,7 @@ NewNode(element, gen) ==
      stale |-> {},
      reattach |-> FALSE, alt |-> FALSE, showing |-> "content",
      content |-> <<>>, fallback |-> <<>>, waits |-> EmptyFn,
+     parent |-> NoInstance, root |-> NoInstance,
      \* Activity. off: hidden by one, with no effects set up. back: shown by
      \* this render. owed: what its hidden subtree has still to render. last:
      \* the ctx of the latest render of a component under one.
@@ -82,6 +83,7 @@ NewNode(element, gen) ==
 EmptyWalk(world, refs, cut, retry) ==
     [nodes |-> EmptyFn, gens |-> gens, log |-> <<>>, pre |-> <<>>,
      susp |-> FALSE, waits |-> EmptyFn, retry |-> retry, abort |-> FALSE, env |-> EmptyFn,
+     parent |-> NoInstance, root |-> NoInstance,
      world |-> world, refs |-> refs, cut |-> cut, order |-> <<>>, mark |-> 0,
      \* err: a component threw and nothing has caught it yet. errored: one
      \* threw at all. failed: the boundaries that are rendering fallbacks.
@@ -347,9 +349,12 @@ Component(acc, path, element, forced, lanes, stop) ==
                           [props |-> element.props, state |-> state])
         lifecycle == <<ClassEffect(IF mount THEN <<>> ELSE <<old.el.props, old.state>>)>>
         self == [path |-> path, gen |-> gen]
+        rootSelf == IF acc.root = NoInstance THEN self ELSE acc.root
         ctx == IF hasCtx
-               THEN [self |-> self, props |-> element.props, state |-> state, context |-> ctxVal]
-               ELSE [self |-> self, props |-> element.props, state |-> state]
+               THEN [self |-> self, parent |-> acc.parent, root |-> rootSelf,
+                     props |-> element.props, state |-> state, context |-> ctxVal]
+               ELSE [self |-> self, parent |-> acc.parent, root |-> rootSelf,
+                     props |-> element.props, state |-> state]
         \* componentDidCatch runs once, in the commit that shows the fallback.
         catch == IF catching /\ "componentDidCatch" \in methods
                  THEN <<[kind |-> "layout", tag |-> "catch", id |-> "class",
@@ -405,6 +410,7 @@ Component(acc, path, element, forced, lanes, stop) ==
                                      ELSE IF need THEN derived.deps ELSE @,
                             !.q = q, !.hidden = FALSE, !.fresh = FALSE,
                             !.reattach = reshown,
+                            !.parent = acc.parent, !.root = rootSelf,
                             !.stale = IF called THEN {} ELSE @,
                             !.last = IF acc.under THEN ctx ELSE @]
         started == IF mount THEN [acc EXCEPT !.gens = Put(@, path, gen)] ELSE acc
@@ -437,7 +443,8 @@ Component(acc, path, element, forced, lanes, stop) ==
                         [i \in DOMAIN derived.run |->
                             [e |-> "memo", c |-> element.type, k |-> element.key,
                              id |-> derived.run[i]]]]
-           ELSE LET below == Children(Done(RenderLog(started, element, derived.run), path),
+           ELSE LET below == Children([Done(RenderLog(started, element, derived.run), path)
+                                         EXCEPT !.parent = self, !.root = rootSelf],
                                       path, out.children,
                                       TRUE, lanes, 1, stop)
                     done == [node EXCEPT
@@ -447,11 +454,13 @@ Component(acc, path, element, forced, lanes, stop) ==
                                 !.events = out.events,
                                 !.alt = IF changed THEN TRUE ELSE @,
                                 !.kids = ChildPaths(below, path, out.children, 1)]
-                IN [below EXCEPT !.nodes = Put(@, path, done)]
+                IN [below EXCEPT !.nodes = Put(@, path, done),
+                                 !.parent = acc.parent, !.root = acc.root]
        ELSE LET \* An update that left the state as it was: render, then stop.
                 seen == IF P.processed /\ ~skip THEN Done(RenderLog(started, element, <<>>), path)
                         ELSE started
-                below == FoldSeq(LAMBDA a, c : Bail(a, c, lanes, stop), seen, old.kids)
+                below == FoldSeq(LAMBDA a, c : Bail(a, c, lanes, stop),
+                                 [seen EXCEPT !.parent = self, !.root = rootSelf], old.kids)
                 done == [node EXCEPT
                             \* this is the latest, also after a skip.
                             !.fx = (IF skip
@@ -461,7 +470,8 @@ Component(acc, path, element, forced, lanes, stop) ==
                             !.alt = IF P.processed THEN FALSE ELSE @,
                             !.last = IF skip /\ acc.under THEN ctx ELSE @,
                             !.kids = SelectSeq(old.kids, LAMBDA c : c \in DOMAIN below.nodes)]
-            IN [below EXCEPT !.nodes = Put(@, path, done)]
+            IN [below EXCEPT !.nodes = Put(@, path, done),
+                             !.parent = acc.parent, !.root = acc.root]
 
 (* A Suspense boundary. Its kids are the content, then the fallback.       *)
 Boundary(acc, path, element, forced, lanes, stop) ==
