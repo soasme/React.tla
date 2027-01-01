@@ -422,7 +422,7 @@ Tear(result, At(_)) ==
                     redo == Renderer!RenderTree(Root, TransitionLanes,
                                                 heard.world, heard.refs, Renderer!NoCut)
                     stale == \E p \in DOMAIN walk.nodes :
-                                 Committer!Stale(walk.nodes[p], heard.world)
+                                 Committer!Stale(p, walk.nodes[p], heard.world)
                 IN /\ n < Len(clean.order)
                    /\ At(clean.nodes[at])
                    /\ IF Unstale(heard.tree) # Unstale(tree)

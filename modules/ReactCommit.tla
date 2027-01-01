@@ -305,20 +305,24 @@ FinishAction(s, task, result) ==
 (* The instances whose external store now gives another snapshot than the  *)
 (* one they rendered get an urgent render.                                 *)
 \* The stores of an instance for which that is so.
-Moved(node, world) ==
+Moved(path, node, world) ==
     IF \/ node.type \in {"$suspense", "$host", "$provider", "$text", "$portal", "$form",
                          "$activity"}
        \/ node.off
     THEN {}
     ELSE LET init == InitState(node.type, node.el.props)
              hooks == IF "$hooks" \in DOMAIN init THEN init["$hooks"] ELSE <<>>
+             self == [path |-> path, gen |-> node.gen]
+             arg(h) == IF "perInstance" \in DOMAIN h
+                       THEN [self |-> self, props |-> node.el.props]
+                       ELSE node.el.props
          IN {hooks[i].name : i \in
                 {j \in DOMAIN hooks :
                     /\ hooks[j].kind = "store"
-                    /\ Apply(hooks[j].name, world, node.el.props) # node.state[hooks[j].name]}}
+                    /\ Apply(hooks[j].name, world, arg(hooks[j])) # node.state[hooks[j].name]}}
 
 \* What React reads before a transition commits, subscribed or not.
-Stale(node, world) == Moved(node, world) # {}
+Stale(path, node, world) == Moved(path, node, world) # {}
 
 (* A store tells its listeners. With a StoreSubscription the instance is   *)
 (* one only between the setup and the cleanup.                             *)
@@ -337,7 +341,7 @@ Forced(q) == \E n \in DOMAIN q : q[n].hook = "$store" /\ q[n].lane = "sync"
 Notify(t, world) ==
     [p \in DOMAIN t |->
         LET f == Force([path |-> p, gen |-> t[p].gen])
-        IN IF (\E name \in Moved(t[p], world) : Heard(t[p], name)) /\ ~Forced(t[p].q)
+        IN IF (\E name \in Moved(p, t[p], world) : Heard(t[p], name)) /\ ~Forced(t[p].q)
            THEN [t[p] EXCEPT !.q = Append(@, f)]
            ELSE t[p]]
 
