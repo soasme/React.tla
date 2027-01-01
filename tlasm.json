@@ -682,6 +682,27 @@
     {
       "spec": "examples/ahooks/Ahooks.tla",
       "result": "safety failure"
+    },
+    {
+      "spec": "tests/models/SuspendPromise.tla"
+    },
+    {
+      "spec": "tests/models/SuspendPromise.tla",
+      "config": "tests/models/SuspendPromise18.cfg"
+    },
+    {
+      "spec": "tests/models/SuspendShared.tla"
+    },
+    {
+      "spec": "tests/models/SuspendTransition.tla"
+    },
+    {
+      "spec": "examples/StalePromise.tla",
+      "result": "safety failure"
+    },
+    {
+      "spec": "examples/StalePromise.tla",
+      "config": "examples/StalePromiseFixed.cfg"
     }
   ]
 }

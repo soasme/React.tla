@@ -14,7 +14,7 @@ them for anything this page only names.
 | `ReactMajor`, `StrictMode`, `Trace` | `18` or `19`, `TRUE`/`FALSE`, `TRUE` to record `log` |
 | `RootElement` | `Element(type, props)`, or `Hydrate(serverWorld, element)`; `WithTasks(tasks, ..)` around it for work in flight at the first render |
 | `InitialWorld` | everything outside React |
-| `Render(type, props, state, world)` | `Output(children, effects, events)`, `Suspend` or `Throw` |
+| `Render(type, props, state, world)` | `Output(children, effects, events)`, `Suspend`, `SuspendOn(name, arg)` or `Throw` |
 | `InitState(type, props)` | a record, a field for each state hook |
 | `Do(type, action, ctx, world)` | effects, cleanups, handlers, finished tasks |
 | `Apply(fn, value, arg)` | updaters, reducers, memos, snapshots; `NoUpdaters` if none |
@@ -45,6 +45,7 @@ always current.
 | answers that arrive in order; work that never overtakes React | `InOrder(task)`, `WhenQuiescent(task)` |
 | a fetch or promise that can resolve or reject | `Settles(name, arg)`, `WithOutcomes(task, outcomes)`; `Do` gets `<<"task", name, arg, outcome>>` |
 | a shared promise awaited again later | `Shared(task)`, `Await(name, arg)`; runs as a microtask with the settled outcome |
+| Suspense waiting on a named promise | `SuspendOn(name, arg)` in `Render`; settled by `Shared` or `Resolve(name, arg)` in `Result.updates` |
 | ignore flag or `AbortController` in a cleanup | `Cancel(result, {Task(name, arg)})` |
 | `addEventListener` on `window`, an observer's callback | `Listen(ctx.self, name)`, `Unlisten(ctx.self, name)`, `ListenWith(ctx.self, name, arg)`, `UnlistenWith(ctx.self, name, arg)` among the updates of setup, cleanup, handler or timer; `Do` gets `<<"event", name>>` or `<<"event", name, arg>>` |
 | the browser or your code dispatching it | `DispatchEvent(name)` among the updates of an `Env` result, or of any `Result` |

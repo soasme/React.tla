@@ -64,7 +64,39 @@ RootPath == <<[k |-> "", i |-> 1]>>
 LOCAL Log(entries) == IF Trace THEN log \o entries ELSE log
 LOCAL State(t, w, ts, l) ==
     [tree |-> t, world |-> w, tasks |-> ts, refs |-> refs, eventListeners |-> eventListeners,
-     log |-> l]
+     log |-> l, settled |-> settled]
+
+LOCAL NotBlocked == [on |-> FALSE, waits |-> EmptyTree]
+LOCAL Put(f, k, v) == (k :> v) @@ f
+LOCAL SettledOf(name) == IF name \in DOMAIN settled THEN settled[name] ELSE EmptyTree
+LOCAL RecordSettled(task, action) ==
+    IF ~IsShared(task) THEN settled
+    ELSE LET entry == IF action[1] = "task" /\ Len(action) = 4
+                      THEN [outcome |-> action[4]]
+                      ELSE [done |-> TRUE]
+         IN Put(settled, task.name, Put(SettledOf(task.name), task.arg, entry))
+LOCAL DropSettled(s, ts) ==
+    IF s = EmptyTree \/ ~\E m \in DOMAIN ts : IsShared(ts[m]) /\ ts[m].name \in DOMAIN s
+    THEN s
+    ELSE LET keep(name) ==
+                 {a \in DOMAIN s[name] :
+                     ~\E m \in DOMAIN ts :
+                         IsShared(ts[m]) /\ ts[m].name = name /\ ts[m].arg = a}
+             names == {name \in DOMAIN s : keep(name) # {}}
+         IN [name \in names |-> [a \in keep(name) |-> s[name][a]]]
+LOCAL Settled(t) ==
+    /\ t.name \in DOMAIN settled
+    /\ t.arg \in DOMAIN settled[t.name]
+LOCAL HasSettledIn(st, waits) ==
+    \E name \in DOMAIN waits :
+        name \in DOMAIN st /\ waits[name] \cap DOMAIN st[name] # {}
+LOCAL HasSettled(waits) == HasSettledIn(settled, waits)
+LOCAL Unblock(plainUnblocks, nextSettled, nextTree) ==
+    IF ~blocked.on THEN blocked
+    ELSE IF blocked.waits = EmptyTree
+         THEN IF plainUnblocks THEN NotBlocked ELSE blocked
+         ELSE IF HasSettledIn(nextSettled, blocked.waits) \/ nextTree # tree
+              THEN NotBlocked ELSE blocked
 
 ----------------------------------------------------------------------------
 (* Steps *)
@@ -87,7 +119,8 @@ LOCAL Fail(walk, lanes, base, entries) ==
        /\ gens' = walk.gens
        /\ passive' = drop("passive")
        /\ flushNow' = ("sync" \in lanes)
-       /\ blocked' = FALSE
+       /\ blocked' = NotBlocked
+       /\ settled' = DropSettled(s.settled, s.tasks)
        /\ status' = "unmounted"
 
 \* React renders once more from the start when a component threw, before it
@@ -133,19 +166,24 @@ LOCAL Commit(walk, lanes, base) ==
        /\ passive' = later
        /\ flushNow' = ("sync" \in lanes)
        \* A commit is a reason to try a waiting transition again.
-       /\ blocked' = FALSE
+       /\ blocked' = NotBlocked
+       /\ settled' = DropSettled(s.settled, s.tasks)
        /\ status' = "mounted"
 
 LOCAL Clean(lanes) == Renderer!RenderTree(Root, lanes, world, refs, Renderer!NoCut)
+LOCAL CleanRetry(paths) == Renderer!RetryTree(Root, paths, world, refs)
 
 LOCAL DoRender(lanes) ==
     LET walk == Clean(lanes)
     IN IF walk.abort
-       THEN /\ blocked' = TRUE
+       THEN /\ blocked' = [on |-> TRUE, waits |-> walk.waits]
             /\ log' = Log(walk.log)
             /\ UNCHANGED <<tree, gens, world, tasks, refs, eventListeners, passive, flushNow,
-                           status>>
+                           status, settled>>
        ELSE Commit(walk, lanes, State(tree, world, tasks, log))
+
+LOCAL DoRenderRetry(paths) ==
+    Commit(CleanRetry(paths), {}, State(tree, world, tasks, log))
 
 LOCAL FlushPassive ==
     /\ passive # <<>>
@@ -157,9 +195,11 @@ LOCAL FlushPassive ==
           /\ refs' = s.refs
           /\ eventListeners' = s.eventListeners
           /\ log' = s.log
+          /\ settled' = DropSettled(s.settled, s.tasks)
+          /\ blocked' = Unblock(FALSE, settled', tree')
     /\ passive' = <<>>
     /\ flushNow' = FALSE
-    /\ UNCHANGED <<gens, blocked, status>>
+    /\ UNCHANGED <<gens, status>>
 
 (* React 19 holds transitions back while an async action is in flight; the *)
 (* catch-up of a deferred value is not one.                                *)
@@ -206,16 +246,27 @@ LOCAL Mount ==
     /\ status = "new"
     /\ IF Hydrates THEN HydrateRoot ELSE DoRender({"default"})
 
+LOCAL CanRetryAt(p) ==
+    /\ tree[p].showing = "fallback"
+    /\ ~tree[p].hidden
+    /\ IF tree[p].waits = EmptyTree
+       THEN CleanRetry({p}).nodes[p].showing = "content"
+       ELSE /\ HasSettled(tree[p].waits)
+            /\ LET walk == CleanRetry({p})
+               IN \/ walk.err
+                  \/ p \notin DOMAIN walk.nodes
+                  \/ walk.nodes[p].showing = "content"
+                  \/ walk.nodes[p].waits # tree[p].waits
+
+LOCAL RetryTargets == {p \in DOMAIN tree : CanRetryAt(p)}
+
 \* Suspense retries when what its content waited for is there.
 LOCAL CanRetry ==
     /\ status = "mounted"
     /\ passive = <<>>
-    /\ \E p \in DOMAIN tree :
-          /\ tree[p].showing = "fallback"
-          /\ ~tree[p].hidden
-          /\ Clean({}).nodes[p].showing = "content"
+    /\ RetryTargets # {}
 
-LOCAL Retry == CanRetry /\ DoRender({})
+LOCAL Retry == CanRetry /\ DoRenderRetry(RetryTargets)
 
 LOCAL HiddenReady ==
     /\ ~PendingLane(tree, "sync")
@@ -237,7 +288,7 @@ LOCAL RenderPending ==
        \/ /\ ~PendingLane(tree, "sync")
           /\ ~PendingLane(tree, "default")
           /\ TransitionReady
-          /\ ~blocked
+          /\ ~blocked.on
           /\ DoRender(TransitionLanes)
        \/ /\ HiddenReady
           /\ DoRender(HiddenLanes)
@@ -255,6 +306,7 @@ LOCAL Flushed(before, result, type, ctx, lane) ==
        /\ tasks' = s.tasks
        /\ refs' = s.refs
        /\ eventListeners' = s.eventListeners
+       /\ settled' = DropSettled(s.settled, s.tasks)
        /\ resume' = IF Flushes(result)
                     \* live: whether there was a tree to flush.
                     THEN <<[type |-> type, ctx |-> ctx, lane |-> lane,
@@ -271,32 +323,12 @@ LOCAL Resume ==
        \* React 18 throws out of flushSync what nothing caught, so the rest
        \* of the handler is skipped. React 19 reports it and returns.
        /\ IF ReactMajor = 18 /\ r.live /\ status = "unmounted"
-          THEN resume' = <<>> /\ UNCHANGED <<tree, world, tasks, refs, eventListeners>>
-          ELSE Flushed(before, result, r.type, r.ctx, r.lane)
-       /\ UNCHANGED <<gens, passive, flushNow, blocked, status, log>>
+          THEN resume' = <<>> /\ UNCHANGED <<tree, world, tasks, refs, eventListeners, settled, blocked>>
+          ELSE /\ Flushed(before, result, r.type, r.ctx, r.lane)
+               /\ blocked' = Unblock(FALSE, settled', tree')
+       /\ UNCHANGED <<gens, passive, flushNow, status, log>>
 
 LOCAL PassiveFirst == passive # <<>> /\ (flushNow \/ PendingLane(tree, "sync"))
-
-LOCAL Put(f, k, v) == (k :> v) @@ f
-LOCAL SettledOf(name) == IF name \in DOMAIN settled THEN settled[name] ELSE EmptyTree
-LOCAL RecordSettled(task, action) ==
-    IF ~IsShared(task) THEN settled
-    ELSE LET entry == IF action[1] = "task" /\ Len(action) = 4
-                      THEN [outcome |-> action[4]]
-                      ELSE [done |-> TRUE]
-         IN Put(settled, task.name, Put(SettledOf(task.name), task.arg, entry))
-LOCAL DropSettled(s, ts) ==
-    IF s = EmptyTree \/ ~\E m \in DOMAIN ts : IsShared(ts[m]) /\ ts[m].name \in DOMAIN s
-    THEN s
-    ELSE LET keep(name) ==
-                 {a \in DOMAIN s[name] :
-                     ~\E m \in DOMAIN ts :
-                         IsShared(ts[m]) /\ ts[m].name = name /\ ts[m].arg = a}
-             names == {name \in DOMAIN s : keep(name) # {}}
-         IN [name \in names |-> [a \in keep(name) |-> s[name][a]]]
-LOCAL Settled(t) ==
-    /\ t.name \in DOMAIN settled
-    /\ t.arg \in DOMAIN settled[t.name]
 
 LOCAL Microtasks ==
     {n \in DOMAIN tasks :
@@ -315,16 +347,17 @@ LOCAL Synchronous ==
 LOCAL RunTask(n, action) ==
     /\ LET task == tasks[n]
            rest == SubSeq(tasks, 1, n - 1) \o SubSeq(tasks, n + 1, Len(tasks))
-           before == State(tree, world, rest, log)
+           recorded == RecordSettled(task, action)
+           before == [State(tree, world, rest, log) EXCEPT !.settled = recorded]
        IN IF "silent" \in DOMAIN task
           THEN /\ tasks' = rest
+               /\ settled' = DropSettled(recorded, rest)
                /\ UNCHANGED <<tree, world, refs, eventListeners, resume>>
           ELSE LET result == Committer!Call(before, task.type, action, task.ctx)
                    done == IF task.pending = "" THEN [s |-> before, result |-> result]
                            ELSE Committer!FinishAction(before, task, result)
                IN Flushed(done.s, done.result, task.type, task.ctx, "default")
-    /\ settled' = DropSettled(RecordSettled(tasks[n], action), tasks')
-    /\ blocked' = FALSE
+    /\ blocked' = Unblock(TRUE, settled', tree')
     /\ UNCHANGED <<gens, passive, flushNow, status, log, clock>>
 
 \* The n-th task finishes (once per outcome, if it has outcomes).
@@ -348,25 +381,24 @@ LOCAL RunMicrotask ==
     \/ Finish(CHOOSE n \in Microtasks : \A m \in Microtasks : n <= m)
     \* React 18's scheduler runs the passive effects of a default render in
     \* the same macrotask, unless the render took long: both orders happen.
-    \/ ReactMajor = 18 /\ FlushPassive /\ UNCHANGED resume /\ settled' = DropSettled(settled, tasks')
+    \/ ReactMajor = 18 /\ FlushPassive /\ UNCHANGED resume
 
 \* What React does by itself. During a flushSync it does only synchronous
 \* work, and no retry or transition.
 Internal ==
     /\ UNCHANGED clock
     /\ IF Microtasks # {} /\ ~Synchronous THEN RunMicrotask
-       ELSE /\ \* A task from before the first render can call flushSync: the render
-               \* waits for the rest of it.
-               \/ resume = <<>> /\ Mount /\ UNCHANGED resume
-               \/ IF resume = <<>>
-                  THEN /\ IF PassiveFirst THEN FlushPassive
-                          ELSE FlushPassive \/ RenderPending \/ Retry
-                       /\ UNCHANGED resume
-                  ELSE IF PassiveFirst THEN FlushPassive /\ UNCHANGED resume
-                  ELSE IF status = "mounted" /\ PendingLane(tree, "sync")
-                  THEN RenderPending /\ UNCHANGED resume
-                  ELSE Resume
-            /\ settled' = DropSettled(settled, tasks')
+       ELSE \* A task from before the first render can call flushSync: the render
+            \* waits for the rest of it.
+            \/ resume = <<>> /\ Mount /\ UNCHANGED resume
+            \/ IF resume = <<>>
+               THEN /\ IF PassiveFirst THEN FlushPassive
+                       ELSE FlushPassive \/ RenderPending \/ Retry
+                    /\ UNCHANGED resume
+               ELSE IF PassiveFirst THEN FlushPassive /\ UNCHANGED resume
+               ELSE IF status = "mounted" /\ PendingLane(tree, "sync")
+               THEN RenderPending /\ UNCHANGED resume
+               ELSE Resume
 
 (* What an Env result, or a task of the world, runs as: it has no          *)
 (* instance, so its tasks belong to the world.                             *)
@@ -410,7 +442,7 @@ Tear(result, At(_)) ==
     /\ passive = <<>>
     /\ ~PendingLane(tree, "sync") /\ ~PendingLane(tree, "default")
     /\ TransitionReady
-    /\ ~blocked
+    /\ ~blocked.on
     /\ LET clean == Clean(TransitionLanes)
            heard == Outside(result)
        IN /\ heard.world # world
@@ -432,11 +464,11 @@ Tear(result, At(_)) ==
                            /\ refs' = heard.refs
                            /\ eventListeners' = heard.eventListeners
                            /\ log' = Log(SubSeq(walk.log, 1, walk.mark))
+                           /\ settled' = DropSettled(heard.settled, heard.tasks)
                            /\ UNCHANGED <<gens, passive, flushNow, blocked, status>>
                       ELSE LET done == IF stale THEN [redo EXCEPT !.log = walk.log \o @] ELSE walk
                            IN Commit([done EXCEPT !.nodes = CarryStale(@, heard.tree)],
                                      {"transition"}, heard)
-    /\ settled' = DropSettled(settled, tasks')
 
 ----------------------------------------------------------------------------
 (* What happens outside React: it waits while React has synchronous work.  *)
@@ -454,8 +486,8 @@ Dispatch(path, event) ==
            result == Committer!Call(State(tree, world, tasks, log),
                                     node.type, <<"event", event>>, ctx)
        IN Flushed(State(tree, world, tasks, log), result, node.type, ctx, "sync")
-    /\ settled' = DropSettled(settled, tasks')
-    /\ UNCHANGED <<gens, passive, flushNow, blocked, status, log, clock>>
+    /\ blocked' = Unblock(FALSE, settled', tree')
+    /\ UNCHANGED <<gens, passive, flushNow, status, log, clock>>
 
 \* The form at `path` is submitted.
 SubmitForm(path) ==
@@ -479,8 +511,9 @@ SubmitForm(path) ==
           /\ tasks' = s.tasks
           /\ refs' = s.refs
           /\ eventListeners' = s.eventListeners
-    /\ settled' = DropSettled(settled, tasks')
-    /\ UNCHANGED <<gens, passive, flushNow, blocked, status, log, resume, clock>>
+          /\ settled' = DropSettled(s.settled, s.tasks)
+          /\ blocked' = Unblock(FALSE, settled', tree')
+    /\ UNCHANGED <<gens, passive, flushNow, status, log, resume, clock>>
 
 \* React has nothing left to do by itself.
 Quiescent ==
@@ -491,7 +524,7 @@ Quiescent ==
     /\ status = "mounted" =>
           /\ ~PendingLane(tree, "sync")
           /\ ~PendingLane(tree, "default")
-          /\ TransitionReady => blocked
+          /\ TransitionReady => blocked.on
           /\ ~CanRetry
           /\ ~HiddenReady
 
@@ -530,8 +563,8 @@ Happen(result) ==
           /\ tasks' = s.tasks
           /\ refs' = s.refs
           /\ eventListeners' = s.eventListeners
-    /\ blocked' = FALSE
-    /\ settled' = DropSettled(settled, tasks')
+          /\ settled' = DropSettled(s.settled, s.tasks)
+          /\ blocked' = Unblock(TRUE, settled', tree')
     /\ UNCHANGED <<gens, passive, flushNow, status, log, clock>>
 
 External == \E result \in Env(world) : Happen(result)
@@ -550,10 +583,10 @@ Unmount ==
           /\ refs' = s.refs
           /\ eventListeners' = s.eventListeners
           /\ log' = s.log
+          /\ settled' = DropSettled(s.settled, s.tasks)
     /\ passive' = Committer!Drop(tree, RootPath, "passive")
     /\ flushNow' = TRUE
     /\ status' = "unmounted"
-    /\ settled' = DropSettled(settled, tasks')
     /\ UNCHANGED <<gens, blocked, resume, clock>>
 
 ----------------------------------------------------------------------------
@@ -584,7 +617,7 @@ Init ==
     /\ eventListeners = <<>>
     /\ passive = <<>>
     /\ flushNow = FALSE
-    /\ blocked = FALSE
+    /\ blocked = NotBlocked
     /\ status = "new"
     /\ log = <<>>
     /\ resume = <<>>
