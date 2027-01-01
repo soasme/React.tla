@@ -249,7 +249,7 @@ Extend `React` and give a value to each constant in the `.cfg` file.
 | `ReactMajor` | `18` or `19` |
 | `StrictMode` | `TRUE` for a development build under `<StrictMode>` |
 | `Trace` | `TRUE` records renders and effects in `log`; `FALSE` checks fewer states |
-| `RootElement` | what `root.render()` gets: `Element(type, props)`, with `Hydrate` or `WithTasks` around it |
+| `RootElement` | what `root.render()` gets: `Element(type, props)`, with `Hydrate`, `WithTasks`, `WithClock` or `EventsWhenQuiescent` around it |
 | `InitialWorld` | everything outside React: a server, a store |
 | `Render(type, props, state, world)` | `Output(children, effects, events)`, `Suspend` or `SuspendOn(name, arg)` |
 | `InitState(type, props)` | a record with one field for each `useState` and `useReducer`, with `WithHooks` for the other hooks |
@@ -763,6 +763,10 @@ component that remounts or refetches for ever needs
 * Timers: `Timer`, the order they run in, late ones, `clearTimeout` and a clock.
 * Task ordering: `InOrder(task)` keeps tasks of one name in creation order;
   `WhenQuiescent(task)` waits until React has nothing left to do.
+* Event quiescence: `EventsWhenQuiescent(element)` around `RootElement`
+  offers handler events, form submits and `Env` steps only when React is
+  `Quiescent` and disables mid-transition `Tear`
+  ([example](examples/ControlledPick.tla)).
 * Tasks with outcomes: `Settles(name, arg)` and `WithOutcomes(task, outcomes)`
   let one task finish with `"ok"`, `"error"`, or any outcome in a set.
 * Shared promises: `Shared(task)` remembers a settled outcome so later callers

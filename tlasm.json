@@ -736,6 +736,26 @@
     {
       "spec": "examples/GroupContext.tla",
       "config": "examples/GroupContextFixed.cfg"
+    },
+    {
+      "spec": "tests/models/EventsWhenQuiescent.tla"
+    },
+    {
+      "spec": "tests/models/EventsWhenQuiescent.tla",
+      "config": "tests/models/EventsWhenQuiescent18.cfg"
+    },
+    {
+      "spec": "tests/models/EventsWhenQuiescent.tla",
+      "config": "tests/models/EventsWhenQuiescentOff.cfg",
+      "result": "safety failure"
+    },
+    {
+      "spec": "examples/ControlledPick.tla",
+      "result": "safety failure"
+    },
+    {
+      "spec": "examples/ControlledPick.tla",
+      "config": "examples/ControlledPickQuiet.cfg"
     }
   ]
 }

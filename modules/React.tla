@@ -52,12 +52,19 @@ LOCAL Renderer == INSTANCE ReactRender
 LOCAL Committer == INSTANCE ReactCommit
 
 LOCAL EmptyTree == [x \in {} |-> 0]
-LOCAL Clocked == RootElement.type = "$clock"
-LOCAL Entry == IF Clocked THEN Head(RootElement.children) ELSE RootElement
-LOCAL Started == Entry.type = "$tasks"
-LOCAL Given == IF Started THEN Head(Entry.children) ELSE Entry
-LOCAL Hydrates == Given.type = "$hydrate"
-LOCAL Root == IF Hydrates THEN Head(Given.children) ELSE Given
+LOCAL Wrappers == {"$quiescent", "$clock", "$tasks", "$hydrate"}
+LOCAL Step(el) == IF el.type \in Wrappers THEN Head(el.children) ELSE el
+LOCAL Layers == <<RootElement, Step(RootElement), Step(Step(RootElement)),
+                  Step(Step(Step(RootElement)))>>
+LOCAL LayerOf(t) == SelectSeq(Layers, LAMBDA el : el.type = t)
+LOCAL QuietEvents == LayerOf("$quiescent") # <<>>
+LOCAL ClockNode == LayerOf("$clock")
+LOCAL Clocked == ClockNode # <<>>
+LOCAL TasksNode == LayerOf("$tasks")
+LOCAL Started == TasksNode # <<>>
+LOCAL HydrateNode == LayerOf("$hydrate")
+LOCAL Hydrates == HydrateNode # <<>>
+LOCAL Root == Step(Layers[4])
 
 \* The path of the root element.
 RootPath == <<[k |-> "", i |-> 1]>>
@@ -228,7 +235,7 @@ LOCAL HiddenLanes == {"offscreen"} \cup (IF Held THEN {"held"} ELSE {})
 
 \* The server's render is logged, then "hydrate", then the client's.
 LOCAL HydrateRoot ==
-    LET serverWorld == Given.props.world
+    LET serverWorld == HydrateNode[1].props.world
         server == Renderer!ServerRender(Root, serverWorld)
         first == Renderer!HydrationRender(Root, world, serverWorld)
         differs == Renderer!Html(server.nodes, RootPath)
@@ -434,6 +441,7 @@ LOCAL CarryStale(nodes, heard) ==
 (* that the screen can tear; useSyncExternalStore notices and React        *)
 (* renders everything again at once. Not inside Suspense.                  *)
 Tear(result, At(_)) ==
+    /\ ~QuietEvents
     /\ UNCHANGED clock
     /\ resume = <<>>
     /\ UNCHANGED resume
@@ -473,10 +481,25 @@ Tear(result, At(_)) ==
 ----------------------------------------------------------------------------
 (* What happens outside React: it waits while React has synchronous work.  *)
 
+\* React has nothing left to do by itself.
+Quiescent ==
+    /\ status # "new"
+    /\ passive = <<>>
+    /\ resume = <<>>
+    /\ Microtasks = {}
+    /\ status = "mounted" =>
+          /\ ~PendingLane(tree, "sync")
+          /\ ~PendingLane(tree, "default")
+          /\ TransitionReady => blocked.on
+          /\ ~CanRetry
+          /\ ~HiddenReady
+
+LOCAL EventReady == ~Busy /\ (QuietEvents => Quiescent)
+
 \* The handler `event` of the instance at `path`: a discrete event.
 Dispatch(path, event) ==
     /\ status = "mounted"
-    /\ ~Busy
+    /\ EventReady
     /\ path \in DOMAIN tree
     /\ ~tree[path].hidden
     /\ event \in tree[path].events
@@ -495,7 +518,7 @@ Dispatch(path, event) ==
 \* The form at `path` is submitted.
 SubmitForm(path) ==
     /\ status = "mounted"
-    /\ ~Busy
+    /\ EventReady
     /\ path \in DOMAIN tree
     /\ tree[path].type = "$form"
     /\ ~tree[path].hidden
@@ -517,19 +540,6 @@ SubmitForm(path) ==
           /\ settled' = DropSettled(s.settled, s.tasks)
           /\ blocked' = Unblock(FALSE, settled', tree')
     /\ UNCHANGED <<gens, passive, flushNow, status, log, resume, clock>>
-
-\* React has nothing left to do by itself.
-Quiescent ==
-    /\ status # "new"
-    /\ passive = <<>>
-    /\ resume = <<>>
-    /\ Microtasks = {}
-    /\ status = "mounted" =>
-          /\ ~PendingLane(tree, "sync")
-          /\ ~PendingLane(tree, "default")
-          /\ TransitionReady => blocked.on
-          /\ ~CanRetry
-          /\ ~HiddenReady
 
 LOCAL Timers == {n \in DOMAIN tasks : IsTimer(tasks[n])}
 
@@ -558,7 +568,7 @@ FinishTask(n) ==
 \* The world changes by itself: `result` is one of those Env offers.
 Happen(result) ==
     /\ status # "new"
-    /\ ~Busy
+    /\ EventReady
     /\ UNCHANGED resume
     /\ LET s == Outside(result)
        IN /\ tree' = s.tree
@@ -599,7 +609,7 @@ Unmount ==
 Elapse ==
     /\ Timers # {}
     /\ \A n \in Timers : tasks[n].left > -tasks[n].slack
-    /\ Clocked => clock < RootElement.props.max
+    /\ Clocked => clock < ClockNode[1].props.max
     /\ Quiescent
     /\ tasks' = [n \in DOMAIN tasks |->
                     IF IsTimer(tasks[n]) THEN [tasks[n] EXCEPT !.left = @ - 1]
@@ -614,7 +624,7 @@ Init ==
     /\ gens = EmptyTree
     /\ world = InitialWorld
     /\ tasks = IF Started
-               THEN Committer!Tasks(OutsideCtx, Outsider, Entry.props.tasks)
+               THEN Committer!Tasks(OutsideCtx, Outsider, TasksNode[1].props.tasks)
                ELSE <<>>
     /\ refs = EmptyTree
     /\ eventListeners = <<>>

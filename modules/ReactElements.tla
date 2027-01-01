@@ -58,6 +58,13 @@ Hydrate(serverWorld, element) ==
 WithTasks(tasks, element) ==
     [KeyedElement("$tasks", NoKey, [tasks |-> tasks]) EXCEPT !.children = <<element>>]
 
+(* RootElement <- EventsWhenQuiescent(element): offer handler events,      *)
+(* form submits and Env steps only when React is Quiescent (no pending     *)
+(* renders, retries or passive effects), and disable mid-transition Tear.  *)
+(* Composes with WithClock, WithTasks and Hydrate in any order.            *)
+EventsWhenQuiescent(element) ==
+    [KeyedElement("$quiescent", NoKey, NoProps) EXCEPT !.children = <<element>>]
+
 ----------------------------------------------------------------------------
 (* What Render returns. *)
 
