@@ -52,7 +52,7 @@ always current.
 | a discrete native event (`click`, `mouseup`, `touchend`) behind an `Env` result | `Discrete(result)` |
 | `useRef` | `SetRef`, `ReadRef(ctx, name, initial)` |
 | `forwardRef`, `useImperativeHandle` | `WithRef(element, ref)`, `ImperativeHandle(id, ForwardedRef(props), deps)`, `Invoke(handle, method, arg)` |
-| `useMemo`, `useContext`, `useSyncExternalStore`, `useDeferredValue`, `useOptimistic`, `useId`, `useFormStatus` | `WithHooks(state, <<UseMemo(..), UseContext(..), UseId(..), UseSelf(..), PerInstance(UseSyncExternalStore(..)), WithRefs(UseSyncExternalStore(..)), ..>>)` |
+| `useMemo`, `useContext`, `useSyncExternalStore`, `useDeferredValue`, `useOptimistic`, `useId`, `useFormStatus` | `WithHooks(state, <<UseMemo(..), UseContext(..), UseId(..), UseSelf(..), UseWorld(..), PerInstance(UseSyncExternalStore(..)), WithRefs(UseSyncExternalStore(..)), ..>>)` |
 | a `subscribe` of `useSyncExternalStore` that does something | also `StoreSubscription(name)` among the effects, where the hook is called; `<<"setup", name>>`, `<<"cleanup", name>>` |
 | `useTransition`, `startTransition`, async actions | `StartTransition`, `Transition`, `Action` |
 | `useActionState` | `DispatchAction` |

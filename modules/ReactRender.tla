@@ -180,6 +180,9 @@ Derive(hooks, props, old, at, acc) ==
                 CASE h.kind = "store" ->
                        put(Apply(h.name, at.world,
                                  SnapshotArg(h, at.self, props, at.refs, TRUE)))
+                  [] h.kind = "world" ->
+                       put(Apply(h.name, at.liveWorld,
+                                 SnapshotArg(h, at.self, props, at.refs, TRUE)))
                   [] h.kind = "self" ->
                        put(at.self)
                   [] h.kind = "context" ->
@@ -335,8 +338,9 @@ Component(acc, path, element, forced, lanes, stop) ==
                     THEN acc.refs[mine][n]
                     ELSE reads[n]]
         derived == Derive(hooks, element.props, old,
-                          [env |-> acc.env, world |-> acc.snapshot, refs |-> acc.refs,
-                           lanes |-> lanes, opt |-> opt, self |-> [path |-> path, gen |-> gen]],
+                          [env |-> acc.env, world |-> acc.snapshot, liveWorld |-> acc.world,
+                           refs |-> acc.refs, lanes |-> lanes, opt |-> opt,
+                           self |-> [path |-> path, gen |-> gen]],
                           [state |-> read @@ P.state, deps |-> EmptyFn, run |-> <<>>,
                            behind |-> FALSE])
         about == [type |-> element.type, props |-> element.props]

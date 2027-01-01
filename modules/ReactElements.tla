@@ -276,6 +276,19 @@ UseId(name) == [kind |-> "id", name |-> name]
 (* per-instance data from world keyed by ctx.self.                        *)
 UseSelf(name) == [kind |-> "self", name |-> name]
 
+(* A snapshot of world taken during render, stored as state.name in       *)
+(* Render and ctx.state.name in that render's effects, cleanups,          *)
+(* handlers, tasks, and UseEffectEvent (and usable in later UseMemo       *)
+(* deps). Apply(name, world, arg) runs against the same world Render      *)
+(* sees, where arg is props (or [self, props] under PerInstance, or       *)
+(* [self, props, refs, inRender] under WithRefs). Unlike                  *)
+(* UseSyncExternalStore, world changes do not re-render the component,    *)
+(* bailouts keep the last render's snapshot, and dropped renders never    *)
+(* commit it. Copy it into a ref with EveryRender(LayoutEffect(..)) and   *)
+(* SetRef(ctx.self, "latest", ctx.state.name) for useEventCallback /      *)
+(* useLatest.                                                             *)
+UseWorld(name) == [kind |-> "world", name |-> name]
+
 (***************************************************************************)
 (* A class component. InitState returns this.state through ClassState, with *)
 (* the names of the methods the class defines, out of                       *)
@@ -329,13 +342,13 @@ UseContext(name, context, default) ==
 \* or unsubscribing does something, list StoreSubscription among the effects.
 UseSyncExternalStore(name, deps) == [kind |-> "store", name |-> name, deps |-> deps]
 
-\* A UseSyncExternalStore whose getSnapshot is per instance: Apply receives
-\* [self |-> self, props |-> props] instead of props, where self is the
-\* instance's ctx.self.
+\* A UseSyncExternalStore or UseWorld whose snapshot/reader is per instance:
+\* Apply receives [self |-> self, props |-> props] instead of props, where
+\* self is the instance's ctx.self.
 PerInstance(store) == [perInstance |-> TRUE] @@ store
 
-\* A UseSyncExternalStore whose getSnapshot reads the instance's refs and tells
-\* a render from a later check: Apply receives
+\* A UseSyncExternalStore or UseWorld whose snapshot/reader reads the
+\* instance's refs and tells a render from a later check: Apply receives
 \* [self |-> self, props |-> props, refs |-> refs, inRender |-> inRender],
 \* where ReadRef(arg, refName, initial) reads the instance's ref and inRender
 \* is TRUE during render and FALSE on store notifications, subscribe setup and
