@@ -139,7 +139,10 @@ ToElement(c, d, props, state) ==
                      ELSE [n \in {given[i][1] : i \in 1..Len(given)} |->
                               LET i == CHOOSE i \in 1..Len(given) : given[i][1] = n
                               IN Value(props, state, given[i][2])]
-             plain == KeyedElement(d.type, Opt(d, "key", NoKey), mine)
+             \* "fresh": the props that are a new object in every render of this component.
+             props2 == IF Has(d, "fresh")
+                       THEN FreshProps({d.fresh[i] : i \in DOMAIN d.fresh}, mine) ELSE mine
+             plain == KeyedElement(d.type, Opt(d, "key", NoKey), props2)
              \* "ref": a ref of this component, or "$forward" to pass on its own.
              e == IF ~Has(d, "ref") THEN plain
                   ELSE IF d.ref # "$forward" THEN WithRef(plain, d.ref)

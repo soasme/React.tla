@@ -731,8 +731,15 @@ up inside `useTransition` or `useActionState`. The log has none of these
 attempts, as for components that call their hooks before anything else.
 
 Values
-in TLA+ have no identity: for a prop that is a new object or function on every
-render, leave `Memo` off the element.
+in TLA+ have no identity. A prop that is a new object or function in every
+render of its owner (`threshold={[0, 1]}`, `style={{}}`, an inline callback) goes
+through `FreshProps(fields, props)`: the fields it names get a value that differs
+from the one the committed instance has, so `!==` in `componentDidUpdate` or
+`shouldComponentUpdate` is true and `Memo` does not bail out, as in React. An
+owner that does not render keeps them, and only the previous and the next props
+tell apart: a value does not differ from one of two renders before
+([a test](tests/models/PropIdentity.tla)). A constant prop is written as a
+value.
 
 For properties: `Quiescent` (React has no work left), `Instances(type)`,
 `StateOf(p)`, `PropsOf(p)`, `RefOf(p, name, initial)` (what `ReadRef` would

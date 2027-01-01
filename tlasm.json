@@ -59,6 +59,18 @@
       "spec": "tests/models/ClassField.tla"
     },
     {
+      "spec": "tests/models/PropIdentity.tla"
+    },
+    {
+      "spec": "tests/models/PropIdentity.tla",
+      "config": "tests/models/PropIdentity18.cfg"
+    },
+    {
+      "spec": "tests/models/PropIdentity.tla",
+      "config": "tests/models/PropIdentityByValue.cfg",
+      "result": "safety failure"
+    },
+    {
       "spec": "tests/models/FlushSyncThrow.tla"
     },
     {

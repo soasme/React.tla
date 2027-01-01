@@ -254,6 +254,17 @@ RECURSIVE Children(_, _, _, _, _, _, _)
 RECURSIVE Bail(_, _, _, _)
 RECURSIVE Hide(_, _)
 
+\* The element with the value of each of its fresh props: one that differs
+\* from the committed instance's, or 0 on a mount.
+Identified(acc, path, element) ==
+    IF "$fresh" \notin DOMAIN element.props THEN element
+    ELSE LET names == element.props["$fresh"]
+             old == IF Matches(acc, path, element) THEN tree[path].el.props ELSE NoProps
+             bit(f) == IF f \in DOMAIN old THEN 1 - old[f] ELSE 0
+         IN [element EXCEPT !.props =
+                [f \in names |-> bit(f)]
+                @@ RestrictRecord(@, DOMAIN @ \ {"$fresh"})]
+
 (* The elements of a node's children, rendered in order. With stop, as    *)
 (* React 19 does under Suspense, siblings after a suspended one wait.      *)
 Children(acc, path, elements, forced, lanes, sign, stop) ==
@@ -261,8 +272,8 @@ Children(acc, path, elements, forced, lanes, sign, stop) ==
             IF \/ elements[i].type = "$hole" \/ a.abort \/ (stop /\ a.susp)
                \* React 19 does not render the siblings of one that threw.
                \/ (ReactMajor >= 19 /\ a.err) THEN a
-            ELSE Walk(a, ChildPath(path, elements[i], sign * i), elements[i],
-                      forced, lanes, stop)
+            ELSE LET at == ChildPath(path, elements[i], sign * i)
+                 IN Walk(a, at, Identified(a, at, elements[i]), forced, lanes, stop)
     IN IF /\ ~UniqueKeys(elements)
           /\ Assert(FALSE, "Two siblings have the same key: React does not support that, and it is not modelled. Give each child its own key")
        THEN acc
