@@ -43,6 +43,12 @@
   (`clearTimeout`) so awaiters stay pending. A model
   that defines its own `Shared`, `IsShared`, `Await`, `IsAwait` or `settled`
   has to rename it.
+- `ListenWith(ctx.self, name, arg)` and `UnlistenWith(ctx.self, name, arg)` let
+  one instance hold and remove several listeners for the same event (delivered
+  as `<<"event", name, arg>>`), `Listeners(name)` and `ListenersOf(p)` inspect
+  attached listeners in invariants, and `Env` can fire leaked listeners after
+  root unmount. A model that defines its own `ListenWith`, `UnlistenWith`,
+  `Listeners` or `ListenersOf` has to rename it.
 
 ## 0.4.0
 
