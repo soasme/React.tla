@@ -60,6 +60,7 @@ for (const [spec, why] of [
   ['DuplicateKey', 'Two siblings have the same key'],
   ['EmptyOutcomes', 'WithOutcomes needs at least one outcome'],
   ['CallbackInFunction', 'WithCallback is for a class component: useState has no callback'],
+  ['ContextInFunction', 'WithContext is for a class component, and context is not a field of its state'],
 ].filter(() => shard === 1)) {
   const run = check(`tests/models/${spec}.tla`);
   const ok = run.status !== 0 && (run.stdout + run.stderr).includes(why);

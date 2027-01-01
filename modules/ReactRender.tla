@@ -283,19 +283,22 @@ Component(acc, path, element, forced, lanes, stop) ==
         hooks == IF declared THEN init["$hooks"] ELSE <<>>
         class == "$class" \in DOMAIN init
         methods == IF class THEN init["$class"] ELSE {}
+        hasCtx == "$context" \in DOMAIN init
         reads == IF "$reads" \in DOMAIN init THEN init["$reads"] ELSE EmptyFn
-        queued == IF declared \/ class \/ "$reads" \in DOMAIN init
-                  THEN RestrictRecord(init, DOMAIN init \ {"$hooks", "$class", "$reads"})
+        queued == IF declared \/ class \/ "$reads" \in DOMAIN init \/ hasCtx
+                  THEN RestrictRecord(init, DOMAIN init \ {"$hooks", "$class", "$reads", "$context"})
                   ELSE init
         old == IF mount THEN [blank EXCEPT !.state = queued, !.base = queued]
                ELSE tree[path]
         P == Queue!ProcessWith(old.base, old.q, lanes, acc.world)
         reshown == ~mount /\ old.hidden
         changed == ~mount /\ \E h \in DOMAIN P.state : P.state[h] # old.state[h]
+        ctxVal == IF hasCtx THEN Read(acc.env, init["$context"]) ELSE 0
         \* A new value from a provider renders its consumers, memo or not.
-        provided == ~mount /\ \E i \in DOMAIN hooks :
-                        /\ hooks[i].kind = "context"
-                        /\ Moved(acc.env, hooks[i], old)
+        provided == ~mount /\ ((\E i \in DOMAIN hooks :
+                                   /\ hooks[i].kind = "context"
+                                   /\ Moved(acc.env, hooks[i], old))
+                               \/ (hasCtx /\ ctxVal # old.deps["$context"]))
         \* A hidden component is not subscribed to its stores.
         torn == ~mount /\ ~old.off /\ \E i \in DOMAIN hooks :
                     /\ hooks[i].kind = "store"
@@ -338,13 +341,15 @@ Component(acc, path, element, forced, lanes, stop) ==
                  ELSE derived.state
         \* shouldComponentUpdate: the instance takes the new props and state
         \* all the same, and does not render.
-        skip == /\ ~mount /\ need /\ ~catching /\ "shouldComponentUpdate" \in methods
+        skip == /\ ~mount /\ need /\ ~catching /\ ~provided /\ "shouldComponentUpdate" \in methods
                 /\ ~Apply("shouldComponentUpdate",
                           [type |-> element.type, props |-> old.el.props, state |-> old.state],
                           [props |-> element.props, state |-> state])
         lifecycle == <<ClassEffect(IF mount THEN <<>> ELSE <<old.el.props, old.state>>)>>
         self == [path |-> path, gen |-> gen]
-        ctx == [self |-> self, props |-> element.props, state |-> state]
+        ctx == IF hasCtx
+               THEN [self |-> self, props |-> element.props, state |-> state, context |-> ctxVal]
+               ELSE [self |-> self, props |-> element.props, state |-> state]
         \* componentDidCatch runs once, in the commit that shows the fallback.
         catch == IF catching /\ "componentDidCatch" \in methods
                  THEN <<[kind |-> "layout", tag |-> "catch", id |-> "class",
@@ -357,7 +362,8 @@ Component(acc, path, element, forced, lanes, stop) ==
                          [kind |-> "layout", tag |-> "callback", id |-> P.callbacks[i],
                           deps |-> <<>>, go |-> TRUE, ctx |-> ctx, old |-> ctx,
                           oldDeps |-> <<>>]]
-        rendered == Render(element.type, element.props, state, acc.world)
+        renderState == IF hasCtx THEN ("context" :> ctxVal) @@ state ELSE state
+        rendered == Render(element.type, element.props, renderState, acc.world)
         \* React's own effect for each external store comes before the others,
         \* unless the render lists its StoreSubscription among them.
         stores == SelectSeq(hooks, LAMBDA h : h.kind = "store")
@@ -395,7 +401,8 @@ Component(acc, path, element, forced, lanes, stop) ==
         \* getDerivedStateFromProps also writes the base of the update queue.
         base == IF class /\ need /\ P.queue = <<>> THEN state ELSE P.base
         node == [old EXCEPT !.el = element, !.state = state, !.base = base, !.opt = opt,
-                            !.deps = IF need THEN derived.deps ELSE @,
+                            !.deps = IF hasCtx THEN ("$context" :> ctxVal)
+                                     ELSE IF need THEN derived.deps ELSE @,
                             !.q = q, !.hidden = FALSE, !.fresh = FALSE,
                             !.reattach = reshown,
                             !.stale = IF called THEN {} ELSE @,
@@ -406,6 +413,10 @@ Component(acc, path, element, forced, lanes, stop) ==
                     /\ DOMAIN reads \cap (DOMAIN queued \cup {hooks[i].name : i \in DOMAIN hooks}) = {},
                     "WithReads is for a function component, and a ref it names is no state of it")
           /\ FALSE
+       THEN acc
+       ELSE IF /\ hasCtx
+               /\ ~Assert(class /\ "context" \notin DOMAIN queued,
+                          "WithContext is for a class component, and context is not a field of its state")
        THEN acc
        ELSE IF /\ acc.off /\ need /\ \E i \in DOMAIN hooks : hooks[i].kind = "deferred"
           /\ Assert(FALSE, "useDeferredValue is not modelled in a hidden Activity")

@@ -76,6 +76,13 @@
   `shouldComponentUpdate` returns `FALSE`, #66). Passing `WithCallback` to a
   function component fails the check. A model that defines its own
   `WithCallback` has to rename it.
+- `WithContext(state, context, default)` models `static contextType` on class
+  components: `state.context` in `Render` and live `ctx.context` in `Do`,
+  without changing `this.props` or adding `"context"` to `this.state` (#67).
+  Context changes re-render through `Memo` and bypass `shouldComponentUpdate`.
+  Passing `WithContext` to a function component (or a class with a `"context"`
+  state field) fails the check. A model that defines its own `WithContext` has
+  to rename it.
 
 ## 0.4.0
 

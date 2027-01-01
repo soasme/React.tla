@@ -636,7 +636,12 @@ field; `WithCallback(update, id)` attaches a callback delivered to `Do` as
 after `componentDidUpdate` (and even when `shouldComponentUpdate` returns
 `FALSE`, [example](examples/TransitionCallback.tla)). `Do` gets `<<"componentDidMount">>`,
 `<<"componentDidUpdate", prevProps, prevState>>` or
-`<<"componentWillUnmount">>`, with `this.props` and `this.state` in `ctx`. The
+`<<"componentWillUnmount">>`, with `this.props` and `this.state` in `ctx`. Wrap
+`ClassState` in `WithContext(state, context, default)` for `static contextType`:
+the value is `state.context` in `Render` and `ctx.context` in `Do` (live while
+mounted), and a change re-renders through `Memo` and bypasses
+`shouldComponentUpdate` without changing `this.props`
+([example](examples/GroupContext.tla)). The
 other two methods go through `Apply`, as
 [`ReactElements.tla`](modules/ReactElements.tla) shows.
 
@@ -772,9 +777,9 @@ component that remounts or refetches for ever needs
 * `useRef`, and ref callbacks on DOM elements, with their cleanups. `Render`
   cannot read a ref.
 * `useTransition`: `isPending` is a field of `InitState` that starts `FALSE`.
-* Class components: `setState` (and `WithCallback` for its callback), the
-  lifecycle methods for mount, update and unmount, `getDerivedStateFromProps`
-  and `shouldComponentUpdate`.
+* Class components: `setState` (and `WithCallback` for its callback),
+  `contextType` (`WithContext`), the lifecycle methods for mount, update and
+  unmount, `getDerivedStateFromProps` and `shouldComponentUpdate`.
 * Error boundaries: errors thrown while rendering.
 * `forwardRef` and `useImperativeHandle`: when the handle is set and cleared,
   and what its methods close over.
@@ -794,8 +799,7 @@ Suspense shows again.
 
 Not modelled: streaming server rendering, Suspense in a server render, server
 components. Of class components,
-`forceUpdate`, `getSnapshotBeforeUpdate`,
-`contextType`, `PureComponent` and refs to an instance are not modelled. The world does not change while React renders inside a Suspense
+`forceUpdate`, `getSnapshotBeforeUpdate`, `PureComponent` and refs to an instance are not modelled. The world does not change while React renders inside a Suspense
 boundary or retries one. A store that changes and changes back within one
 handler renders its subscribers once more in React, and not in the model. When
 a store changes under content that Suspense is hiding, React and the model
