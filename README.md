@@ -402,7 +402,13 @@ For an external store, declare `UseSyncExternalStore(name, deps)` there too.
 `useCallback` around `subscribe`. React does the subscribing, so `Do` is not
 called for it. Wrap it in `PerInstance(UseSyncExternalStore(name, deps))` for
 a per-instance store such as an observer created in `useState`: `Apply` then
-receives `[self |-> self, props |-> props]` instead of `props`. Declare
+receives `[self |-> self, props |-> props]` instead of `props`. Wrap it in
+`WithRefs(UseSyncExternalStore(name, deps))` when `getSnapshot` reads the
+instance's refs or distinguishes a render from a later check: `Apply` receives
+`[self |-> self, props |-> props, refs |-> refs, inRender |-> inRender]` (read
+refs with `ReadRef(arg, refName, initial)`; `inRender` is `TRUE` during render
+and `FALSE` on store notifications, subscribe setup and the consistency check
+before a transition commits, [example](examples/ValtioTransition.tla)). Declare
 `UseSelf(name)` beside it when `Render` also reads that instance's entry from
 `world`, keyed by `state.name`. [examples/QueryObserver.tla](examples/QueryObserver.tla)
 shows a per-instance observer keyed by `ctx.self`.

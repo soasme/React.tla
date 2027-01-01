@@ -328,6 +328,14 @@ UseSyncExternalStore(name, deps) == [kind |-> "store", name |-> name, deps |-> d
 \* instance's ctx.self.
 PerInstance(store) == [perInstance |-> TRUE] @@ store
 
+\* A UseSyncExternalStore whose getSnapshot reads the instance's refs and tells
+\* a render from a later check: Apply receives
+\* [self |-> self, props |-> props, refs |-> refs, inRender |-> inRender],
+\* where ReadRef(arg, refName, initial) reads the instance's ref and inRender
+\* is TRUE during render and FALSE on store notifications, subscribe setup and
+\* the consistency check before a transition commits.
+WithRefs(store) == [refs |-> TRUE] @@ store
+
 (* The subscribe of the UseSyncExternalStore called name, listed among the  *)
 (* effects of Output where the hook is called: React subscribes in a        *)
 (* passive effect, in hook order. Do gets <<"setup", name>> for subscribe   *)

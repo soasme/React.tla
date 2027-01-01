@@ -771,6 +771,21 @@
     {
       "spec": "examples/ViewportRegister.tla",
       "config": "examples/ViewportRegisterFixed.cfg"
+    },
+    {
+      "spec": "tests/models/SnapshotRefs.tla"
+    },
+    {
+      "spec": "tests/models/SnapshotRefs.tla",
+      "config": "tests/models/SnapshotRefs18.cfg"
+    },
+    {
+      "spec": "examples/ValtioTransition.tla",
+      "result": "safety failure"
+    },
+    {
+      "spec": "examples/ValtioTransition.tla",
+      "config": "examples/ValtioTransitionFixed.cfg"
     }
   ]
 }
