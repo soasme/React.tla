@@ -185,6 +185,12 @@ Reduce(self, hook, reducer, action) ==
 \* WithWorld(Reduce) (or an Update on a non-empty queue) runs at render.
 WithWorld(update) == [readsWorld |-> TRUE] @@ update
 
+\* this.setState(next, callback) on a class component: Do gets
+\* <<"setStateCallback", id>> in the commit that applies this update, after
+\* componentDidUpdate (and even when shouldComponentUpdate returns FALSE).
+\* Fails the check on a function component.
+WithCallback(update, id) == [callback |-> id] @@ update
+
 \* The same update made inside startTransition.
 Transition(update) == [update EXCEPT !.trans = TRUE]
 
@@ -262,7 +268,9 @@ UseSelf(name) == [kind |-> "self", name |-> name]
 (* the names of the methods the class defines, out of                       *)
 (* "getDerivedStateFromProps", "shouldComponentUpdate",                     *)
 (* "componentDidMount", "componentDidUpdate" and "componentWillUnmount".    *)
-(* this.setState is Set and Update, one for each field. Do gets             *)
+(* this.setState is Set and Update, one for each field; WithCallback(u, id) *)
+(* attaches a callback delivered to Do as <<"setStateCallback", id>> in     *)
+(* the commit that applies that update. Do gets                             *)
 (* <<"componentDidMount">>, <<"componentDidUpdate", prevProps, prevState>>  *)
 (* or <<"componentWillUnmount">>, and ctx.props and ctx.state are           *)
 (* this.props and this.state as they are now. (A task that finishes after   *)

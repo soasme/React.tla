@@ -22,8 +22,8 @@ them for anything this page only names.
 
 One `Render`, `InitState` and `Do` serve every component, so branch on `type`.
 
-`action` is `<<"setup", id>>`, `<<"cleanup", id>>`, `<<"event", name>>` or
-`<<"task", name, arg>>` (and `<<"flushed", then>>`). `ctx` has `self`, `props` and `state`, those of the
+`action` is `<<"setup", id>>`, `<<"cleanup", id>>`, `<<"event", name>>`,
+`<<"task", name, arg>>`, `<<"setStateCallback", id>>` (or `<<"flushed", then>>`). `ctx` has `self`, `props` and `state`, those of the
 render that made the closure. `world`, read through the last argument, is
 always current.
 
@@ -61,7 +61,7 @@ always current.
 | `<Context.Provider>`, `<Suspense>`, a DOM ref callback | `Provider`, `Suspense`, `Host(RefCallback(id, deps), children)`, `KeyedHost(key, ref, children)` |
 | `createPortal` | `Portal(key, children)` |
 | `<Activity mode={mode}>`, React 19 | `Activity(mode, children)` |
-| a class, an error boundary | `ClassState(state, methods)` |
+| a class, an error boundary | `ClassState(state, methods)`, `WithCallback(update, id)` for `this.setState(next, cb)` |
 
 Siblings need different keys: two with one key fail the check.
 

@@ -39,13 +39,16 @@ Fold(acc, q, lanes, world) ==
                   queue |-> IF ~keep THEN acc.queue
                             ELSE Append(acc.queue,
                                         IF in THEN [u EXCEPT !.lane = "done"] ELSE u),
-                  processed |-> acc.processed \/ u.lane \in lanes],
+                  processed |-> acc.processed \/ u.lane \in lanes,
+                  callbacks |-> IF u.lane \in lanes /\ "callback" \in DOMAIN u
+                                THEN Append(acc.callbacks, u.callback)
+                                ELSE acc.callbacks],
                  Tail(q), lanes, world)
 
 \* The state a render of `lanes` shows, and what stays queued for later.
 ProcessWith(base, q, lanes, world) ==
     LET acc == Fold([state |-> base, base |-> base, queue |-> <<>>,
-                     processed |-> FALSE], q, lanes, world)
+                     processed |-> FALSE, callbacks |-> <<>>], q, lanes, world)
     IN [acc EXCEPT !.base = IF acc.queue = <<>> THEN acc.state ELSE @]
 
 Process(base, q, lanes) == ProcessWith(base, q, lanes, 0)

@@ -272,6 +272,7 @@ returns one of these:
 | `Update(ctx.self, hook, fn, arg)` | `setHook(old => ...)` |
 | `Reduce(ctx.self, hook, reducer, action)` | `dispatch(action)` of `useReducer` |
 | `WithWorld(update)` | `Update` or `Reduce` whose `Apply(fn, old, [arg \|-> arg, world \|-> world])` reads the live `world` when React runs it ([example](examples/StoreReducer.tla)) |
+| `WithCallback(update, id)` | `this.setState(next, callback)` on a class component; `Do` gets `<<"setStateCallback", id>>` |
 | `Transition(update)` | the update, inside `startTransition` |
 | `StartTransition(ctx.self, "isPending", updates)` | `startTransition` of `useTransition`; a sequence of updates |
 | `Action(name, arg)` | a task that is the rest of an async `startTransition` callback |
@@ -630,7 +631,10 @@ is React 19 only, and the check fails with a message under `ReactMajor = 18`.
 `"shouldComponentUpdate"`, `"componentDidMount"`, `"componentDidUpdate"` and
 `"componentWillUnmount"`. An error boundary also has
 `"getDerivedStateFromError"`, and may have `"componentDidCatch"`. `this.setState` is `Set` and `Update`, one for each
-field. `Do` gets `<<"componentDidMount">>`,
+field; `WithCallback(update, id)` attaches a callback delivered to `Do` as
+`<<"setStateCallback", id>>` in the commit that applies that update, right
+after `componentDidUpdate` (and even when `shouldComponentUpdate` returns
+`FALSE`, [example](examples/TransitionCallback.tla)). `Do` gets `<<"componentDidMount">>`,
 `<<"componentDidUpdate", prevProps, prevState>>` or
 `<<"componentWillUnmount">>`, with `this.props` and `this.state` in `ctx`. The
 other two methods go through `Apply`, as
@@ -768,8 +772,9 @@ component that remounts or refetches for ever needs
 * `useRef`, and ref callbacks on DOM elements, with their cleanups. `Render`
   cannot read a ref.
 * `useTransition`: `isPending` is a field of `InitState` that starts `FALSE`.
-* Class components: `setState`, the lifecycle methods for mount, update and
-  unmount, `getDerivedStateFromProps` and `shouldComponentUpdate`.
+* Class components: `setState` (and `WithCallback` for its callback), the
+  lifecycle methods for mount, update and unmount, `getDerivedStateFromProps`
+  and `shouldComponentUpdate`.
 * Error boundaries: errors thrown while rendering.
 * `forwardRef` and `useImperativeHandle`: when the handle is set and cleared,
   and what its methods close over.
@@ -789,7 +794,7 @@ Suspense shows again.
 
 Not modelled: streaming server rendering, Suspense in a server render, server
 components. Of class components,
-`forceUpdate`, the callback of `setState`, `getSnapshotBeforeUpdate`,
+`forceUpdate`, `getSnapshotBeforeUpdate`,
 `contextType`, `PureComponent` and refs to an instance are not modelled. The world does not change while React renders inside a Suspense
 boundary or retries one. A store that changes and changes back within one
 handler renders its subscribers once more in React, and not in the model. When

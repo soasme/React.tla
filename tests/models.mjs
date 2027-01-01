@@ -59,6 +59,7 @@ for (const [spec, why] of [
   ['FlushSyncInEffect', 'FlushSync is for a handler or a task'],
   ['DuplicateKey', 'Two siblings have the same key'],
   ['EmptyOutcomes', 'WithOutcomes needs at least one outcome'],
+  ['CallbackInFunction', 'WithCallback is for a class component: useState has no callback'],
 ].filter(() => shard === 1)) {
   const run = check(`tests/models/${spec}.tla`);
   const ok = run.status !== 0 && (run.stdout + run.stderr).includes(why);
