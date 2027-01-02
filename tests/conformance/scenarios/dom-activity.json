@@ -1,0 +1,116 @@
+{
+ "name": "dom-activity",
+ "about": "What Activity hides stays in the DOM, without its effects.",
+ "root": "App",
+ "dom": true,
+ "versions": [
+  19
+ ],
+ "components": {
+  "App": {
+   "state": {
+    "m": "visible"
+   },
+   "events": [
+    [
+     "hide",
+     [
+      [
+       "set",
+       "m",
+       "hidden"
+      ]
+     ]
+    ],
+    [
+     "see",
+     [
+      [
+       "look",
+       "event"
+      ]
+     ]
+    ]
+   ],
+   "children": [
+    {
+     "activity": "m",
+     "children": [
+      {
+       "type": "A"
+      }
+     ]
+    },
+    {
+     "type": "Z",
+     "props": [
+      [
+       "m",
+       "m"
+      ]
+     ]
+    }
+   ]
+  },
+  "A": {
+   "effects": [
+    {
+     "id": "a",
+     "kind": "layout",
+     "deps": [],
+     "setup": [
+      [
+       "look",
+       "a+"
+      ]
+     ],
+     "cleanup": [
+      [
+       "look",
+       "a-"
+      ]
+     ]
+    }
+   ]
+  },
+  "Z": {
+   "effects": [
+    {
+     "id": "z",
+     "kind": "layout",
+     "deps": [
+      "m"
+     ],
+     "setup": [
+      [
+       "look",
+       "z+"
+      ]
+     ],
+     "cleanup": [
+      [
+       "look",
+       "z-"
+      ]
+     ]
+    }
+   ]
+  }
+ },
+ "steps": [
+  {
+   "event": [
+    "App",
+    "",
+    "hide"
+   ]
+  },
+  {
+   "event": [
+    "App",
+    "",
+    "see"
+   ]
+  }
+ ]
+}

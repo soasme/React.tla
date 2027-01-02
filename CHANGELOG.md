@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- `Do` can read the committed DOM: `DomNodes(ctx)` and `Closest` give the
+  attributes, text and order of the elements, and `CommittedDom` gives the same
+  view to invariants. A layout cleanup or a detached ref sees the DOM as the
+  commit has changed it so far. `DomElement` and `WithAttributes` write
+  attributes. A model that defines its own `DomNodes`, `Closest`, `DomElement`,
+  `WithAttributes`, `NoHostRef` or `CommittedDom` has to rename it.
 - A component that writes an element equal to one of its props renders it again
   when only that component renders, as in React: an element that a prop holds
   says which component made it. `PropsOf(p)` shows that `owner`, so an

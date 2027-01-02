@@ -90,6 +90,8 @@ const reducers = {
 
 // The listeners on window: each instance's, by the object that is its refs.
 let added, listening;
+// What "look" records, and the DOM it looks at.
+let seen, dom;
 function listen(name, ctx) {
   const listener = () => act(ctx.component.listens.find(([n]) => n === name)?.[1] ?? [], ctx);
   window.addEventListener(name, listener);
@@ -132,6 +134,7 @@ function act(actions, ctx, lane) {
     else if (kind === 'see') setStore(hook, ctx.event(n));
     else if (kind === 'fromref') ctx.set[hook](ctx.refs[n] ?? 0);
     else if (kind === 'store') setStore(hook, n);
+    else if (kind === 'look') seen.push([hook, dom()]);
     else if (kind === 'listen') listen(hook, ctx);
     else if (kind === 'unlisten') unlisten(hook, ctx);
     else if (kind === 'emit') window.dispatchEvent(new window.Event(hook));
@@ -214,6 +217,10 @@ function toElement(d, ctx, position) {
   }
   if (d.portal) return createPortal(list(d.children), portals[d.portal], d.portal);
   if (d.text) return h('x-t', { key: position }, String(value(props, state, d.text)));
+  if (d.tag) {
+    const attrs = Object.fromEntries(d.tag.map(([n, from]) => [n, value(props, state, from)]));
+    return h('x-d', { key: position, 'data-a': JSON.stringify(attrs) }, ...list(d.children ?? []));
+  }
   if (d.host) {
     // `hostKey`: the hook or prop whose value is the key.
     const own = d.hostKey ? String(value(props, state, d.hostKey)) : d.key;
@@ -475,6 +482,18 @@ const shown = (container) =>
     s: el.live?.() ?? JSON.parse(el.dataset.s),
   }));
 
+// The elements a model has too: components', "tag" and "host" ones, and forms.
+const elements = (container) => {
+  const all = find(container, 'x-c, x-d, x-h, form');
+  return all.map((el) => ({
+    a: el.localName === 'x-c' ? { c: el.dataset.c }
+      : el.localName === 'form' ? { form: el.dataset.form } : JSON.parse(el.dataset.a ?? '{}'),
+    hidden: !visible(el),
+    text: [...el.querySelectorAll('x-t')].map((t) => Number(t.textContent)),
+    up: all.indexOf(el.parentElement.closest('x-c, x-d, x-h, form')) + 1,
+  }));
+};
+
 // Replays the script, taking the task choices in `choices` and then the first;
 // returns how many there were at each choice.
 async function run(choices) {
@@ -499,8 +518,10 @@ async function run(choices) {
   world.refs = {};
   timers.clear();
   tear = null;
+  seen = [];
   const widths = [];
   const container = document.body.appendChild(document.createElement('div'));
+  dom = () => elements(container);
   portals = Object.fromEntries((scenario.portals ?? [])
     .map((name) => [name, document.body.appendChild(document.createElement('div'))]));
   const app = h(typeOf(scenario.root, false), { __key: '' });
@@ -662,7 +683,7 @@ async function run(choices) {
     await settle();
   }
   screens.push(shown(container));
-  const result = [...log, { e: 'ui', screens }];
+  const result = [...log, { e: 'ui', screens, seen: [...seen] }];
   if (scenario.server?.stream) {
     readyState = 'complete';
     try { streamAbort?.(); } catch {}

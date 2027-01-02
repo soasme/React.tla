@@ -1,0 +1,235 @@
+{
+ "name": "dom-move",
+ "about": "Elements are inserted and moved one at a time, as the commit goes over the components.",
+ "root": "App",
+ "dom": true,
+ "components": {
+  "App": {
+   "state": {
+    "n": 0
+   },
+   "events": [
+    [
+     "go",
+     [
+      [
+       "set",
+       "n",
+       1
+      ]
+     ]
+    ],
+    [
+     "see",
+     [
+      [
+       "look",
+       "event"
+      ]
+     ]
+    ]
+   ],
+   "by": "n",
+   "children": [
+    {
+     "type": "A",
+     "key": "a",
+     "props": [
+      [
+       "v",
+       "n"
+      ]
+     ]
+    },
+    {
+     "type": "B",
+     "key": "b",
+     "props": [
+      [
+       "v",
+       "n"
+      ]
+     ]
+    },
+    {
+     "type": "C",
+     "key": "c",
+     "props": [
+      [
+       "v",
+       "n"
+      ]
+     ]
+    }
+   ],
+   "alt": [
+    {
+     "type": "D",
+     "key": "d",
+     "props": [
+      [
+       "v",
+       "n"
+      ]
+     ]
+    },
+    {
+     "type": "C",
+     "key": "c",
+     "props": [
+      [
+       "v",
+       "n"
+      ]
+     ]
+    },
+    {
+     "type": "A",
+     "key": "a",
+     "props": [
+      [
+       "v",
+       "n"
+      ]
+     ]
+    },
+    {
+     "type": "B",
+     "key": "b",
+     "props": [
+      [
+       "v",
+       "n"
+      ]
+     ]
+    },
+    {
+     "type": "E",
+     "key": "e",
+     "props": [
+      [
+       "v",
+       "n"
+      ]
+     ]
+    }
+   ]
+  },
+  "A": {
+   "effects": [
+    {
+     "id": "al",
+     "kind": "layout",
+     "cleanup": [
+      [
+       "look",
+       "al-"
+      ]
+     ],
+     "setup": [
+      [
+       "look",
+       "al+"
+      ]
+     ]
+    }
+   ]
+  },
+  "B": {
+   "effects": [
+    {
+     "id": "bl",
+     "kind": "layout",
+     "cleanup": [
+      [
+       "look",
+       "bl-"
+      ]
+     ],
+     "setup": [
+      [
+       "look",
+       "bl+"
+      ]
+     ]
+    }
+   ]
+  },
+  "C": {
+   "effects": [
+    {
+     "id": "cl",
+     "kind": "layout",
+     "cleanup": [
+      [
+       "look",
+       "cl-"
+      ]
+     ],
+     "setup": [
+      [
+       "look",
+       "cl+"
+      ]
+     ]
+    }
+   ]
+  },
+  "D": {
+   "effects": [
+    {
+     "id": "dl",
+     "kind": "layout",
+     "cleanup": [
+      [
+       "look",
+       "dl-"
+      ]
+     ],
+     "setup": [
+      [
+       "look",
+       "dl+"
+      ]
+     ]
+    }
+   ]
+  },
+  "E": {
+   "effects": [
+    {
+     "id": "el",
+     "kind": "layout",
+     "cleanup": [
+      [
+       "look",
+       "el-"
+      ]
+     ],
+     "setup": [
+      [
+       "look",
+       "el+"
+      ]
+     ]
+    }
+   ]
+  }
+ },
+ "steps": [
+  {
+   "event": [
+    "App",
+    "",
+    "go"
+   ]
+  },
+  {
+   "event": [
+    "App",
+    "",
+    "see"
+   ]
+  }
+ ]
+}

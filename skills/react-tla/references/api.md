@@ -64,6 +64,8 @@ always current.
 | children, keys, `React.memo`, `false` | `Element`, `KeyedElement`, `Memo`, `Hole` |
 | a prop that is a new object or function in every render of its owner | `FreshProps(fields, props)` |
 | `<Context.Provider>`, `<Suspense>`, a DOM ref callback | `Provider`, `Suspense`, `Host(RefCallback(id, deps), children)`, `KeyedHost(key, ref, children)` |
+| a DOM element with attributes | `DomElement(attrs, children)`, `WithAttributes(Host(ref, children), attrs)` |
+| `ref.current`, `querySelector`, `getAttribute`, `textContent`, `closest` | in `Do`: `DomNodes(ctx)`, the elements in document order, each `[id, by, attrs, text, hidden, up]`; `by = ctx.self` for your own; `Closest(nodes, i, Test(_))` |
 | `createPortal` | `Portal(key, children)` |
 | `<Activity mode={mode}>`, React 19 | `Activity(mode, children)` |
 | a class, an error boundary | `ClassState(state, methods)`, `WithCallback(update, id)` for `this.setState(next, cb)`, `WithContext(state, context, default)` for `contextType` |
@@ -87,7 +89,7 @@ render's closures.
 ## For invariants
 
 `Quiescent` (React has nothing left to do), `tasks` (work in flight), `world`,
-`log`, `Instances(type)`, `StateOf(p)`, `PropsOf(p)`,
+`log`, `Instances(type)`, `StateOf(p)`, `PropsOf(p)`, `CommittedDom`,
 `RefOf(p, name, initial)` (the ref as `ReadRef` would give it now),
 `EventsOf(p)` (the events currently offered by the instance at `p`),
 `Listeners(name)` (attached listeners for `name` in registration order),

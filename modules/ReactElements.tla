@@ -152,7 +152,7 @@ UseEffectEvent ==
 EffectEventCtx(ctx) ==
     IF Assert("$event" \in DOMAIN ctx.refs,
               "EffectEventCtx needs UseEffectEvent among the effects of the component")
-    THEN ctx.refs["$event"] @@ [refs |-> ctx.refs, dom |-> ctx.dom]
+    THEN ctx.refs["$event"] @@ [refs |-> ctx.refs, dom |-> ctx.dom, committed |-> ctx.committed]
     ELSE ctx
 \* An effect with no dependency array runs after every render.
 EveryRender(effect) == [effect EXCEPT !.always = TRUE]
@@ -199,8 +199,17 @@ Provider(context, value, children) ==
 \* A new key is a new node: the old one's ref is detached and the new one's
 \* attached in the same commit.
 KeyedHost(key, ref, children) ==
-    [KeyedElement("$host", key, [ref |-> ref]) EXCEPT !.children = children]
+    [KeyedElement("$host", key, [ref |-> ref, attrs |-> NoProps]) EXCEPT !.children = children]
 Host(ref, children) == KeyedHost(NoKey, ref, children)
+
+(* A DOM element with attributes, a record, such as                       *)
+(* <div aria-selected={x}>{children}</div>: DomElement has no ref, and    *)
+(* WithAttributes gives them to a Host. An attribute keeps values of one  *)
+(* kind, which TLC needs to compare them.                                 *)
+NoHostRef == [tag |-> "none"]
+WithAttributes(element, attrs) == [element EXCEPT !.props.attrs = attrs]
+DomElement(attrs, children) == WithAttributes(Host(NoHostRef, children), attrs)
+
 
 ----------------------------------------------------------------------------
 (* State updates. self is ctx.self, the instance that owns the hook. *)
@@ -563,6 +572,79 @@ AddOptimistic(self, name, reducer, arg) ==
 (* Set(ctx.self, name, next).                                              *)
 DispatchAction(self, name, isPending, arg) ==
     Update(self, name, "$action", <<isPending, arg>>)
+
+----------------------------------------------------------------------------
+(***************************************************************************)
+(* The committed DOM. In Do, DomNodes(ctx) is the DOM elements in document *)
+(* order, as the code that runs would find them: a layout cleanup or a ref *)
+(* being detached sees the DOM as React has changed it so far, and other  *)
+(* code that of the latest commit. An element is                           *)
+(*   id      the same for as long as the node lives; a later node at the  *)
+(*           same place may have it too                                    *)
+(*   by      the self of the component that rendered it: ref.current of a  *)
+(*           component is the element with by = ctx.self                   *)
+(*   attrs   its attributes                                                *)
+(*   text    the values of the Text below it, in order (textContent)       *)
+(*   hidden  Suspense or Activity hides it; it is still in the DOM         *)
+(*   up      the index of the element around it, 0 at the top              *)
+(* A form is an element with attrs [form |-> name]. The nodes of portals   *)
+(* are in other containers: they come last. What code writes to the DOM    *)
+(* itself, such as with setAttribute, is not here.                         *)
+(***************************************************************************)
+RECURSIVE DomBelow(_, _, _, _)
+RECURSIVE DomText(_, _)
+RECURSIVE DomKids(_, _, _, _)
+RECURSIVE DomTexts(_, _, _)
+
+\* The Text values below path; a portal's are in another container.
+DomTexts(nodes, kids, i) ==
+    IF i > Len(kids) THEN <<>>
+    ELSE DomText(nodes, kids[i]) \o DomTexts(nodes, kids, i + 1)
+DomText(nodes, path) ==
+    LET node == nodes[path]
+    IN CASE node.type = "$text" -> <<node.el.props.value>>
+         [] node.type = "$portal" -> <<>>
+         [] OTHER -> DomTexts(nodes, node.kids, 1)
+
+\* found is <<the elements of the root's container, those of portals>>.
+DomKids(nodes, kids, at, found) ==
+    IF kids = <<>> THEN found
+    ELSE DomKids(nodes, Tail(kids), at, DomBelow(nodes, Head(kids), at, found))
+\* at is <<which of the two, the index of the element around>>.
+DomBelow(nodes, path, at, found) ==
+    LET node == nodes[path]
+        element == node.type \in {"$host", "$form"}
+        entry ==
+            [id |-> [path |-> path, gen |-> node.gen],
+             by |-> IF node.type = "$host" /\ "ctx" \notin DOMAIN node.el.props THEN NoInstance
+                    ELSE node.el.props.ctx.self,
+             attrs |-> IF node.type = "$host" THEN node.el.props.attrs
+                       ELSE [form |-> node.el.props.form],
+             text |-> DomText(nodes, path),
+             hidden |-> node.hidden,
+             up |-> at[2]]
+    IN IF node.type = "$portal"
+       THEN DomKids(nodes, node.kids, <<2, 0>>, found)
+       ELSE IF ~element THEN DomKids(nodes, node.kids, at, found)
+       ELSE LET with == [found EXCEPT ![at[1]] = Append(@, entry)]
+            IN DomKids(nodes, node.kids, <<at[1], Len(with[at[1]])>>, with)
+
+DomNodes(ctx) ==
+    LET root == <<[k |-> NoKey, i |-> 1]>>
+    IN IF root \notin DOMAIN ctx.committed THEN <<>>
+       ELSE LET found == DomBelow(ctx.committed, root, <<1, 0>>, <<<<>>, <<>>>>)
+                own == found[1]
+                \* The indexes of a portal's elements count from the end of the root's.
+                other == [n \in DOMAIN found[2] |->
+                             [found[2][n] EXCEPT !.up = IF @ = 0 THEN 0 ELSE @ + Len(own)]]
+            IN own \o other
+
+(* element.closest: the index of the i-th of DomNodes, or of the nearest  *)
+(* element around it, that Test accepts; 0 if none does.                  *)
+Closest(nodes, i, Test(_)) ==
+    LET RECURSIVE Around(_)
+        Around(n) == IF n = 0 THEN 0 ELSE IF Test(nodes[n]) THEN n ELSE Around(nodes[n].up)
+    IN Around(i)
 
 ----------------------------------------------------------------------------
 (***************************************************************************)

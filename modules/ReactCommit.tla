@@ -68,9 +68,16 @@ FirstDom(t, path) ==
 \* first. Insertion effects stay while hidden, and go with the layout effects:
 \* in React 19 each component's before its layout effects, in React 18 in hook
 \* order and, in what Suspense was hiding, not at all.
-RECURSIVE Subtree(_, _, _, _)
-Subtree(old, path, kind, gone) ==
+\* A step of the DOM, among the operations of the layout phase. See DomStep.
+DomOp(how, path, placing) == [run |-> "dom", how |-> how, path |-> path, placing |-> placing]
+
+IsDomNode(node) == node.type \in {"$host", "$text", "$form"}
+
+\* top: no DOM node goes away around this one, so its own removal is a step.
+RECURSIVE Subtree(_, _, _, _, _)
+Subtree(old, path, kind, gone, top) ==
     LET node == old[path]
+        inner == node.type = "$portal" \/ (top /\ ~IsDomNode(node))
         \* Under a hidden Activity only insertion effects are set up.
         on(f) == IF f.kind = "insertion"
                  THEN /\ gone /\ kind = "layout"
@@ -85,14 +92,34 @@ Subtree(old, path, kind, gone) ==
             IN IF kind = "layout" /\ ~IsRef(mine[n])
                THEN ("dom" :> FirstDom(old, path)) @@ op
                ELSE op]
-       \o Concat([n \in 1..Len(node.kids) |-> Subtree(old, node.kids[n], kind, gone)])
+       \o Concat([n \in 1..Len(node.kids) |->
+                      Subtree(old, node.kids[n], kind, gone, inner)])
+       \o IF gone /\ top /\ kind = "layout" /\ IsDomNode(node)
+          THEN <<DomOp("remove", path, {})>> ELSE <<>>
 
-Drop(old, path, kind) == Subtree(old, path, kind, TRUE)
+Drop(old, path, kind) == Subtree(old, path, kind, TRUE, TRUE)
 
-RECURSIVE Cleanups(_, _, _, _)
-Cleanups(old, new, path, kind) ==
+\* The kids of a node that React inserts or moves: the new ones, and each that
+\* was before one that is now ahead of it.
+RECURSIVE Placed(_, _, _, _)
+Placed(was, now, i, last) ==
+    IF i > Len(now) THEN {}
+    ELSE LET at == {n \in DOMAIN was : was[n] = now[i]}
+             n == IF at = {} THEN 0 ELSE CHOOSE n \in at : TRUE
+         IN IF n <= last THEN {now[i]} \cup Placed(was, now, i + 1, last)
+            ELSE Placed(was, now, i + 1, n)
+
+(* dom says that the DOM has to be kept up to date; place, that this one  *)
+(* is inserted or moved here, placing being those of its siblings.        *)
+RECURSIVE Cleanups(_, _, _, _, _, _)
+Cleanups(old, new, path, kind, dom, place) ==
     LET node == new[path]
         known == path \in DOMAIN old /\ old[path].gen = node.gen
+        steps == dom /\ kind = "layout"
+        \* What is new is inserted whole: nothing below it is placed by itself.
+        placed == IF ~steps \/ ~known THEN {}
+                  ELSE Placed(SelectSeq(old[path].kids, LAMBDA c : Survives(old, new, c)),
+                              node.kids, 1, 0)
         removed == IF ~known THEN <<>>
                    ELSE SelectSeq(old[path].kids, LAMBDA c : ~Survives(old, new, c))
         \* A boundary removes its fallback before what goes from its content.
@@ -109,9 +136,14 @@ Cleanups(old, new, path, kind) ==
                           /\ ~old[c].hidden
                        \/ new[c].off /\ ~old[c].off /\ ~node.off)
         hidden == Concat([n \in 1..Len(hides) |->
-                              Subtree(old, hides[n], kind, FALSE)])
+                              Subtree(old, hides[n], kind, FALSE, FALSE)])
         below == Concat([n \in 1..Len(node.kids) |->
-                            Cleanups(old, new, node.kids[n], kind)])
+                            Cleanups(old, new, node.kids[n], kind, dom,
+                                     [here |-> node.kids[n] \in placed, placing |-> placed])])
+        inserting == IF steps /\ place.here THEN <<DomOp("place", path, place.placing)>>
+                     ELSE <<>>
+        updating == IF steps /\ known /\ IsDomNode(node) THEN <<DomOp("update", path, {})>>
+                    ELSE <<>>
         \* Each component's insertion effects, cleanups then setups, come
         \* just before its layout cleanups.
         inserted == IF kind # "layout" THEN <<>>
@@ -128,7 +160,7 @@ Cleanups(old, new, path, kind) ==
                                       /\ ~node.back
                                       /\ ~(node.reattach /\ kind = "layout"),
                            LAMBDA f : f.old, LAMBDA f : f.oldDeps)
-    IN deleted \o hidden \o below \o inserted \o mine
+    IN deleted \o hidden \o below \o inserting \o inserted \o mine \o updating
 
 \* The effect events that take the closure of this render, before anything
 \* else in the commit.
@@ -230,6 +262,43 @@ StrictOps(old, new, recovered) ==
                \o Ops(up, "layout", "setup") \o Ops(up, "passive", "setup")
         groups == IF ReactMajor = 18 THEN << <<RootPath>> >> ELSE Groups(old, new, RootPath, recovered)
     IN Concat([n \in 1..Len(groups) |-> Replay(groups[n])])
+
+----------------------------------------------------------------------------
+(* The DOM while a commit changes it: a tree like the committed one, from *)
+(* the old to the new, one step at a time.                               *)
+Without(s, path) == SelectSeq(s, LAMBDA c : c # path)
+
+RECURSIVE Whole(_, _)
+Whole(tree, path) ==
+    FoldSeq(LAMBDA a, c : a @@ Whole(tree, c), (path :> tree[path]), tree[path].kids)
+
+DomStep(dom, tree, op) ==
+    LET path == op.path
+        parent == SubSeq(path, 1, Len(path) - 1)
+    IN CASE op.how = "remove" ->
+              IF parent \in DOMAIN dom
+              THEN [dom EXCEPT ![parent].kids = Without(@, path)]
+              ELSE EmptyFn
+         \* Its attributes, its text and whether it shows: its kids move by
+         \* their own steps.
+         [] op.how = "update" ->
+              Put(dom, path, [tree[path] EXCEPT !.kids = dom[path].kids])
+         [] op.how = "place" ->
+              LET all == Whole(tree, path) @@ dom
+              IN IF parent \notin DOMAIN tree THEN all
+                 ELSE LET kids == Without(dom[parent].kids, path)
+                          order == tree[parent].kids
+                          mine == CHOOSE n \in DOMAIN order : order[n] = path
+                          \* before the first later sibling that stays put
+                          next == {n \in DOMAIN order :
+                                      /\ n > mine /\ order[n] \notin op.placing
+                                      /\ \E m \in DOMAIN kids : kids[m] = order[n]}
+                          at == IF next = {} THEN Len(kids) + 1
+                                ELSE LET first == CHOOSE n \in next : \A m \in next : n <= m
+                                     IN CHOOSE m \in DOMAIN kids : kids[m] = order[first]
+                      IN [all EXCEPT ![parent].kids =
+                              SubSeq(kids, 1, at - 1) \o <<path>>
+                              \o SubSeq(kids, at, Len(kids))]
 
 ----------------------------------------------------------------------------
 (* Running effects and handlers *)
@@ -412,7 +481,10 @@ Call(s, type, action, ctx) ==
         dom == IF "dom" \in DOMAIN ctx THEN ctx.dom
                ELSE IF Alive(s.tree, ctx.self) THEN FirstDom(s.tree, ctx.self.path)
                ELSE NoInstance
-    IN Do(type, action, now @@ [refs |-> RefsOf(s.refs, ctx.self), dom |-> dom], s.world)
+    IN Do(type, action,
+          now @@ [refs |-> RefsOf(s.refs, ctx.self), dom |-> dom,
+                  committed |-> IF "page" \in DOMAIN s THEN s.page ELSE s.tree],
+          s.world)
 
 RECURSIVE Absorb(_, _, _, _, _)
 RECURSIVE Called(_, _, _, _, _)
@@ -611,7 +683,8 @@ RunSubscription(s, op, lane) ==
     IN IF setup THEN [after EXCEPT !.tree = Notify(@, after.world, after.refs)] ELSE after
 
 RunOp(s, op, lane) ==
-    IF op.run = "renders" THEN [s EXCEPT !.log = @ \o op.log]
+    IF op.run = "dom" THEN [s EXCEPT !.page = DomStep(@, s.tree, op)]
+    ELSE IF op.run = "renders" THEN [s EXCEPT !.log = @ \o op.log]
     ELSE IF op.run = "recoverable"
     THEN Absorb([s EXCEPT !.log = Trail(@, [e |-> "recoverable", c |-> "", k |-> ""])],
                 Call(s, op.type, <<"recoverableError">>, op.ctx),
