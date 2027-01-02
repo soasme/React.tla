@@ -23,7 +23,7 @@ jobs:
       fail-fast: false
       # Each part is its own job, to stay well inside the timeout.
       matrix:
-        part: [conformance, models 1/2, models 2/2]
+        part: [conformance 1/2, conformance 2/2, models 1/2, models 2/2]
         manyan: ${{ fromJSON((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '["0.38.0", "latest"]' || '["0.38.0"]') }}
     steps:
       - uses: actions/checkout@v7
@@ -63,26 +63,28 @@ jobs:
           done
           npm ci --prefix tests/readme
       - name: Models under Manyan
-        if: matrix.part != 'conformance'
+        if: startsWith(matrix.part, 'models')
         env:
           PART: ${{ matrix.part }}
         run: SHARD=${PART#models } node tests/models.mjs
       - name: Models under TLC
-        if: matrix.part != 'conformance'
+        if: startsWith(matrix.part, 'models')
         env:
           PART: ${{ matrix.part }}
         run: SHARD=${PART#models } node tests/models.mjs --tlc "$TLC_JAR"
       - name: Conformance with real React
-        if: matrix.part == 'conformance'
-        run: node tests/conformance/run.mjs --tlc "$TLC_JAR"
+        if: startsWith(matrix.part, 'conformance')
+        env:
+          PART: ${{ matrix.part }}
+        run: SHARD=${PART#conformance } node tests/conformance/run.mjs --tlc "$TLC_JAR"
       - name: The suite tells React 18 from 19
-        if: matrix.part == 'conformance'
+        if: matrix.part == 'conformance 1/2'
         run: node tests/conformance/run.mjs --swap batching suspense-mount
       - name: Install with tlasm and run the README's examples
-        if: matrix.part == 'conformance'
+        if: matrix.part == 'conformance 1/2'
         run: node tests/readme.mjs
       - name: Install the released tag from GitHub
-        if: matrix.part == 'conformance' && (github.ref_type == 'tag' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
+        if: matrix.part == 'conformance 1/2' && (github.ref_type == 'tag' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
