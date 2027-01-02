@@ -6,6 +6,9 @@
   subscribers only when it emits, not at every change of the snapshot. React
   still reads the snapshot in every render, when it subscribes and before a
   transition commits.
+- A child that its parent renders again, or a `Memo` child that bails out, no
+  longer renders when a later `setState` sets the value it already has, as in
+  React 18.3.1 and 19.3.1.
 - `Rerender(updates)` and `Self`: a function component can set state during
   render (derived state from props) using `Set`, `Update`, or `Reduce` on its
   own state hooks, re-running immediately up to 25 times before throwing.
