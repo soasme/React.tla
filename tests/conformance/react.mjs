@@ -55,8 +55,9 @@ function resource(name, pool = resources) {
 
 const value = (props, state, name) => (name in state ? state[name] : props[name]);
 
-// The external stores, their listeners, and the change a render is to make.
-let stores, listeners, tear;
+// The external stores, their listeners, the change a render is to make, and
+// an action queued in a microtask after a layout effect commits.
+let stores, listeners, tear, fireAfter;
 // Rendering to HTML: development React 18 calls a component with a layout
 // effect twice there, so a server has useEffect instead.
 let serving = false;
@@ -132,6 +133,7 @@ function act(actions, ctx, lane) {
     else if (kind === 'see') setStore(hook, ctx.event(n));
     else if (kind === 'fromref') ctx.set[hook](ctx.refs[n] ?? 0);
     else if (kind === 'store') setStore(hook, n);
+    else if (kind === 'storefrom') setStore(hook, value(ctx.props, ctx.state, n));
     else if (kind === 'listen') listen(hook, ctx);
     else if (kind === 'unlisten') unlisten(hook, ctx);
     else if (kind === 'emit') window.dispatchEvent(new window.Event(hook));
@@ -358,6 +360,13 @@ function component(name) {
         const phase = { insertion: 'I', layout: 'L', passive: 'P' }[effect.kind];
         note({ e: `${phase}+`, c: name, k: __key, id: effect.id, d });
         act(effect.setup ?? [], ctx);
+        if (effect.kind === 'layout' && !serving && fireAfter) {
+          const fn = fireAfter;
+          fireAfter = null;
+          queueMicrotask(() => {
+            if (!fn()) throw new Error(`${scenario.name}: afterCommit action cannot happen`);
+          });
+        }
         return () => {
           note({ e: `${phase}-`, c: name, k: __key, id: effect.id, d });
           act(effect.cleanup ?? [], ctx);
@@ -384,15 +393,21 @@ function component(name) {
     return h('x-c', { 'data-c': name, 'data-k': __key, 'data-s': JSON.stringify(state) },
       ...(c.events ?? []).map(([event, actions]) =>
         h('x-on', { key: `on:${event}`, 'data-ev': event, onClick: () => act(actions, ctx) })),
+      ...(c.continuous ?? []).map(([event, actions]) =>
+        h('x-on', { key: `cont:${event}`, 'data-ev': event, 'data-cont': '1',
+                    onMouseMove: () => act(actions, ctx) })),
       h(React.Fragment, { key: 'children' }, ...list.map((d, i) => toElement(d, { ...ctx, state: { ...state, ...read } }, i))));
   };
 }
 
 // What a component with these events and children shows.
-function body(name, k, state, events, ctx, children, ref) {
+function body(name, k, state, events, continuous, ctx, children, ref) {
   return h('x-c', { ref, 'data-c': name, 'data-k': k, 'data-s': JSON.stringify(state) },
     ...events.map(([event, actions]) =>
       h('x-on', { key: `on:${event}`, 'data-ev': event, onClick: () => act(actions, ctx) })),
+    ...continuous.map(([event, actions]) =>
+      h('x-on', { key: `cont:${event}`, 'data-ev': event, 'data-cont': '1',
+                  onMouseMove: () => act(actions, ctx) })),
     h(React.Fragment, { key: 'children' }, ...children));
 }
 
@@ -413,9 +428,28 @@ function classComponent(name) {
           ? (state) => ({ [field]: next(state[field]) })
           : { [field]: next })]));
       this.ctx = {
-        component: c, set, refs: {},
+        component: c, set, refs: {}, callbacks: {},
         get props() { const { __key, ...props } = self.props; return props; },
         get state() { return self.state; },
+      };
+      // Stable ref callbacks (methods on the class instance) read live this.
+      for (const [id, callback] of Object.entries(c.callbacks ?? {})) {
+        if (callback.deps) this.ctx.callbacks[id] = this.makeCallback(id, callback);
+      }
+    }
+
+    makeCallback(id, callback) {
+      const deps = callback.deps?.map((n) => value(this.ctx.props, this.state, n)) ?? [];
+      const entry = (e) => ({ e, c: name, k: this.props.__key, id, d: deps });
+      const detach = () => {
+        note(entry('R-'));
+        act(callback.detach ?? [], this.ctx);
+      };
+      return (element) => {
+        if (!element) return detach();
+        note(entry('R+'));
+        act(callback.attach ?? [], this.ctx);
+        return callback.returns && !React.version.startsWith('18.') ? detach : undefined;
       };
     }
 
@@ -427,8 +461,11 @@ function classComponent(name) {
     render() {
       note({ e: 'render', c: name, k: this.props.__key });
       tearAfter(name, this.props.__key);
+      for (const [id, callback] of Object.entries(c.callbacks ?? {})) {
+        if (!callback.deps) this.ctx.callbacks[id] = this.makeCallback(id, callback);
+      }
       const list = c.by && this.state[c.by] === 1 ? c.alt : c.children ?? [];
-      return body(name, this.props.__key, this.state, c.events ?? [], this.ctx,
+      return body(name, this.props.__key, this.state, c.events ?? [], c.continuous ?? [], this.ctx,
         list.map((d, i) => toElement(d, this.ctx, i)), this.element);
     }
   }
@@ -512,6 +549,7 @@ async function run(choices) {
   world.refs = {};
   timers.clear();
   tear = null;
+  fireAfter = null;
   const widths = [];
   const container = document.body.appendChild(document.createElement('div'));
   portals = Object.fromEntries((scenario.portals ?? [])
@@ -537,6 +575,39 @@ async function run(choices) {
     }
   };
   let root, onChunk = null, streamAbort = null, readyState = 'complete';
+  // Takes one action; false if the screen or the tasks do not allow it.
+  const perform = ({ event, continuous, submit, task, unmount, world: actions }) => {
+    if (actions) {
+      act(actions, world);
+    } else if (submit) {
+      const [c, k, name] = submit;
+      const form = find(container, `x-c[data-c="${c}"][data-k="${k}"]`).filter(visible)[0]
+        ?.querySelector(`form[data-form="${name}"]`);
+      if (!form) return false;
+      form.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
+    } else if (event) {
+      const [c, k, name] = event;
+      const target = find(container, `x-c[data-c="${c}"][data-k="${k}"]`).filter(visible)[0];
+      const button = target?.querySelector(`:scope > x-on[data-ev="${name}"]`);
+      if (!button) return false;
+      button.dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
+    } else if (continuous) {
+      const [c, k, name] = continuous;
+      const target = find(container, `x-c[data-c="${c}"][data-k="${k}"]`).filter(visible)[0];
+      const el = target?.querySelector(`:scope > x-on[data-ev="${name}"][data-cont="1"]`);
+      if (!el) return false;
+      el.dispatchEvent(new window.MouseEvent('mousemove', { bubbles: true }));
+    } else if (task) {
+      if (!tasks.length) return false;
+      const n = choices[widths.length] ?? 0;
+      widths.push(tasks.length);
+      tasks.splice(n, 1)[0]();
+    } else if (unmount) {
+      root.unmount();
+    }
+    return true;
+  };
+  fireAfter = scenario.afterMount ? () => perform(scenario.afterMount) : null;
   const inject = (html) => {
     const tmp = document.createElement('div');
     tmp.innerHTML = html;
@@ -603,36 +674,11 @@ async function run(choices) {
   if (scenario.steps[0]?.early) {
     while (!container.firstChild) await new Promise((r) => setTimeout(r, 0));
   } else await settle();
+  fireAfter = null;
   while (startup.length) {
     startup.splice(pick(startup.length), 1)[0]();
     await settle();
   }
-  // Takes one action; false if the screen or the tasks do not allow it.
-  const perform = ({ event, submit, task, unmount, world: actions }) => {
-    if (actions) {
-      act(actions, world);
-    } else if (submit) {
-      const [c, k, name] = submit;
-      const form = find(container, `x-c[data-c="${c}"][data-k="${k}"]`).filter(visible)[0]
-        ?.querySelector(`form[data-form="${name}"]`);
-      if (!form) return false;
-      form.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
-    } else if (event) {
-      const [c, k, name] = event;
-      const target = find(container, `x-c[data-c="${c}"][data-k="${k}"]`).filter(visible)[0];
-      const button = target?.querySelector(`:scope > x-on[data-ev="${name}"]`);
-      if (!button) return false;
-      button.dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
-    } else if (task) {
-      if (!tasks.length) return false;
-      const n = choices[widths.length] ?? 0;
-      widths.push(tasks.length);
-      tasks.splice(n, 1)[0]();
-    } else if (unmount) {
-      root.unmount();
-    }
-    return true;
-  };
   const screens = [];
   for (const step of scenario.steps) {
     screens.push(shown(container));
@@ -672,11 +718,13 @@ async function run(choices) {
     }
     // Each step is one macrotask.
     tear = step.tear ?? null;
+    fireAfter = step.afterCommit ? () => perform(step.afterCommit) : null;
     const steps = step.now ?? [step];
     const possible = step.early ? steps.every(perform) : await new Promise((done) =>
       setTimeout(() => done(steps.every(perform)), 0));
     if (!possible) return null;
     await settle();
+    fireAfter = null;
   }
   screens.push(shown(container));
   const result = [...log, { e: 'ui', screens }];

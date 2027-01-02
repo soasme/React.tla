@@ -60,7 +60,7 @@ Matches(acc, path, element) ==
 NewNode(element, gen) ==
     [type |-> element.type, key |-> element.key, gen |-> gen, el |-> element,
      state |-> EmptyFn, base |-> EmptyFn, deps |-> EmptyFn, q |-> <<>>, opt |-> <<>>, kids |-> <<>>,
-     fx |-> <<>>, events |-> {}, eventFn |-> <<>>, hidden |-> FALSE, fresh |-> TRUE,
+     fx |-> <<>>, events |-> {}, eventFn |-> <<>>, continuous |-> {}, hidden |-> FALSE, fresh |-> TRUE,
      \* The stores that a StoreSubscription has subscribed to.
      subs |-> {},
      \* The lanes of the updates that changed nothing when they were made and
@@ -628,6 +628,7 @@ Component(acc, path, element, forced, lanes, stop) ==
                                           \o catch \o callbacks,
                                    !.events = out.events,
                                    !.eventFn = IF "eventFn" \in DOMAIN out THEN <<out.eventFn>> ELSE <<>>,
+                                   !.continuous = IF "continuous" \in DOMAIN out THEN out.continuous ELSE {},
                                    !.alt = changed \/ (@ /\ ~forced),
                                    !.kids = ChildPaths(below, path, out.children, 1)]
                    IN [below EXCEPT !.nodes = Put(@, path, done),

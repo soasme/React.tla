@@ -1,0 +1,30 @@
+{
+  "about": "A sync render throws while a transition waits, and the render after the error throws again: the transition is part of that render too, and the error boundary catches it.",
+  "root": "App",
+  "components": {
+    "App": {
+      "state": {"t": 0, "w": 0},
+      "events": [["go", [["set", "t", 1], ["transition", [["set", "w", 1]]]]]],
+      "children": [
+        {"type": "Box", "props": [["t", "t"]]},
+        {"type": "Side"}
+      ]
+    },
+    "Box": {
+      "class": {"catch": ["e", 1], "didCatch": [], "didMount": [], "didUpdate": ["e", []], "willUnmount": []},
+      "state": {"e": 0},
+      "by": "e",
+      "alt": [{"type": "Side", "key": "f"}],
+      "children": [{"type": "Bad", "props": [["t", "t"]]}]
+    },
+    "Bad": {
+      "throws": ["t", 1]
+    },
+    "Side": {
+      "effects": [{"id": "l", "kind": "layout", "deps": []}]
+    }
+  },
+  "steps": [
+    {"event": ["App", "", "go"]}
+  ]
+}

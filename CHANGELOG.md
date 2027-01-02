@@ -5,6 +5,22 @@
 - When a descendant renders or processes work, clear the pending-lanes flag on
   its cloned ancestors and their idle direct children, so a later same-value
   `setState` does not render as in React 18.3.1 and 19.3.1.
+- `EventsAfterPassive(element)` around `RootElement` holds discrete events
+  (`Dispatch`, `SubmitForm`, and `Discrete(result)` in `Env`) until pending
+  passive effects flush, while still allowing continuous events and plain `Env`
+  steps in the gap. By default, discrete and continuous events stay faithful to
+  React 18 and 19 and may run between a non-sync commit and its passive effects.
+  Continuous events added with `WithContinuousEvents(output, events)` run at
+  `ContinuousEventPriority` (`"default"` lane) via `DispatchContinuous`. A
+  model that defines its own `EventsAfterPassive`, `WithContinuousEvents`,
+  `ContinuousEventsOf` or `DispatchContinuous` has to rename it.
+- A class component now reads its current `this.props`, `this.state`, and
+  `this.context` (or the last committed values after unmount) in its `Task`s,
+  listeners, and ref callbacks, matching React.
+- The render after an error renders every pending lane, as React does: a
+  transition that waits beside a sync render that throws is part of the retry,
+  so it can remove the component that threw
+  ([#119](https://github.com/soasme/React.tla/issues/119)).
 - Conformance: a scenario can start with an `early` step, taken right after the
   first commit, before React flushes its passive effects. Two scenarios check
   that StrictMode's replay comes before such a step in React 18 when the tree

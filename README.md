@@ -231,9 +231,9 @@ Extend `React` and give a value to each constant in the `.cfg` file.
 | `ReactMajor` | `18` or `19` |
 | `StrictMode` | `TRUE` for a development build under `<StrictMode>` |
 | `Trace` | `TRUE` records renders and effects in `log`; `FALSE` checks fewer states |
-| `RootElement` | what `root.render()` gets: `Element(type, props)`, with `Hydrate`, `WithTasks`, `WithClock` or `EventsWhenQuiescent` around it |
+| `RootElement` | what `root.render()` gets: `Element(type, props)`, with `Hydrate`, `WithTasks`, `WithClock`, `EventsAfterPassive` or `EventsWhenQuiescent` around it |
 | `InitialWorld` | everything outside React: a server, a store |
-| `Render(type, props, state, world)` | `Output(children, effects, events)` (or `WithEvents(output, fn)`), `Suspend`, `SuspendOn(name, arg)`, `Throw` or `Rerender(updates)` |
+| `Render(type, props, state, world)` | `Output(children, effects, events)` (with `WithEvents(output, fn)` or `WithContinuousEvents(output, events)`), `Suspend`, `SuspendOn(name, arg)`, `Throw` or `Rerender(updates)` |
 | `InitState(type, props)` | a record with one field for each `useState` and `useReducer`, with `WithHooks` for the other hooks |
 | `Do(type, action, ctx, world)` | what an effect, cleanup, handler or finished task does |
 | `Apply(fn, value, arg)` | your functional updaters, reducers, memos and snapshots; `NoUpdaters` if none |
@@ -705,7 +705,8 @@ other two methods go through `Apply`, as
 
 A render that returns `Throw` is a component that throws. The nearest class with
 `"getDerivedStateFromError"` above it shows its fallback, after React has tried
-the whole render once more. With no such class, the whole tree is removed. A
+the whole render once more, with every lane that is pending: a transition that
+waits is part of the retry. With no such class, the whole tree is removed. A
 render that throws is not in the log: development React 18 calls the component
 twice and production once. Errors thrown by effects, lifecycle methods and
 handlers are not modelled. A boundary with only `componentDidCatch`, and a throw
@@ -848,13 +849,25 @@ component that remounts or refetches for ever needs
   and listed in deps, and it survives hydration. The text of React's string is
   not modelled.
 * `useEffect` and `useLayoutEffect`: dependencies, cleanups, when passive
-  effects flush.
+  effects flush. By default, discrete and continuous events stay faithful to
+  React 18 and 19 and may run between a non-sync commit and its passive
+  effects; wrap `RootElement` in `EventsAfterPassive` to hold discrete events
+  until pending passive effects flush.
+* Continuous events: `WithContinuousEvents(output, events)` attaches handlers
+  at `ContinuousEventPriority` (the `"default"` lane) that may fire between
+  a non-sync commit and its passive effects even under `EventsAfterPassive`
+  ([example](examples/PointerTracker.tla)).
 * `flushSync` in a handler or a task: the synchronous render, its effects, and
   the rest of the handler after it.
 * `queueMicrotask`: `Microtask`.
 * Timers: `Timer`, the order they run in, late ones, `clearTimeout` and a clock.
 * Task ordering: `InOrder(task)` keeps tasks of one name in creation order;
   `WhenQuiescent(task)` waits until React has nothing left to do.
+* Event ordering after passive effects: `EventsAfterPassive(element)` around
+  `RootElement` holds discrete handler events, form submits and
+  `Discrete(result)` in `Env` until pending passive effects flush
+  (`passive = <<>>`), while still allowing continuous events and plain `Env`
+  steps in the gap ([example](examples/PointerTracker.tla)).
 * Event quiescence: `EventsWhenQuiescent(element)` around `RootElement`
   offers handler events, form submits and `Env` steps only when React is
   `Quiescent` and disables mid-transition `Tear`
@@ -883,7 +896,10 @@ component that remounts or refetches for ever needs
 * `useTransition`: `isPending` is a field of `InitState` that starts `FALSE`.
 * Class components: `setState` (and `WithCallback` for its callback),
   `contextType` (`WithContext`), the lifecycle methods for mount, update and
-  unmount, `getDerivedStateFromProps` and `shouldComponentUpdate`.
+  unmount, `getDerivedStateFromProps` and `shouldComponentUpdate`. Tasks,
+  listeners, and ref callbacks owned by a class read its current (or last
+  committed, after unmount) `this.props`, `this.state`, and `this.context`
+  ([example](examples/ClassObserver.tla)).
 * Error boundaries: errors thrown while rendering.
 * `forwardRef` and `useImperativeHandle`: when the handle is set and cleared,
   and what its methods close over.

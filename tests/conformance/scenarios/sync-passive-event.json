@@ -1,0 +1,112 @@
+{
+  "about": "A synchronous commit from a click flushes its passive effects before a microtask queued in its layout effect can dispatch either a discrete or a continuous event.",
+  "root": "App",
+  "components": {
+    "App": {
+      "state": {
+        "n": 0,
+        "m": 0,
+        "c": 0,
+        "seenM": 0,
+        "seenC": 0
+      },
+      "events": [
+        [
+          "go",
+          [
+            [
+              "add",
+              "n",
+              1
+            ]
+          ]
+        ],
+        [
+          "hit",
+          [
+            [
+              "fromref",
+              "seenC",
+              "p"
+            ],
+            [
+              "add",
+              "c",
+              1
+            ]
+          ]
+        ]
+      ],
+      "continuous": [
+        [
+          "move",
+          [
+            [
+              "fromref",
+              "seenM",
+              "p"
+            ],
+            [
+              "add",
+              "m",
+              1
+            ]
+          ]
+        ]
+      ],
+      "effects": [
+        {
+          "id": "l",
+          "kind": "layout",
+          "deps": [
+            "n"
+          ]
+        },
+        {
+          "id": "p",
+          "kind": "passive",
+          "deps": [
+            "n"
+          ],
+          "setup": [
+            [
+              "keep",
+              "p",
+              "n"
+            ]
+          ]
+        }
+      ]
+    }
+  },
+  "steps": [
+    {
+      "event": [
+        "App",
+        "",
+        "go"
+      ],
+      "afterCommit": {
+        "continuous": [
+          "App",
+          "",
+          "move"
+        ]
+      }
+    },
+    {
+      "event": [
+        "App",
+        "",
+        "go"
+      ],
+      "afterCommit": {
+        "event": [
+          "App",
+          "",
+          "hit"
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,256 @@
+{
+  "about": "A class component reads this.props and this.state at call time in a Task (while mounted and after unmount) and in a stable ref callback (at unmount).",
+  "root": "App",
+  "stores": {
+    "tp": 0,
+    "ts": 0,
+    "rp": 0,
+    "rs": 0
+  },
+  "components": {
+    "App": {
+      "state": {
+        "open": 1,
+        "v": 1
+      },
+      "events": [
+        [
+          "v2",
+          [
+            [
+              "set",
+              "v",
+              2
+            ]
+          ]
+        ],
+        [
+          "v3",
+          [
+            [
+              "set",
+              "v",
+              3
+            ]
+          ]
+        ],
+        [
+          "close",
+          [
+            [
+              "set",
+              "open",
+              0
+            ]
+          ]
+        ]
+      ],
+      "children": [
+        {
+          "type": "C",
+          "if": [
+            "open",
+            1
+          ],
+          "props": [
+            [
+              "v",
+              "v"
+            ]
+          ]
+        },
+        {
+          "type": "Watcher"
+        }
+      ]
+    },
+    "C": {
+      "class": {
+        "didMount": [],
+        "didUpdate": [
+          "v",
+          []
+        ],
+        "willUnmount": []
+      },
+      "state": {
+        "s": 0
+      },
+      "callbacks": {
+        "node": {
+          "deps": [],
+          "detach": [
+            [
+              "storefrom",
+              "rp",
+              "v"
+            ],
+            [
+              "storefrom",
+              "rs",
+              "s"
+            ]
+          ]
+        }
+      },
+      "events": [
+        [
+          "start",
+          [
+            [
+              "task",
+              "mounted"
+            ]
+          ]
+        ],
+        [
+          "startLate",
+          [
+            [
+              "task",
+              "late"
+            ]
+          ]
+        ],
+        [
+          "s2",
+          [
+            [
+              "set",
+              "s",
+              2
+            ]
+          ]
+        ],
+        [
+          "s3",
+          [
+            [
+              "set",
+              "s",
+              3
+            ]
+          ]
+        ]
+      ],
+      "tasks": [
+        [
+          "mounted",
+          [
+            [
+              "storefrom",
+              "tp",
+              "v"
+            ],
+            [
+              "storefrom",
+              "ts",
+              "s"
+            ]
+          ]
+        ],
+        [
+          "late",
+          [
+            [
+              "storefrom",
+              "tp",
+              "v"
+            ],
+            [
+              "storefrom",
+              "ts",
+              "s"
+            ]
+          ]
+        ]
+      ],
+      "children": [
+        {
+          "host": "node"
+        }
+      ]
+    },
+    "Watcher": {
+      "stores": [
+        [
+          "tp",
+          "tp",
+          []
+        ],
+        [
+          "ts",
+          "ts",
+          []
+        ],
+        [
+          "rp",
+          "rp",
+          []
+        ],
+        [
+          "rs",
+          "rs",
+          []
+        ]
+      ]
+    }
+  },
+  "steps": [
+    {
+      "event": [
+        "C",
+        "",
+        "start"
+      ]
+    },
+    {
+      "event": [
+        "App",
+        "",
+        "v2"
+      ]
+    },
+    {
+      "event": [
+        "C",
+        "",
+        "s2"
+      ]
+    },
+    {
+      "task": true
+    },
+    {
+      "event": [
+        "C",
+        "",
+        "startLate"
+      ]
+    },
+    {
+      "event": [
+        "App",
+        "",
+        "v3"
+      ]
+    },
+    {
+      "event": [
+        "C",
+        "",
+        "s3"
+      ]
+    },
+    {
+      "event": [
+        "App",
+        "",
+        "close"
+      ]
+    },
+    {
+      "task": true
+    }
+  ]
+}
