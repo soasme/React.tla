@@ -1,0 +1,163 @@
+{
+ "name": "dom-suspense",
+ "about": "Content that Suspense hides is still found, also while the fallback shows.",
+ "root": "App",
+ "dom": true,
+ "components": {
+  "App": {
+   "state": {
+    "n": 0
+   },
+   "events": [
+    [
+     "go",
+     [
+      [
+       "set",
+       "n",
+       1
+      ],
+      [
+       "task",
+       "data"
+      ]
+     ]
+    ],
+    [
+     "see",
+     [
+      [
+       "look",
+       "event"
+      ]
+     ]
+    ]
+   ],
+   "children": [
+    {
+     "suspense": [
+      {
+       "type": "Leaf"
+      },
+      {
+       "type": "Data",
+       "props": [
+        [
+         "n",
+         "n"
+        ]
+       ]
+      },
+      {
+       "type": "Z",
+       "props": [
+        [
+         "v",
+         "n"
+        ]
+       ]
+      }
+     ],
+     "fallback": [
+      {
+       "type": "Spinner"
+      }
+     ]
+    }
+   ]
+  },
+  "Leaf": {
+   "effects": [
+    {
+     "id": "l",
+     "kind": "layout",
+     "deps": [],
+     "cleanup": [
+      [
+       "look",
+       "l-"
+      ]
+     ],
+     "setup": [
+      [
+       "look",
+       "l+"
+      ]
+     ]
+    }
+   ]
+  },
+  "Data": {
+   "suspends": {
+    "resource": "data",
+    "when": [
+     "n",
+     1
+    ]
+   }
+  },
+  "Z": {
+   "effects": [
+    {
+     "id": "z",
+     "kind": "layout",
+     "deps": [
+      "v"
+     ],
+     "cleanup": [
+      [
+       "look",
+       "z-"
+      ]
+     ],
+     "setup": [
+      [
+       "look",
+       "z+"
+      ]
+     ]
+    }
+   ]
+  },
+  "Spinner": {
+   "effects": [
+    {
+     "id": "s",
+     "kind": "layout",
+     "deps": [],
+     "cleanup": [
+      [
+       "look",
+       "s-"
+      ]
+     ],
+     "setup": [
+      [
+       "look",
+       "s+"
+      ]
+     ]
+    }
+   ]
+  }
+ },
+ "steps": [
+  {
+   "event": [
+    "App",
+    "",
+    "go"
+   ]
+  },
+  {
+   "event": [
+    "App",
+    "",
+    "see"
+   ]
+  },
+  {
+   "task": true
+  }
+ ]
+}

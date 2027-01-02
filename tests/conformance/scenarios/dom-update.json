@@ -1,0 +1,231 @@
+{
+ "name": "dom-update",
+ "about": "A layout cleanup or a detached ref finds the elements updated so far, children before parents.",
+ "root": "App",
+ "dom": true,
+ "components": {
+  "App": {
+   "state": {
+    "n": 0
+   },
+   "events": [
+    [
+     "go",
+     [
+      [
+       "set",
+       "n",
+       1
+      ]
+     ]
+    ],
+    [
+     "see",
+     [
+      [
+       "look",
+       "event"
+      ]
+     ]
+    ]
+   ],
+   "children": [
+    {
+     "tag": [
+      [
+       "v",
+       "n"
+      ]
+     ],
+     "children": [
+      {
+       "type": "A",
+       "props": [
+        [
+         "v",
+         "n"
+        ]
+       ]
+      },
+      {
+       "type": "B",
+       "props": [
+        [
+         "v",
+         "n"
+        ]
+       ]
+      }
+     ]
+    }
+   ],
+   "effects": [
+    {
+     "id": "app",
+     "kind": "layout",
+     "deps": [
+      "n"
+     ],
+     "cleanup": [
+      [
+       "look",
+       "app-"
+      ]
+     ],
+     "setup": [
+      [
+       "look",
+       "app+"
+      ]
+     ]
+    },
+    {
+     "id": "p",
+     "kind": "passive",
+     "deps": [
+      "n"
+     ],
+     "cleanup": [
+      [
+       "look",
+       "p-"
+      ]
+     ],
+     "setup": [
+      [
+       "look",
+       "p+"
+      ]
+     ]
+    }
+   ]
+  },
+  "A": {
+   "callbacks": {
+    "r": {
+     "attach": [
+      [
+       "look",
+       "ar+"
+      ]
+     ],
+     "detach": [
+      [
+       "look",
+       "ar-"
+      ]
+     ]
+    }
+   },
+   "children": [
+    {
+     "host": "r",
+     "children": [
+      {
+       "tag": [
+        [
+         "v",
+         "v"
+        ]
+       ],
+       "children": [
+        {
+         "text": "v"
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "effects": [
+    {
+     "id": "al",
+     "kind": "layout",
+     "deps": [
+      "v"
+     ],
+     "cleanup": [
+      [
+       "look",
+       "al-"
+      ]
+     ],
+     "setup": [
+      [
+       "look",
+       "al+"
+      ]
+     ]
+    }
+   ]
+  },
+  "B": {
+   "callbacks": {
+    "r": {
+     "attach": [
+      [
+       "look",
+       "br+"
+      ]
+     ],
+     "detach": [
+      [
+       "look",
+       "br-"
+      ]
+     ]
+    }
+   },
+   "children": [
+    {
+     "host": "r",
+     "children": [
+      {
+       "tag": [
+        [
+         "v",
+         "v"
+        ]
+       ],
+       "children": [
+        {
+         "text": "v"
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "effects": [
+    {
+     "id": "bl",
+     "kind": "layout",
+     "deps": [
+      "v"
+     ],
+     "cleanup": [
+      [
+       "look",
+       "bl-"
+      ]
+     ],
+     "setup": [
+      [
+       "look",
+       "bl+"
+      ]
+     ]
+    }
+   ]
+  }
+ },
+ "steps": [
+  {
+   "event": [
+    "App",
+    "",
+    "go"
+   ]
+  }
+ ]
+}

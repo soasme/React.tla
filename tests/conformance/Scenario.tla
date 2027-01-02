@@ -20,8 +20,10 @@ NoState == [none |-> 0]
 Value(props, state, name) == IF Has(state, name) THEN state[name] ELSE props[name]
 
 SetOf(seq) == {seq[i] : i \in DOMAIN seq}
-ScnWorld == [ready |-> SetOf(Opt(S, "ready", <<>>)), stores |-> Opt(S, "stores", NoState)]
-ScnServerWorld == [ready |-> SetOf(Opt(S.server, "ready", <<>>)), stores |-> S.server.stores]
+ScnWorld == [ready |-> SetOf(Opt(S, "ready", <<>>)), stores |-> Opt(S, "stores", NoState),
+             seen |-> <<>>]
+ScnServerWorld == [ready |-> SetOf(Opt(S.server, "ready", <<>>)), stores |-> S.server.stores,
+                    seen |-> <<>>]
 \* server: {"stores": ...} renders on a server with these, then hydrates.
 ScnRoot ==
     LET app == Element(S.root, NoProps)
@@ -128,6 +130,11 @@ ToElement(c, d, props, state) ==
                   ELSE Opt(d, "key", NoKey),
                   Callback(c, d.host, props, state),
                   ToElements(c, Opt(d, "children", <<>>), props, state))
+    \* "tag": a DOM element with attributes, [name, from] as for props.
+    ELSE IF Has(d, "tag") THEN
+        DomElement([n \in {d.tag[i][1] : i \in 1..Len(d.tag)} |->
+                       Value(props, state, d.tag[CHOOSE i \in 1..Len(d.tag) : d.tag[i][1] = n][2])],
+                   ToElements(c, Opt(d, "children", <<>>), props, state))
     ELSE IF Has(d, "activity") THEN
         Activity(Value(props, state, d.activity), ToElements(c, d.children, props, state))
     ELSE IF Has(d, "portal") THEN
@@ -217,7 +224,10 @@ ScnRender(c, props, state, w) ==
              reads == Opt(d, "reads", <<>>)
              seen == [f \in {reads[i][1] : i \in DOMAIN reads} |->
                          w.stores[reads[CHOOSE i \in DOMAIN reads : reads[i][1] = f][2]]]
-         IN Output(Children(c, props, IF reads = <<>> THEN state ELSE state @@ seen),
+             below == Children(c, props, IF reads = <<>> THEN state ELSE state @@ seen)
+         \* "dom": every component is an element of the DOM, as it is in
+         \* react.mjs, which the DOM a "look" finds then has in it.
+         IN Output(IF Has(S, "dom") THEN <<DomElement([c |-> c], below)>> ELSE below,
                    [i \in 1..Len(fx) |-> ToEffect(fx[i], props, state)],
                    {events[i][1] : i \in 1..Len(events)})
 
@@ -225,6 +235,13 @@ Named(pairs, name) ==
     IF \E i \in 1..Len(pairs) : pairs[i][1] = name
     THEN pairs[CHOOSE i \in 1..Len(pairs) : pairs[i][1] = name][2]
     ELSE <<>>
+
+\* What "look" records: the DOM but for the identity of its nodes.
+Look(ctx) ==
+    LET nodes == DomNodes(ctx)
+    IN [i \in 1..Len(nodes) |->
+            [a |-> nodes[i].attrs, hidden |-> nodes[i].hidden, text |-> nodes[i].text,
+             up |-> nodes[i].up]]
 
 RECURSIVE Act(_, _, _, _, _)
 Act(c, result, actions, ctx, trans) ==
@@ -259,6 +276,9 @@ Act(c, result, actions, ctx, trans) ==
                   \* setHook(ref.current)
                   [] a[1] = "fromref" -> add(Set(ctx.self, a[2], ReadRef(ctx, a[3], 0)))
                   [] a[1] = "store" -> [result EXCEPT !.world.stores[a[2]] = a[3]]
+                  \* <<"look", label>>: record the DOM as it is now.
+                  [] a[1] = "look" ->
+                       [result EXCEPT !.world.seen = Append(@, <<a[2], Look(ctx)>>)]
                   [] a[1] = "storefrom" ->
                        [result EXCEPT !.world.stores[a[2]] = Value(ctx.props, ctx.state, a[3])]
                   \* <<"start", isPending, actions>>: startTransition of useTransition.
@@ -504,5 +524,6 @@ ScnNext == IF Early THEN Script ELSE
 
 Report ==
     Quiescent /\ NoTimers /\ NoSequence /\ step = <<Len(S.steps), 0>> => PrintT(<<"LOG",
-        ToJson(Append(log, [e |-> "ui", screens |-> Append(screens, Shown)]))>>)
+        ToJson(Append(log, [e |-> "ui", screens |-> Append(screens, Shown),
+                             seen |-> world.seen]))>>)
 =============================================================================

@@ -7,7 +7,7 @@ Checked with Manyan 0.38.1 (and TLC 1.8.0) and React.tla 0.2.0, against React 18
 Upstream status read on 2026-12-29.
 
 Result: **8 bugs, all reproduced on the published package in real React** (6 medium, 2 low). Seven came
-from the model; the eighth (groups are never sorted) was found by reading and is outside the model.
+from `Cmdk.tla`; the eighth (groups are never sorted) was found by reading, and `CmdkSort.tla` shows it.
 
 ## What was modelled
 
@@ -25,8 +25,9 @@ below modelled):
   `ids`, the score), whether it renders (`state.search` empty or its score above 0), `aria-selected`
   (`state.value === value.current`), `onPointerMove`. `Item`s whose value is the `textContent` of element
   children.
-* The DOM the items leave: whether each item is in it, `aria-selected`, `data-value`, as `getSelectedItem` and
-  `getValidItems` read them. Hand-written, with layout effects ([React.tla#98](https://github.com/soasme/React.tla/issues/98)).
+* The DOM the items leave: whether each item is in it, their order, `aria-selected` and `textContent`, as
+  `getSelectedItem` and `getValidItems` read them: `Do` reads them with `DomNodes(ctx)` from what React committed.
+  `data-value` is written by the code, so it is in `world`.
 * `search` (empty, odd, even; an item matches when its value has the same parity), `ArrowDown` and
   `ArrowUp` with and without `loop`, a controlled `value` with its layout effect and `onValueChange`, a
   parent that adds, removes, replaces (new keys) and renames items, up to six keys and two such changes
@@ -236,12 +237,13 @@ long and whose results change). Upstream: **not reported** (searched: leak, memo
 the closest, open [#271](https://github.com/pacocoursey/cmdk/pull/271) "fix group sort error", is a different line). Fix in the model (`FixGrp`):
 delete the id from the group in the item's cleanup.
 
-### 8. Groups are never sorted by their best item (low; found by reading, not in the model)
+### 8. Groups are never sorted by their best item (low; found by reading, shown by `CmdkSort.tla`)
 
 `sort()` ranks the groups, then looks each one up with `[data-value="<group[0]>"]` (`index.tsx:418-424`). `group[0]` is the group's `useId()`, and the `data-value` that `useValue` writes is the group's `value` or
 `heading`. The lookup finds nothing, so no group moves, and the groups stay in the order the page wrote them,
-with a better match in a group below. Items outside groups do sort. The model leaves out the order of the DOM, so
-`Cmdk.tla` cannot show this; the repro is the evidence.
+with a better match in a group below. Items outside groups do sort. `CmdkSort.tla` has two groups, the second
+with the better item: `sort()` looks for the element by the id, `data-value` holds the value, and after the search
+the first group is still first (`BestFirst`). It holds when the lookup uses the value (`CmdkSortFixed.tla`).
 
 Real React (tests 16 and 17):
 
@@ -269,12 +271,11 @@ and [#271](https://github.com/pacocoursey/cmdk/pull/271); closed issue [#255](ht
 
 ## Not modelled
 
-* The order of the DOM, `sort()`, scrolling, `scrollIntoView`, focus (`document.activeElement` in `setState('value')`).
+* `sort()` of the items and the order it gives the DOM (`CmdkSort.tla` has the groups only), scrolling,
+  `scrollIntoView`, focus (`document.activeElement` in `setState('value')`).
 * Groups beyond one membership set, `forceMount`, disabled items, `keywords`, `shouldFilter` and a custom `filter`,
   the score of `command-score` (only match or not), `Home` and `End`, vim keys, `asChild`, `Loading`, `Empty`.
 * A controlled `Command.Input value`: the passive effect that calls `setState('search')` after a render.
-* The real order in which React removes the DOM nodes of siblings against their layout cleanups: the model
-  removes each item's node at the end of its own cleanups ([React.tla#98](https://github.com/soasme/React.tla/issues/98)).
 * A store that does not emit: React.tla tells subscribers at every change of a snapshot, cmdk only at
   `emit()` ([React.tla#97](https://github.com/soasme/React.tla/issues/97)).
 * The fixes are checked in the model only; the published package was not patched.
@@ -282,7 +283,6 @@ and [#271](https://github.com/pacocoursey/cmdk/pull/271); closed issue [#255](ht
 ## React.tla gaps filed
 
 * [#97](https://github.com/soasme/React.tla/issues/97) tell `useSyncExternalStore` subscribers only when the store emits.
-* [#98](https://github.com/soasme/React.tla/issues/98) let `Do` read the committed DOM (attributes, `textContent`, order).
 * [#76](https://github.com/soasme/React.tla/issues/76) (open before this scan) a child cannot name its parent's setter: the model hard-codes
   the root's `self`, and uses a store snapshot to make `Command` render again, for `setState({})`.
 

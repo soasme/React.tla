@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- `Do` can read the committed DOM: `DomNodes(ctx)` and `Closest` give the
+  attributes, text and order of the elements, and `CommittedDom` gives the same
+  view to invariants. A layout cleanup or a detached ref sees the DOM as the
+  commit has changed it so far. `DomElement` and `WithAttributes` write
+  attributes. A model that defines its own `DomNodes`, `Closest`, `DomElement`,
+  `WithAttributes`, `NoHostRef` or `CommittedDom` has to rename it.
 - A class component now reads its current `this.props`, `this.state`, and
   `this.context` (or the last committed values after unmount) in its `Task`s,
   listeners, and ref callbacks, matching React.

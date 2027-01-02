@@ -372,6 +372,44 @@ React 19 only, and the check fails with a message under `ReactMajor = 18`.
 a new DOM node: in one commit the old node's ref callback gets its `cleanup`
 and the new node's its `setup`, also when it is the same callback.
 
+`DomElement(attrs, children)` is a DOM element with attributes and no ref, such
+as `<div aria-selected={x}>`, and `WithAttributes(Host(ref, children), attrs)`
+gives them to a `Host`:
+
+```tla
+DomElement([option |-> props.k, selected |-> state.selected], <<Text(props.k)>>)
+```
+
+In `Do`, `DomNodes(ctx)` is the DOM elements in document order, as the code that
+runs would find them: what `querySelectorAll` reads. Each element is
+
+| field | |
+|---|---|
+| `id` | the same for as long as the node lives; a later node at the same place may have it too |
+| `by` | the `self` of the component that rendered it: those with `by = ctx.self` are its `ref.current` |
+| `attrs` | its attributes, `[form \|-> name]` for a `Form` |
+| `text` | the values of the `Text` below it, in order: `textContent` |
+| `hidden` | `Suspense` or `Activity` hides it; it is still in the DOM |
+| `up` | the index of the element around it, `0` at the top |
+
+`Closest(nodes, i, Test(_))` is `element.closest`: the index of the `i`-th
+element, or of the nearest one around it, that passes, or `0`. The elements of
+portals are in other containers and come last.
+
+Layout setups, passive effects and handlers see the DOM of the latest commit. A
+layout cleanup or a ref being detached runs while the commit changes it, and
+sees it as React has it then: deleted subtrees leave one after another, each
+after its own cleanups; attributes change children first; new and moved
+elements go in one at a time. For an invariant, `CommittedDom` is the same view
+of the committed tree.
+
+What code writes to the DOM itself, such as with `setAttribute`,
+`appendChild` or `style`, is not there: keep it in `world`, and clear it when
+the node goes, so that a new one starts without it. Nor are the props and state a component
+rendered, beyond what is in attributes and text. `text` still has what React
+empties while it is hidden. `Render` and insertion effects cannot read the DOM.
+An element keeps a ref callback or has none for as long as it lives.
+
 A `useMemo` goes in `InitState`, and its value is a field of the state that
 `Render` and `Do` read:
 
@@ -799,8 +837,8 @@ component that renders it, and not inside another value such as a list
 
 For properties: `Quiescent` (React has no work left), `Instances(type)`,
 `StateOf(p)`, `PropsOf(p)`, `RefOf(p, name, initial)` (what `ReadRef` would
-give the instance's handler now; [an example](examples/refs/SaveGuard.tla)), the
-variables `world`, `tasks` and `log`. A
+give the instance's handler now; [an example](examples/refs/SaveGuard.tla)),
+`CommittedDom`, the variables `world`, `tasks` and `log`. A
 component that remounts or refetches for ever needs
 `CONSTRAINT` with `Bounded(maxMounts, maxTasks)`.
 

@@ -54,6 +54,9 @@
       "spec": "tests/models/TaskArgs.tla"
     },
     {
+      "spec": "tests/models/DomNodes.tla"
+    },
+    {
       "spec": "tests/models/InstanceId.tla"
     },
     {
@@ -561,6 +564,13 @@
     },
     {
       "spec": "examples/cmdk/CmdkControlledFixed.tla"
+    },
+    {
+      "spec": "examples/cmdk/CmdkSort.tla",
+      "result": "safety failure"
+    },
+    {
+      "spec": "examples/cmdk/CmdkSortFixed.tla"
     },
     {
       "spec": "examples/formik/Formik.tla",
