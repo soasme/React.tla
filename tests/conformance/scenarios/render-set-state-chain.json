@@ -1,0 +1,19 @@
+{
+  "about": "Chained render-phase setState calls on mount re-run the component until the condition stops matching, updating dependent useMemos without re-running independent ones.",
+  "root": "App",
+  "components": {
+    "App": {
+      "state": {"x": 0},
+      "memos": [
+        ["m1", ["x"], ["x"]],
+        ["m2", [], []]
+      ],
+      "effects": [{"id": "l", "kind": "layout", "deps": ["x"]}],
+      "rerender": {
+        "when": ["lt", "x", 2],
+        "actions": [["add", "x", 1]]
+      }
+    }
+  },
+  "steps": []
+}

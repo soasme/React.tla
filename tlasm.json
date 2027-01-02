@@ -922,6 +922,21 @@
       "spec": "examples/StreamHydrate.tla"
     },
     {
+      "spec": "examples/DerivedSelection.tla",
+      "result": "safety failure"
+    },
+    {
+      "spec": "examples/DerivedSelection.tla",
+      "config": "examples/DerivedSelectionFixed.cfg"
+    },
+    {
+      "spec": "tests/models/RenderSetState.tla"
+    },
+    {
+      "spec": "tests/models/RenderSetState.tla",
+      "config": "tests/models/RenderSetStateLimit.cfg"
+    },
+    {
       "spec": "tests/models/PassiveBeforeEvent.tla"
     },
     {

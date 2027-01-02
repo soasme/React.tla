@@ -14,7 +14,7 @@ them for anything this page only names.
 | `ReactMajor`, `StrictMode`, `Trace` | `18` or `19`, `TRUE`/`FALSE`, `TRUE` to record `log` |
 | `RootElement` | `Element(type, props)`, `Hydrate(serverWorld, element)` or `StreamHydrate(serverWorld, streamWorld, element)`; `WithTasks(tasks, ..)`, `WithClock(max, ..)` or `EventsWhenQuiescent(..)` around it in any order |
 | `InitialWorld` | everything outside React |
-| `Render(type, props, state, world)` | `Output(children, effects, events)`, `WithEvents(output, fn)`, `WithContinuousEvents(output, events)`, `Suspend`, `SuspendOn(name, arg)` or `Throw` |
+| `Render(type, props, state, world)` | `Output(children, effects, events)`, `WithEvents(output, fn)`, `WithContinuousEvents(output, events)`, `Suspend`, `SuspendOn(name, arg)`, `Throw` or `Rerender(updates)` |
 | `InitState(type, props)` | a record, a field for each state hook |
 | `Do(type, action, ctx, world)` | effects, cleanups, handlers, finished tasks |
 | `Apply(fn, value, arg)` | updaters, reducers, memos, snapshots; `NoUpdaters` if none |
@@ -32,6 +32,7 @@ always current.
 | React | model |
 |---|---|
 | `useState`, `useReducer` | a field of `InitState`; `Set`, `Update`, `Reduce`, `WithWorld` |
+| setting state during render (derived state) | `Rerender(updates)` from `Render` with `Self` (or `UseSelf`); up to 25 re-renders, per-hook queues |
 | `useEffect`, `useLayoutEffect` | `PassiveEffect(id, deps)`, `LayoutEffect(id, deps)`, `EveryRender(effect)` |
 | `useInsertionEffect` | `InsertionEffect(id, deps)`, among the effects; its `Do` can only `SetRef` |
 | `useEffectEvent`, React 19.2 | `UseEffectEvent` among the effects; its body, where `Do` calls it, reads `EffectEventCtx(ctx).props` and `.state` |

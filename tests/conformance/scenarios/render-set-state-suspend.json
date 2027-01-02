@@ -1,0 +1,34 @@
+{
+  "about": "A render-phase setState followed by suspending discards the render-phase update so the retry starts from the committed state.",
+  "root": "App",
+  "ready": [],
+  "components": {
+    "App": {
+      "events": [["load", [["task", "a"]]]],
+      "tasks": [["a", []]],
+      "children": [
+        {
+          "key": "s",
+          "suspense": [{"type": "Child"}],
+          "fallback": [{"type": "FB"}]
+        }
+      ]
+    },
+    "Child": {
+      "state": {"x": 0},
+      "suspends": {"when": ["x", 1], "resource": "a"},
+      "rerender": {
+        "when": ["eq", "x", 0],
+        "actions": [["set", "x", 1]]
+      },
+      "effects": [{"id": "l", "kind": "layout", "deps": ["x"]}]
+    },
+    "FB": {
+      "effects": [{"id": "l", "kind": "layout", "deps": []}]
+    }
+  },
+  "steps": [
+    {"event": ["App", "", "load"]},
+    {"task": true}
+  ]
+}

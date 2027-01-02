@@ -245,7 +245,7 @@ Derive(hooks, props, old, at, acc) ==
                             IN [put(value) EXCEPT !.behind = @ \/ value # new]
                   [] h.kind = "memo" ->
                        LET deps == [i \in 1..Len(h.deps) |-> Field(acc.state, props, h.deps[i])]
-                           run == old.fresh \/ deps # old.deps[h.name]
+                           run == h.name \notin DOMAIN old.deps \/ deps # old.deps[h.name]
                            value == IF run THEN Apply(h.name, acc.state, props)
                                     ELSE old.state[h.name]
                        IN [put(value) EXCEPT
@@ -333,6 +333,76 @@ Hide(acc, path) ==
                                    !.fx = Quiet(@), !.fresh = FALSE]
     IN FoldSeq(Hide, [acc EXCEPT !.nodes = Put(@, path, node)], tree[path].kids)
 
+MaxReRenders == 25
+
+ValidRerender(updates, class, self, stateKeys) ==
+    /\ Assert(~class,
+              "Rerender is for a function component: use getDerivedStateFromProps for a class")
+    /\ Assert(updates # <<>>, "Rerender needs at least one update")
+    /\ \A i \in DOMAIN updates :
+           LET u == updates[i]
+           IN /\ Assert(u.fn \notin {"$ref", "$optimistic", "$invoke", "$force"},
+                        "Rerender only accepts Set, Update, or Reduce")
+              /\ Assert(u.to = Self \/ u.to = self,
+                        "Cannot update another component while rendering")
+              /\ Assert(~u.trans,
+                        "Rerender updates cannot be wrapped in Transition")
+              /\ Assert("callback" \notin DOMAIN u,
+                        "WithCallback is for a class component: useState has no callback")
+              /\ Assert(u.hook \in stateKeys,
+                        "Rerender hook must be a state hook of this component")
+
+PassLog(element, memos, doubleMemos) ==
+    LET times == IF doubleMemos THEN 2 ELSE 1
+    IN <<Rendered(element)>> \o
+       [i \in 1..(Len(memos) * times) |->
+           [e |-> "memo", c |-> element.type, k |-> element.key,
+            id |-> memos[(i + times - 1) \div times]]]
+
+RECURSIVE RenderLoop(_, _, _, _, _)
+RenderLoop(cfg, prev, qState, passLog, n) ==
+    LET derived == Derive(cfg.hooks, cfg.el.props, prev, cfg.at,
+                          [state |-> cfg.read @@ qState, deps |-> EmptyFn, run |-> <<>>,
+                           behind |-> FALSE])
+        state == IF "getDerivedStateFromProps" \in cfg.methods
+                 THEN Apply("getDerivedStateFromProps", cfg.next, cfg.about)
+                 ELSE IF cfg.catching THEN cfg.next
+                 ELSE derived.state
+        renderState == IF cfg.hasCtx THEN ("context" :> cfg.ctxVal) @@ state ELSE state
+        rendered == Render(cfg.el.type, cfg.el.props, renderState, cfg.world)
+        rerendering == "rerender" \in DOMAIN rendered
+        doubleMemos == n = 0 /\ ReactMajor >= 19 /\ cfg.strict
+    IN IF rendered.error THEN
+           [error |-> TRUE, suspend |-> FALSE, rendered |-> rendered,
+            qState |-> qState, state |-> state, derived |-> derived, log |-> <<>>]
+       ELSE IF rendered.suspend THEN
+           [error |-> FALSE, suspend |-> TRUE, rendered |-> rendered,
+            qState |-> qState, state |-> state, derived |-> derived,
+            log |-> IF ~Trace THEN <<>>
+                    ELSE passLog \o PassLog(cfg.el, derived.run, FALSE)]
+       ELSE IF rerendering THEN
+           IF ~ValidRerender(rendered.rerender, cfg.class, cfg.self, cfg.stateKeys) THEN
+               [error |-> TRUE, suspend |-> FALSE, rendered |-> rendered,
+                qState |-> qState, state |-> state, derived |-> derived, log |-> <<>>]
+           ELSE IF n >= MaxReRenders THEN
+               [error |-> TRUE, suspend |-> FALSE, rendered |-> rendered,
+                qState |-> qState, state |-> state, derived |-> derived, log |-> <<>>]
+           ELSE LET nextQ == FoldSeq(LAMBDA s, u : Queue!ApplyUpdateWith(s, u, cfg.world),
+                                     qState, rendered.rerender)
+                    nextPrev == [prev EXCEPT !.state = derived.state,
+                                             !.deps = derived.deps]
+                    nextLog == IF ~Trace THEN <<>>
+                               ELSE passLog \o PassLog(cfg.el, derived.run, doubleMemos)
+                IN RenderLoop(cfg, nextPrev, nextQ, nextLog, n + 1)
+       ELSE LET finalPass == IF ~Trace THEN <<>>
+                             ELSE passLog \o PassLog(cfg.el, derived.run, doubleMemos)
+                fullLog == IF ~Trace THEN <<>>
+                           ELSE IF ~cfg.strict THEN finalPass
+                           ELSE IF ReactMajor = 18 THEN finalPass \o finalPass
+                           ELSE Append(finalPass, Rendered(cfg.el))
+            IN [error |-> FALSE, suspend |-> FALSE, rendered |-> rendered,
+                qState |-> qState, state |-> state, derived |-> derived, log |-> fullLog]
+
 (* A component. forced: its parent rendered, so it was given a new element.*)
 Component(acc, path, element, forced, lanes, stop) ==
     LET mount == ~Matches(acc, path, element)
@@ -351,9 +421,10 @@ Component(acc, path, element, forced, lanes, stop) ==
                   ELSE init
         old == IF mount THEN [blank EXCEPT !.state = queued, !.base = queued]
                ELSE tree[path]
-        P == Queue!ProcessWith(old.base, old.q, lanes, acc.world)
+        P == IF class THEN Queue!ProcessWith(old.base, old.q, lanes, acc.world)
+             ELSE Queue!ProcessHooks(old.base, old.q, lanes, acc.world)
         reshown == ~mount /\ old.hidden
-        changed == ~mount /\ \E h \in DOMAIN P.state : P.state[h] # old.state[h]
+        changed == ~mount /\ P.processed /\ \E h \in DOMAIN P.state : P.state[h] # old.state[h]
         ctxVal == IF hasCtx THEN Read(acc.env, init["$context"]) ELSE 0
         \* A new value from a provider renders its consumers, memo or not.
         provided == ~mount /\ ((\E i \in DOMAIN hooks :
@@ -386,73 +457,50 @@ Component(acc, path, element, forced, lanes, stop) ==
                     IF mine \in DOMAIN acc.refs /\ n \in DOMAIN acc.refs[mine]
                     THEN acc.refs[mine][n]
                     ELSE reads[n]]
-        derived == Derive(hooks, element.props, old,
-                          [env |-> acc.env, world |-> acc.snapshot, liveWorld |-> acc.world,
-                           refs |-> acc.refs, lanes |-> lanes, opt |-> opt,
-                           self |-> [path |-> path, gen |-> gen]],
-                          [state |-> read @@ P.state, deps |-> EmptyFn, run |-> <<>>,
-                           behind |-> FALSE])
+        at == [env |-> acc.env, world |-> acc.snapshot, liveWorld |-> acc.world,
+               refs |-> acc.refs, lanes |-> lanes, opt |-> opt,
+               self |-> mine]
+        derived0 == Derive(hooks, element.props, old, at,
+                           [state |-> read @@ P.state, deps |-> EmptyFn, run |-> <<>>,
+                            behind |-> FALSE])
         about == [type |-> element.type, props |-> element.props]
         \* An error is one more update; getDerivedStateFromProps follows it.
         next == IF catching THEN Apply("getDerivedStateFromError", P.state, about)
                 ELSE P.state
-        state == IF ~need THEN P.state @@ old.state
-                 ELSE IF "getDerivedStateFromProps" \in methods
-                 THEN Apply("getDerivedStateFromProps", next, about)
-                 ELSE IF catching THEN next
-                 ELSE derived.state
+        initState == IF ~need THEN (IF P.processed THEN P.state @@ old.state ELSE old.state)
+                     ELSE IF "getDerivedStateFromProps" \in methods
+                     THEN Apply("getDerivedStateFromProps", next, about)
+                     ELSE IF catching THEN next
+                     ELSE derived0.state
         \* shouldComponentUpdate: the instance takes the new props and state
         \* all the same, and does not render.
         skip == /\ ~mount /\ need /\ ~catching /\ ~provided /\ "shouldComponentUpdate" \in methods
                 /\ ~Apply("shouldComponentUpdate",
                           [type |-> element.type, props |-> old.el.props, state |-> old.state],
-                          [props |-> element.props, state |-> state])
+                          [props |-> element.props, state |-> initState])
         lifecycle == <<ClassEffect(IF mount THEN <<>> ELSE <<old.el.props, old.state>>)>>
-        self == [path |-> path, gen |-> gen]
+        self == mine
         rootSelf == IF acc.root = NoInstance THEN self ELSE acc.root
         \* The props that are the objects it had: all of them if its element is
         \* the same, else those its owner passed on from props that were.
         same == IF forced THEN Elements(element.props) \cap acc.same ELSE Elements(element.props)
-        ctx == IF hasCtx
-               THEN [self |-> self, parent |-> acc.parent, root |-> rootSelf,
-                     props |-> element.props, state |-> state, context |-> ctxVal]
-               ELSE [self |-> self, parent |-> acc.parent, root |-> rootSelf,
-                     props |-> element.props, state |-> state]
-        \* componentDidCatch runs once, in the commit that shows the fallback.
-        catch == IF catching /\ "componentDidCatch" \in methods
-                 THEN <<[kind |-> "layout", tag |-> "catch", id |-> "class",
-                         deps |-> <<>>, go |-> TRUE, ctx |-> ctx, old |-> ctx,
-                         oldDeps |-> <<>>]>>
-                 ELSE <<>>
+        makeCtx(st) == IF hasCtx
+                       THEN [self |-> self, parent |-> acc.parent, root |-> rootSelf,
+                             props |-> element.props, state |-> st, context |-> ctxVal]
+                       ELSE [self |-> self, parent |-> acc.parent, root |-> rootSelf,
+                             props |-> element.props, state |-> st]
+        bailCtx == makeCtx(initState)
         \* setState callbacks run once, in FIFO order, right after componentDidUpdate
         \* (and still run when shouldComponentUpdate returns FALSE).
         callbacks == [i \in 1..Len(P.callbacks) |->
                          [kind |-> "layout", tag |-> "callback", id |-> P.callbacks[i],
-                          deps |-> <<>>, go |-> TRUE, ctx |-> ctx, old |-> ctx,
+                          deps |-> <<>>, go |-> TRUE, ctx |-> bailCtx, old |-> bailCtx,
                           oldDeps |-> <<>>]]
-        renderState == IF hasCtx THEN ("context" :> ctxVal) @@ state ELSE state
-        rendered == Render(element.type, element.props, renderState, acc.world)
-        \* React's own effect for each external store comes before the others,
-        \* unless the render lists its StoreSubscription among them.
-        stores == SelectSeq(hooks, LAMBDA h : h.kind = "store")
-        placed == {rendered.effects[i].id : i \in
-                      {j \in DOMAIN rendered.effects : rendered.effects[j].tag = "subscribe"}}
-        depsOf(h) == [j \in DOMAIN h.deps |-> Field(state, element.props, h.deps[j])]
-        own == SelectSeq(stores, LAMBDA h : h.name \notin placed)
-        subscriptions == [i \in DOMAIN own |->
-            [PassiveEffect(own[i].name, depsOf(own[i])) EXCEPT !.tag = "store"]]
-        effects ==
-            IF Assert(placed \subseteq {stores[i].name : i \in DOMAIN stores},
-                      "StoreSubscription names a store that UseSyncExternalStore does not declare")
-            THEN [i \in DOMAIN rendered.effects |->
-                     LET e == rendered.effects[i]
-                     IN IF e.tag # "subscribe" THEN e
-                        ELSE [e EXCEPT !.deps = depsOf(stores[CHOOSE n \in DOMAIN stores :
-                                                                  stores[n].name = e.id])]]
-            ELSE rendered.effects
-        owner == [owner |-> element.type, key |-> element.key, ctx |-> ctx]
-        out == [rendered EXCEPT !.children =
-                    [i \in DOMAIN @ |-> Made(path, Owned(@[i], owner))]]
+        cfg == [el |-> element, hooks |-> hooks, read |-> read, at |-> at,
+                world |-> acc.world, class |-> class, self |-> self,
+                stateKeys |-> DOMAIN queued, strict |-> StrictMode /\ ~acc.server,
+                hasCtx |-> hasCtx, ctxVal |-> ctxVal, methods |-> methods,
+                catching |-> catching, about |-> about, next |-> next]
         \* By hook and lane: TLC cannot compare the args of the two updates.
         due == \E n \in DOMAIN P.queue :
                            P.queue[n].hook = "$deferred" /\ P.queue[n].lane = "transition"
@@ -460,22 +508,12 @@ Component(acc, path, element, forced, lanes, stop) ==
         \* that is not rendered stays, and now asks for a render of its own.
         called == IF need THEN ~skip ELSE P.processed
         missed == IF called THEN old.stale \ lanes ELSE {}
-        kept == IF need /\ derived.behind /\ ~due
-                THEN Append(P.queue, CatchUp(self)) ELSE P.queue
-        q == FoldSeq(Append, kept,
-                     SelectSeq(<<Missed(self, "sync"), Missed(self, "default"),
-                                 Missed(self, "transition")>>,
-                               LAMBDA u : u.lane \in missed))
-        \* getDerivedStateFromProps also writes the base of the update queue.
-        base == IF class /\ need /\ P.queue = <<>> THEN state ELSE P.base
-        node == [old EXCEPT !.el = element, !.state = state, !.base = base, !.opt = opt,
-                            !.deps = IF hasCtx THEN ("$context" :> ctxVal)
-                                     ELSE IF need THEN derived.deps ELSE @,
-                            !.q = q, !.hidden = FALSE, !.fresh = FALSE,
-                            !.reattach = reshown,
-                            !.parent = acc.parent, !.root = rootSelf,
-                            !.stale = IF called THEN {} ELSE @,
-                            !.last = IF acc.under THEN ctx ELSE @]
+        bailBase == IF ~need /\ ~P.processed THEN old.base
+                    ELSE IF class /\ need /\ P.queue = <<>> THEN initState ELSE P.base
+        bailQ == FoldSeq(Append, P.queue,
+                         SelectSeq(<<Missed(self, "sync"), Missed(self, "default"),
+                                     Missed(self, "transition")>>,
+                                   LAMBDA u : u.lane \in missed))
         started == IF mount THEN [acc EXCEPT !.gens = Put(@, path, gen)] ELSE acc
     IN IF /\ "$reads" \in DOMAIN init
           /\ Assert(/\ ~class
@@ -490,50 +528,102 @@ Component(acc, path, element, forced, lanes, stop) ==
        ELSE IF /\ acc.off /\ need /\ \E i \in DOMAIN hooks : hooks[i].kind = "deferred"
           /\ Assert(FALSE, "useDeferredValue is not modelled in a hidden Activity")
        THEN acc
-       ELSE IF /\ acc.off /\ need /\ ~skip /\ (out.error \/ out.suspend)
-               /\ Assert(FALSE, "A component that throws or suspends is not modelled in a hidden Activity")
-       THEN acc
        ELSE IF need /\ ~skip THEN
-           \* A render that suspends never gets to StrictMode's second call.
-           IF out.error THEN [started EXCEPT !.err = TRUE, !.errored = TRUE]
-           ELSE IF out.suspend THEN
-               [started EXCEPT !.susp = TRUE,
-                    !.waits = IF "wait" \in DOMAIN out
-                              THEN AddWait(@, out.wait.name, out.wait.arg)
-                              ELSE @,
-                    !.log = IF ~Trace THEN @ ELSE
-                        @ \o <<Rendered(element)>> \o
-                        [i \in DOMAIN derived.run |->
-                            [e |-> "memo", c |-> element.type, k |-> element.key,
-                             id |-> derived.run[i]]]]
-           ELSE LET below == Children([Done(RenderLog(started, element, derived.run), path)
-                                         EXCEPT !.parent = self, !.root = rootSelf, !.same = same],
-                                      path, out.children,
-                                      TRUE, lanes, 1, stop)
-                    done == [node EXCEPT
-                                !.fx = Effects(old, IF class THEN lifecycle
-                                                   ELSE subscriptions \o effects, ctx)
-                                       \o catch \o callbacks,
-                                !.events = out.events,
-                                !.eventFn = IF "eventFn" \in DOMAIN out THEN <<out.eventFn>> ELSE <<>>,
-                                !.continuous = IF "continuous" \in DOMAIN out THEN out.continuous ELSE {},
-                                !.alt = IF changed THEN TRUE ELSE @,
-                                !.kids = ChildPaths(below, path, out.children, 1)]
-                IN [below EXCEPT !.nodes = Put(@, path, done),
-                                 !.parent = acc.parent, !.root = acc.root, !.same = acc.same]
+           LET res == RenderLoop(cfg, old, P.state, <<>>, 0)
+               finalRendered == res.rendered
+               finalState == res.state
+               finalDerived == res.derived
+               ctx == makeCtx(finalState)
+               \* componentDidCatch runs once, in the commit that shows the fallback.
+               catch == IF catching /\ "componentDidCatch" \in methods
+                        THEN <<[kind |-> "layout", tag |-> "catch", id |-> "class",
+                                deps |-> <<>>, go |-> TRUE, ctx |-> ctx, old |-> ctx,
+                                oldDeps |-> <<>>]>>
+                        ELSE <<>>
+               \* React's own effect for each external store comes before the others,
+               \* unless the render lists its StoreSubscription among them.
+               stores == SelectSeq(hooks, LAMBDA h : h.kind = "store")
+               placed == {finalRendered.effects[i].id : i \in
+                             {j \in DOMAIN finalRendered.effects : finalRendered.effects[j].tag = "subscribe"}}
+               depsOf(h) == [j \in DOMAIN h.deps |-> Field(finalState, element.props, h.deps[j])]
+               own == SelectSeq(stores, LAMBDA h : h.name \notin placed)
+               subscriptions == [i \in DOMAIN own |->
+                   [PassiveEffect(own[i].name, depsOf(own[i])) EXCEPT !.tag = "store"]]
+               effects ==
+                   IF Assert(placed \subseteq {stores[i].name : i \in DOMAIN stores},
+                             "StoreSubscription names a store that UseSyncExternalStore does not declare")
+                   THEN [i \in DOMAIN finalRendered.effects |->
+                            LET e == finalRendered.effects[i]
+                            IN IF e.tag # "subscribe" THEN e
+                               ELSE [e EXCEPT !.deps = depsOf(stores[CHOOSE n \in DOMAIN stores :
+                                                                         stores[n].name = e.id])]]
+                   ELSE finalRendered.effects
+               owner == [owner |-> element.type, key |-> element.key, ctx |-> ctx]
+               out == [finalRendered EXCEPT !.children =
+                           [i \in DOMAIN @ |-> Made(path, Owned(@[i], owner))]]
+               kept == IF finalDerived.behind /\ ~due
+                       THEN Append(P.queue, CatchUp(self)) ELSE P.queue
+               q == FoldSeq(Append, kept,
+                            SelectSeq(<<Missed(self, "sync"), Missed(self, "default"),
+                                        Missed(self, "transition")>>,
+                                      LAMBDA u : u.lane \in missed))
+               \* getDerivedStateFromProps also writes the base of the update queue.
+               base == IF class THEN (IF P.queue = <<>> THEN finalState ELSE P.base)
+                       ELSE [h \in DOMAIN P.base |->
+                                IF h \in P.skipped THEN P.base[h] ELSE res.qState[h]]
+               node == [old EXCEPT !.el = element, !.state = finalState, !.base = base, !.opt = opt,
+                                   !.deps = IF hasCtx THEN ("$context" :> ctxVal)
+                                            ELSE finalDerived.deps,
+                                   !.q = q, !.hidden = FALSE, !.fresh = FALSE,
+                                   !.reattach = reshown,
+                                   !.parent = acc.parent, !.root = rootSelf,
+                                   !.stale = IF called THEN {} ELSE @,
+                                   !.last = IF acc.under THEN ctx ELSE @]
+               logged == [started EXCEPT !.log = IF Trace THEN @ \o res.log ELSE @]
+           IN IF /\ acc.off /\ (res.error \/ res.suspend)
+                 /\ Assert(FALSE, "A component that throws or suspends is not modelled in a hidden Activity")
+              THEN acc
+              ELSE IF res.error THEN [started EXCEPT !.err = TRUE, !.errored = TRUE]
+              ELSE IF res.suspend THEN
+                  [started EXCEPT !.susp = TRUE,
+                       !.waits = IF "wait" \in DOMAIN finalRendered
+                                 THEN AddWait(@, finalRendered.wait.name, finalRendered.wait.arg)
+                                 ELSE @,
+                       !.log = IF ~Trace THEN @ ELSE @ \o res.log]
+              ELSE LET below == Children([Done(logged, path)
+                                            EXCEPT !.parent = self, !.root = rootSelf, !.same = same],
+                                         path, out.children,
+                                         TRUE, lanes, 1, stop)
+                       done == [node EXCEPT
+                                   !.fx = Effects(old, IF class THEN lifecycle
+                                                      ELSE subscriptions \o effects, ctx)
+                                          \o catch \o callbacks,
+                                   !.events = out.events,
+                                   !.eventFn = IF "eventFn" \in DOMAIN out THEN <<out.eventFn>> ELSE <<>>,
+                                   !.continuous = IF "continuous" \in DOMAIN out THEN out.continuous ELSE {},
+                                   !.alt = IF changed THEN TRUE ELSE @,
+                                   !.kids = ChildPaths(below, path, out.children, 1)]
+                   IN [below EXCEPT !.nodes = Put(@, path, done),
+                                    !.parent = acc.parent, !.root = acc.root, !.same = acc.same]
        ELSE LET \* An update that left the state as it was: render, then stop.
                 seen == IF P.processed /\ ~skip THEN Done(RenderLog(started, element, <<>>), path)
                         ELSE started
                 below == FoldSeq(LAMBDA a, c : Bail(a, c, lanes, stop),
                                  [seen EXCEPT !.parent = self, !.root = rootSelf, !.same = same], old.kids)
+                node == [old EXCEPT !.el = element, !.state = initState, !.base = bailBase, !.opt = opt,
+                                    !.deps = IF hasCtx THEN ("$context" :> ctxVal) ELSE @,
+                                    !.q = bailQ, !.hidden = FALSE, !.fresh = FALSE,
+                                    !.reattach = reshown,
+                                    !.parent = acc.parent, !.root = rootSelf,
+                                    !.stale = IF called THEN {} ELSE @,
+                                    !.last = IF skip /\ acc.under THEN bailCtx ELSE @]
                 done == [node EXCEPT
                             \* this is the latest, also after a skip.
                             !.fx = (IF skip
                                     THEN [n \in DOMAIN @ |->
-                                             [@[n] EXCEPT !.go = FALSE, !.ctx = ctx]]
+                                             [@[n] EXCEPT !.go = FALSE, !.ctx = bailCtx]]
                                     ELSE Quiet(@)) \o callbacks,
                             !.alt = IF P.processed THEN FALSE ELSE @,
-                            !.last = IF skip /\ acc.under THEN ctx ELSE @,
                             !.kids = SelectSeq(old.kids, LAMBDA c : c \in DOMAIN below.nodes)]
             IN [below EXCEPT !.nodes = Put(@, path, done),
                              !.parent = acc.parent, !.root = acc.root, !.same = acc.same]
