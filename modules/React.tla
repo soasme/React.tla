@@ -626,7 +626,7 @@ Quiescent ==
           /\ ~CanHydrate
           /\ ~HiddenReady
 
-LOCAL EventReady == ~Busy /\ (QuietEvents => Quiescent)
+EventReady == ~Busy /\ (QuietEvents => Quiescent)
 
 \* The handler `event` of the instance at `path`: a discrete event.
 Dispatch(path, event) ==
