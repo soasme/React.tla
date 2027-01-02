@@ -1,0 +1,15 @@
+{
+  "about": "Per-hook update queues: skipping a transition on hook a does not rebase hook b after a render-phase setState during a sync render.",
+  "root": "App",
+  "components": {
+    "App": {
+      "state": {"v": 0, "prev": 0, "a": 0, "b": 0},
+      "events": [["go", [["transition", [["add", "a", 1]]], ["add", "v", 1]]]],
+      "rerender": {
+        "when": ["neqField", "v", "prev"],
+        "actions": [["snap", "prev", "v"], ["set", "b", 10]]
+      }
+    }
+  },
+  "steps": [{"event": ["App", "", "go"]}]
+}

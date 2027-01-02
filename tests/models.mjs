@@ -64,6 +64,12 @@ for (const [spec, why] of [
   ['React19FindDOMNode', 'ReactDOM.findDOMNode was removed in React 19'],
   ['React19RemovedApi', 'ReactDOM.render was removed in React 19'],
   ['ServerSuspendOutside', 'A component suspended outside Suspense in server rendering'],
+  ['RerenderInClass', 'Rerender is for a function component'],
+  ['RerenderOtherComponent', 'Cannot update another component while rendering'],
+  ['RerenderBadHook', 'Rerender hook must be a state hook of this component'],
+  ['RerenderEmpty', 'Rerender needs at least one update'],
+  ['RerenderNonStateUpdate', 'Rerender only accepts Set, Update, or Reduce'],
+  ['RerenderTransition', 'Rerender updates cannot be wrapped in Transition'],
 ].filter(() => shard === 1)) {
   const run = check(`tests/models/${spec}.tla`);
   const ok = run.status !== 0 && (run.stdout + run.stderr).includes(why);

@@ -1,0 +1,145 @@
+{
+  "about": "On a mount that sets state during render, useDeferredValue shows the new value at once instead of lagging behind the first pass.",
+  "root": "App",
+  "components": {
+    "App": {
+      "state": {
+        "v": 0,
+        "o": 0
+      },
+      "events": [
+        [
+          "bump",
+          [
+            [
+              "add",
+              "v",
+              1
+            ]
+          ]
+        ],
+        [
+          "other",
+          [
+            [
+              "add",
+              "o",
+              1
+            ]
+          ]
+        ],
+        [
+          "slow",
+          [
+            [
+              "transition",
+              [
+                [
+                  "add",
+                  "v",
+                  1
+                ]
+              ]
+            ]
+          ]
+        ]
+      ],
+      "children": [
+        {
+          "type": "C",
+          "props": [
+            [
+              "v",
+              "v"
+            ],
+            [
+              "o",
+              "o"
+            ]
+          ]
+        }
+      ]
+    },
+    "C": {
+      "state": {
+        "a": 0
+      },
+      "deferred": [
+        [
+          "d",
+          "a"
+        ]
+      ],
+      "rerender": {
+        "when": [
+          "eq",
+          "a",
+          0
+        ],
+        "actions": [
+          [
+            "set",
+            "a",
+            1
+          ]
+        ]
+      },
+      "effects": [
+        {
+          "id": "l",
+          "kind": "layout",
+          "deps": [
+            "d",
+            "a"
+          ]
+        },
+        {
+          "id": "p",
+          "kind": "passive",
+          "deps": [
+            "d",
+            "a"
+          ]
+        }
+      ],
+      "children": [
+        {
+          "type": "L",
+          "props": [
+            [
+              "x",
+              "d"
+            ]
+          ]
+        }
+      ]
+    },
+    "L": {
+      "effects": [
+        {
+          "id": "l",
+          "kind": "layout",
+          "deps": [
+            "x"
+          ]
+        },
+        {
+          "id": "p",
+          "kind": "passive",
+          "deps": [
+            "x"
+          ]
+        }
+      ]
+    }
+  },
+  "steps": [
+    {
+      "event": [
+        "App",
+        "",
+        "other"
+      ]
+    }
+  ]
+}
