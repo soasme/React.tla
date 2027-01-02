@@ -76,7 +76,7 @@ NewNode(element, gen) ==
      \* Server rendering and selective hydration for $suspense.
      \* ssr: "" (hydrated/client), "ready" (<!--$-->), "aborted" (<!--$!-->),
      \*      "streaming" (<!--$?-->).
-     ssr |-> "", ssrTree |-> EmptyFn, ssrTried |-> FALSE]
+     ssr |-> "", ssrTree |-> EmptyFn, ssrTried |-> FALSE, ssrLane |-> ""]
 
 (* The walk carries: the new nodes, the mount counts, what was rendered,   *)
 (* whether something suspended or the whole render has to be dropped, and  *)
@@ -100,7 +100,7 @@ EmptyWalk(world, refs, cut, retry) ==
      \* Selective hydration and streaming SSR.
      hydrating |-> FALSE, serverNodes |-> EmptyFn, streaming |-> FALSE,
      hydrate |-> {}, recovered |-> {}, noReplay |-> {}, hydrateFirst |-> {},
-     forceClient |-> {},
+     ssrLane |-> "", delay |-> FALSE,
      \* Below an Activity, and below one that is hidden.
      under |-> FALSE, off |-> FALSE,
      \* What the component being rendered has of its props: see Component.
@@ -532,6 +532,16 @@ Html(nodes, path) ==
 BoundaryHtml(nodes, path) ==
     FoldSeq(LAMBDA a, c : a \o Html(nodes, c), <<>>, nodes[path].kids)
 
+BumpedLane(lanes) ==
+    IF ReactMajor >= 19 THEN
+        IF "sync" \in lanes \/ "default" \in lanes THEN "sync"
+        ELSE IF "transition" \in lanes THEN "transition"
+        ELSE ""
+    ELSE
+        IF "default" \in lanes THEN "default"
+        ELSE IF "transition" \in lanes THEN "transition"
+        ELSE ""
+
 (* A Suspense boundary. Its kids are the content, then the fallback.       *)
 Boundary(acc, path, element, forced, lanes, stop) ==
     IF acc.off /\ Assert(FALSE, "Suspense is not modelled in a hidden Activity")
@@ -583,91 +593,112 @@ Boundary(acc, path, element, forced, lanes, stop) ==
                                      !.ssrTree = stree, !.ssrTried = FALSE]
            IN [started EXCEPT !.nodes = Put(@, path, node)]
        ELSE IF ~mount /\ old.showing = "dehydrated" THEN
-           IF path \notin acc.hydrate /\ ~fresh THEN
-               [started EXCEPT !.nodes = Put(@, path, old)]
-           ELSE IF path \notin acc.hydrate /\ path \notin acc.forceClient
-                   /\ old.ssr = "ready"
-                   /\ (ReactMajor >= 19 \/ (~old.ssrTried /\ "sync" \notin lanes)) THEN
-               IF ReactMajor >= 19 THEN
-                   [started EXCEPT !.nodes = Put(@, path, old),
-                                   !.hydrateFirst = @ \cup {path}]
-               ELSE LET peek == Children(probe, path, element.children, TRUE, lanes, 1, FALSE)
-                    IN [started EXCEPT !.nodes = Put(@, path, old),
-                                       !.hydrateFirst = @ \cup {path},
-                                       !.log = @ \o peek.log]
-           ELSE
-               LET tryReady == path \in acc.hydrate /\ old.ssr = "ready"
-                   hprobe == [started EXCEPT !.susp = FALSE, !.waits = EmptyFn,
-                                             !.log = <<>>, !.pre = <<>>,
-                                             !.hydrating = TRUE, !.serverNodes = old.ssrTree]
-                   hfirst == Children(hprobe, path, element.children, TRUE, lanes, 1,
-                                      IF ReactMajor = 18 THEN FALSE ELSE TRUE)
-                   hkids == ChildPaths(hfirst, path, element.children, 1)
-                   hnode == [shown EXCEPT !.showing = "content", !.kids = hkids,
-                                          !.content = hkids, !.fallback = <<>>,
-                                          !.waits = EmptyFn, !.ssr = "",
-                                          !.ssrTree = EmptyFn, !.ssrTried = FALSE]
-                   matched == BoundaryHtml(old.ssrTree, path)
-                              = BoundaryHtml(Put(hfirst.nodes, path, hnode), path)
-                   keptReady ==
-                       IF hfirst.susp THEN
-                           LET node == [old EXCEPT !.el = element, !.fresh = FALSE,
-                                                   !.hidden = FALSE, !.deps = acc.env,
-                                                   !.ssrTried = TRUE, !.waits = hfirst.waits]
-                           IN [acc EXCEPT !.nodes = Put(@, path, node),
-                                          !.err = @ \/ hfirst.err,
-                                          !.errored = @ \/ hfirst.errored,
-                                          !.log = @ \o hfirst.log]
-                       ELSE [hfirst EXCEPT !.nodes = Put(@, path, hnode),
-                                           !.susp = acc.susp, !.waits = acc.waits,
-                                           !.hydrating = acc.hydrating,
-                                           !.serverNodes = acc.serverNodes,
-                                           !.log = acc.log \o @, !.pre = acc.pre \o @]
-               IN IF tryReady /\ (hfirst.susp \/ matched) THEN keptReady
-                  ELSE
-                      LET recov == (old.ssr = "aborted")
-                                   \/ (path \in acc.hydrate /\ old.ssr = "ready")
-                                   \/ ReactMajor = 18
-                          nextRecov == IF recov THEN {path} ELSE {}
-                          cprobe == [started EXCEPT !.susp = FALSE, !.waits = EmptyFn,
-                                                    !.log = <<>>, !.pre = <<>>,
-                                                    !.hydrating = FALSE, !.serverNodes = EmptyFn,
-                                                    !.snapshot = acc.world]
-                          call == Children(cprobe, path, element.children, TRUE, lanes, 1, FALSE)
-                          cfirst == IF ReactMajor = 18 THEN call
-                                    ELSE Children(cprobe, path, element.children, TRUE, lanes, 1, TRUE)
-                      IN IF ~cfirst.susp THEN
-                             LET ckids == ChildPaths(cfirst, path, element.children, 1)
-                                 cnode == [shown EXCEPT !.showing = "content", !.kids = ckids,
-                                                        !.content = ckids, !.fallback = <<>>,
-                                                        !.waits = EmptyFn, !.ssr = "",
-                                                        !.ssrTree = EmptyFn, !.ssrTried = FALSE]
-                             IN [cfirst EXCEPT !.nodes = Put(@, path, cnode),
-                                                !.susp = acc.susp, !.waits = acc.waits,
-                                                !.hydrating = acc.hydrating,
-                                                !.serverNodes = acc.serverNodes,
-                                                !.snapshot = acc.snapshot,
-                                                !.recovered = acc.recovered \cup @ \cup nextRecov,
-                                                !.noReplay = acc.noReplay \cup @ \cup {path},
-                                                !.log = acc.log \o @, !.pre = acc.pre \o @]
-                         ELSE
-                             LET cspare == Children([cprobe EXCEPT !.nodes = acc.nodes,
-                                                                   !.log = <<>>, !.pre = <<>>],
-                                                    path, element.fallback, TRUE, lanes, -1, FALSE)
-                                 cothers == ChildPaths(cspare, path, element.fallback, -1)
-                                 cnode == [shown EXCEPT !.showing = "fallback", !.kids = cothers,
-                                                        !.content = <<>>, !.fallback = cothers,
-                                                        !.waits = cfirst.waits, !.ssr = "",
-                                                        !.ssrTree = EmptyFn, !.ssrTried = FALSE]
-                                 cafter == IF ReactMajor = 18 THEN <<>> ELSE call.log
-                             IN [acc EXCEPT !.nodes = Put(cspare.nodes, path, cnode),
-                                            !.gens = cspare.gens,
-                                            !.err = @ \/ cfirst.err \/ cspare.err,
-                                            !.errored = @ \/ cfirst.errored \/ cspare.errored,
-                                            !.recovered = @ \cup cfirst.recovered \cup cspare.recovered \cup nextRecov,
-                                            !.noReplay = @ \cup cfirst.noReplay \cup cspare.noReplay \cup {path},
-                                            !.log = @ \o cfirst.log \o cspare.log,
-                                            !.pre = @ \o cafter]
+           LET bumped == BumpedLane(lanes)
+           IN IF path \notin acc.hydrate /\ ~fresh THEN
+                  [started EXCEPT !.nodes = Put(@, path, old)]
+              ELSE IF path \notin acc.hydrate /\ old.ssr \in {"ready", "streaming"}
+                      /\ bumped # "" /\ old.ssrLane # bumped THEN
+                  IF ReactMajor >= 19 THEN
+                      [started EXCEPT !.nodes = Put(@, path, old),
+                                      !.hydrateFirst = @ \cup {path}]
+                  ELSE LET peek == Children(probe, path, element.children, TRUE, lanes, 1, FALSE)
+                           peekFb == IF peek.susp
+                                     THEN Children([probe EXCEPT !.nodes = acc.nodes, !.log = <<>>],
+                                                   path, element.fallback, TRUE, lanes, -1, FALSE).log
+                                     ELSE <<>>
+                       IN [started EXCEPT !.nodes = Put(@, path, old),
+                                          !.hydrateFirst = @ \cup {path},
+                                          !.log = @ \o peek.log \o peekFb]
+              ELSE IF path \in acc.hydrate /\ old.ssr = "streaming" THEN
+                  LET node == [old EXCEPT !.el = element, !.fresh = FALSE,
+                                          !.hidden = FALSE, !.deps = acc.env,
+                                          !.ssrLane = IF acc.ssrLane # "" THEN acc.ssrLane ELSE @]
+                  IN [started EXCEPT !.nodes = Put(@, path, node)]
+              ELSE
+                  LET tryReady == path \in acc.hydrate /\ old.ssr = "ready"
+                      hprobe == [started EXCEPT !.susp = FALSE, !.waits = EmptyFn,
+                                                !.log = <<>>, !.pre = <<>>,
+                                                !.hydrating = TRUE, !.serverNodes = old.ssrTree]
+                      hfirst == Children(hprobe, path, element.children, TRUE, lanes, 1,
+                                         IF ReactMajor = 18 THEN FALSE ELSE TRUE)
+                      hkids == ChildPaths(hfirst, path, element.children, 1)
+                      hnode == [shown EXCEPT !.showing = "content", !.kids = hkids,
+                                             !.content = hkids, !.fallback = <<>>,
+                                             !.waits = EmptyFn, !.ssr = "",
+                                             !.ssrTree = EmptyFn, !.ssrTried = FALSE,
+                                             !.ssrLane = ""]
+                      matched == BoundaryHtml(old.ssrTree, path)
+                                 = BoundaryHtml(Put(hfirst.nodes, path, hnode), path)
+                      keptReady ==
+                          IF hfirst.susp THEN
+                              LET node == [old EXCEPT !.el = element, !.fresh = FALSE,
+                                                      !.hidden = FALSE, !.deps = acc.env,
+                                                      !.ssrTried = TRUE, !.waits = hfirst.waits,
+                                                      !.ssrLane = IF acc.ssrLane # "" THEN acc.ssrLane ELSE @]
+                              IN [acc EXCEPT !.nodes = Put(@, path, node),
+                                             !.err = @ \/ hfirst.err,
+                                             !.errored = @ \/ hfirst.errored,
+                                             !.log = @ \o hfirst.log]
+                          ELSE [hfirst EXCEPT !.nodes = Put(@, path, hnode),
+                                              !.susp = acc.susp, !.waits = acc.waits,
+                                              !.hydrating = acc.hydrating,
+                                              !.serverNodes = acc.serverNodes,
+                                              !.log = acc.log \o @, !.pre = acc.pre \o @]
+                  IN IF tryReady /\ (hfirst.susp \/ matched) THEN keptReady
+                     ELSE
+                         LET recov == (old.ssr = "aborted")
+                                      \/ (path \in acc.hydrate /\ old.ssr = "ready")
+                                      \/ ReactMajor = 18
+                             nextRecov == IF recov THEN {path} ELSE {}
+                             delayed == path \notin acc.hydrate /\ old.ssr = "ready"
+                                        /\ "transition" \in lanes
+                             delayWaits == IF delayed THEN MergeWaits(acc.waits, old.waits)
+                                           ELSE acc.waits
+                             cprobe == [started EXCEPT !.susp = FALSE, !.waits = EmptyFn,
+                                                       !.log = <<>>, !.pre = <<>>,
+                                                       !.hydrating = FALSE, !.serverNodes = EmptyFn,
+                                                       !.snapshot = acc.world]
+                             call == Children(cprobe, path, element.children, TRUE, lanes, 1, FALSE)
+                             cfirst == IF ReactMajor = 18 THEN call
+                                       ELSE Children(cprobe, path, element.children, TRUE, lanes, 1, TRUE)
+                         IN IF ~cfirst.susp THEN
+                                LET ckids == ChildPaths(cfirst, path, element.children, 1)
+                                    cnode == [shown EXCEPT !.showing = "content", !.kids = ckids,
+                                                           !.content = ckids, !.fallback = <<>>,
+                                                           !.waits = EmptyFn, !.ssr = "",
+                                                           !.ssrTree = EmptyFn, !.ssrTried = FALSE,
+                                                           !.ssrLane = ""]
+                                IN [cfirst EXCEPT !.nodes = Put(@, path, cnode),
+                                                   !.susp = acc.susp, !.waits = delayWaits,
+                                                   !.delay = @ \/ delayed,
+                                                   !.hydrating = acc.hydrating,
+                                                   !.serverNodes = acc.serverNodes,
+                                                   !.snapshot = acc.snapshot,
+                                                   !.recovered = acc.recovered \cup @ \cup nextRecov,
+                                                   !.noReplay = acc.noReplay \cup @ \cup {path},
+                                                   !.log = acc.log \o @, !.pre = acc.pre \o @]
+                            ELSE
+                                LET cspare == Children([cprobe EXCEPT !.nodes = acc.nodes,
+                                                                      !.log = <<>>, !.pre = <<>>],
+                                                       path, element.fallback, TRUE, lanes, -1, FALSE)
+                                    cothers == ChildPaths(cspare, path, element.fallback, -1)
+                                    cnode == [shown EXCEPT !.showing = "fallback", !.kids = cothers,
+                                                           !.content = <<>>, !.fallback = cothers,
+                                                           !.waits = cfirst.waits, !.ssr = "",
+                                                           !.ssrTree = EmptyFn, !.ssrTried = FALSE,
+                                                           !.ssrLane = ""]
+                                    cafter == IF ReactMajor = 18 THEN <<>> ELSE call.log
+                                IN [acc EXCEPT !.nodes = Put(cspare.nodes, path, cnode),
+                                               !.gens = cspare.gens,
+                                               !.err = @ \/ cfirst.err \/ cspare.err,
+                                               !.errored = @ \/ cfirst.errored \/ cspare.errored,
+                                               !.waits = IF delayed THEN MergeWaits(delayWaits, cfirst.waits) ELSE @,
+                                               !.delay = @ \/ delayed \/ cfirst.delay \/ cspare.delay,
+                                               !.recovered = @ \cup cfirst.recovered \cup cspare.recovered \cup nextRecov,
+                                               !.noReplay = @ \cup cfirst.noReplay \cup cspare.noReplay \cup {path},
+                                               !.hydrateFirst = @ \cup cfirst.hydrateFirst \cup cspare.hydrateFirst,
+                                               !.log = @ \o cfirst.log \o cspare.log,
+                                               !.pre = @ \o cafter]
        ELSE
            LET \* React 19 also tries again when a context above has a new value.
                moved == ReactMajor >= 19 /\ ~mount /\ old.showing = "fallback" /\ acc.env # old.deps
@@ -724,6 +755,7 @@ Boundary(acc, path, element, forced, lanes, stop) ==
                                  !.recovered = @ \cup first.recovered \cup spare.recovered,
                                  !.noReplay = @ \cup first.noReplay \cup spare.noReplay,
                                  !.hydrateFirst = @ \cup first.hydrateFirst \cup spare.hydrateFirst,
+                                 !.delay = @ \/ first.delay \/ spare.delay,
                                  !.log = @ \o first.log \o spare.log,
                                  !.pre = @ \o after]
 
@@ -905,11 +937,6 @@ RenderTree(root, lanes, world, refs, cut) ==
     LET walk == Walk(EmptyWalk(world, refs, cut, {}), Root, root, FALSE, lanes, FALSE)
     IN [walk EXCEPT !.nodes = Concealed(@)]
 
-ClientRenderTree(root, lanes, world, refs, forceClient) ==
-    LET walk == Walk([EmptyWalk(world, refs, NoCut, {}) EXCEPT !.forceClient = forceClient],
-                     Root, root, FALSE, lanes, FALSE)
-    IN [walk EXCEPT !.nodes = Concealed(@)]
-
 RetryTree(root, retry, world, refs) ==
     LET walk == Walk(EmptyWalk(world, refs, NoCut, retry), Root, root, FALSE, {}, FALSE)
     IN [walk EXCEPT !.nodes = Concealed(@)]
@@ -926,10 +953,10 @@ HydrationRender(root, world, snapshot, serverNodes, streaming) ==
               !.serverNodes = serverNodes, !.streaming = streaming],
          Root, root, FALSE, {"default"}, FALSE)
 
-HydrateTree(root, paths, world, refs, snapshot, streaming) ==
+HydrateTree(root, paths, world, refs, snapshot, streaming, ssrLane) ==
     LET walk == Walk([EmptyWalk(world, refs, NoCut, {}) EXCEPT
                           !.snapshot = snapshot, !.streaming = streaming,
-                          !.hydrate = paths],
+                          !.hydrate = paths, !.ssrLane = ssrLane],
                      Root, root, FALSE, {}, FALSE)
     IN [walk EXCEPT !.nodes = Concealed(@)]
 

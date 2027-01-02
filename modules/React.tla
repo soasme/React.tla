@@ -184,7 +184,9 @@ LOCAL Commit(walk, lanes, base) ==
 LOCAL Clean(lanes) == Renderer!RenderTree(Root, lanes, world, refs, Renderer!NoCut)
 LOCAL CleanRetry(paths) == Renderer!RetryTree(Root, paths, world, refs)
 LOCAL CleanHydrate(paths) ==
-    Renderer!HydrateTree(Root, paths, world, refs, ServerWorld, Streams)
+    Renderer!HydrateTree(Root, paths, world, refs, ServerWorld, Streams, "")
+LOCAL CleanHydrateAt(paths, lane) ==
+    Renderer!HydrateTree(Root, paths, world, refs, ServerWorld, Streams, lane)
 
 LOCAL DoRender(lanes) ==
     LET walk == Clean(lanes)
@@ -193,17 +195,12 @@ LOCAL DoRender(lanes) ==
                        Committer!Stale(p, walk.nodes[p], world, refs)
         done == IF stale THEN [walk EXCEPT !.log = @ \o @] ELSE walk
     IN IF walk.hydrateFirst # {} THEN
-           LET hwalk == CleanHydrate(walk.hydrateFirst)
+           LET hwalk == CleanHydrateAt(walk.hydrateFirst, Renderer!BumpedLane(lanes))
            IN IF /\ hwalk.errored
                  /\ Assert(FALSE, "A component that throws is not modelled under Hydrate")
               THEN FALSE
-              ELSE IF \A p \in walk.hydrateFirst :
-                          p \in DOMAIN hwalk.nodes /\ hwalk.nodes[p].showing # "dehydrated"
-              THEN Commit([hwalk EXCEPT !.before = walk.log], {}, State(tree, world, tasks, log))
-              ELSE LET cwalk == Renderer!ClientRenderTree(Root, lanes, world, refs, walk.hydrateFirst)
-                   IN Commit([cwalk EXCEPT !.before = walk.log \o hwalk.log],
-                             lanes, State(tree, world, tasks, log))
-       ELSE IF walk.abort
+              ELSE Commit([hwalk EXCEPT !.before = walk.log], {}, State(tree, world, tasks, log))
+       ELSE IF walk.abort \/ walk.delay
        THEN /\ blocked' = [on |-> TRUE, waits |-> walk.waits]
             /\ log' = Log(walk.log)
             /\ UNCHANGED <<tree, gens, world, tasks, refs, eventListeners, passive, flushNow,
@@ -320,16 +317,21 @@ LOCAL CanHydrateAt(p) ==
 LOCAL HydrateTargets ==
     IF ~Hydrates THEN {} ELSE {p \in DOMAIN tree : CanHydrateAt(p)}
 
+LOCAL BumpedHydrateTargets == {p \in HydrateTargets : tree[p].ssrLane # ""}
+
 LOCAL CanHydrate ==
     /\ status = "mounted"
     /\ passive = <<>>
     /\ ~PendingLane(tree, "sync")
     /\ ~PendingLane(tree, "default")
     /\ HydrateTargets # {}
+    /\ (TransitionReady /\ ~blocked.on) => BumpedHydrateTargets # {}
 
 LOCAL HydrateSuspense ==
     /\ CanHydrate
-    /\ LET walk == CleanHydrate(HydrateTargets)
+    /\ LET targets == IF TransitionReady /\ ~blocked.on
+                      THEN BumpedHydrateTargets ELSE HydrateTargets
+           walk == CleanHydrate(targets)
        IN IF /\ walk.errored
              /\ Assert(FALSE, "A component that throws is not modelled under Hydrate")
           THEN FALSE
@@ -803,7 +805,8 @@ StreamBoundary(path, serverWorld) ==
           ELSE /\ res.nodes[path].showing = "content"
                /\ tree' = [tree EXCEPT ![path].ssr = "ready",
                                        ![path].ssrTree = res.nodes,
-                                       ![path].ssrTried = FALSE]
+                                       ![path].ssrTried = FALSE,
+                                       ![path].ssrLane = ""]
                /\ log' = Log(res.log)
                /\ UNCHANGED <<gens, world, tasks, refs, eventListeners, passive,
                               flushNow, blocked, status, resume, clock, settled>>

@@ -1,0 +1,49 @@
+{
+  "about": "A parent mount useEffect updates k while server-rendered Suspense boundary A suspends on the client and sibling B is ready: both React 18 and 19 commit B before A; React 18 raises onRecoverableError and replays A's StrictMode effects, while React 19 does neither.",
+  "root": "App",
+  "stores": {"s": 0},
+  "server": {"stores": {"s": 0}, "ready": ["a", "b"]},
+  "ready": ["b"],
+  "components": {
+    "App": {
+      "state": {"k": 0},
+      "events": [["loadA", [["task", "a"]]]],
+      "effects": [{"id": "m", "kind": "passive", "deps": [], "setup": [["add", "k", 1]]}],
+      "children": [
+        {
+          "key": "a",
+          "suspense": [{"type": "A", "props": [["k", "k"]]}],
+          "fallback": [{"type": "FB", "key": "1"}]
+        },
+        {
+          "key": "b",
+          "suspense": [{"type": "B"}],
+          "fallback": [{"type": "FB", "key": "2"}]
+        }
+      ],
+      "tasks": [["a", []]]
+    },
+    "A": {
+      "state": {"n": 0},
+      "events": [["inc", [["add", "n", 1]]]],
+      "effects": [
+        {"id": "l", "kind": "layout", "deps": []},
+        {"id": "p", "kind": "passive", "deps": []}
+      ],
+      "suspends": {"when": ["k", 0], "resource": "a"}
+    },
+    "FB": {
+      "effects": [{"id": "l", "kind": "layout", "deps": []}]
+    },
+    "B": {
+      "effects": [
+        {"id": "l", "kind": "layout", "deps": []},
+        {"id": "p", "kind": "passive", "deps": []}
+      ]
+    }
+  },
+  "steps": [
+    {"event": ["App", "", "loadA"]},
+    {"task": true}
+  ]
+}
