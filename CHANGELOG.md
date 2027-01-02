@@ -5,6 +5,9 @@
 - A class component now reads its current `this.props`, `this.state`, and
   `this.context` (or the last committed values after unmount) in its `Task`s,
   listeners, and ref callbacks, matching React.
+- A child that its parent renders again, or a `Memo` child that bails out, no
+  longer renders when a later `setState` sets the value it already has, as in
+  React 18.3.1 and 19.3.1.
 - `Rerender(updates)` and `Self`: a function component can set state during
   render (derived state from props) using `Set`, `Update`, or `Reduce` on its
   own state hooks, re-running immediately up to 25 times before throwing.
