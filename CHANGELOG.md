@@ -133,6 +133,14 @@
   `RefCallback` setup, or `NoInstance` on cleanup) and fail the check when an
   API removed in `ReactMajor >= major` is called (#69). A model that defines
   its own `FindDOMNode` or `RemovedIn` has to rename it.
+- New module `modules/ReactDOM.tla` (`NoTarget`, `InitDom`, `PointerUpdates`,
+  `PointerMove`, `PointerLeave`, `FocusMove`, `DomPrune`, `PointerTransitions`,
+  `FocusTransitions`) and `SetWorld(patch)` in `ReactElements.tla` /
+  `ReactCommit.tla` model browser pointer and focus transitions for `Env` in
+  order (`mouseleave -> mouseenter -> mousemove`, and `blur` with
+  `activeElement = NoTarget` before `focus`), skipping leave/blur on unmounted
+  elements (#131). A model that defines its own `SetWorld` or any of those
+  `ReactDOM` names has to rename it.
 
 ## 0.4.0
 

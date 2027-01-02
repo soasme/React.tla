@@ -556,6 +556,9 @@ DispatchEvent(name) == [fn |-> "$emit", hook |-> "$listener", name |-> name, fro
 ListenOn(self, node, name) == [node |-> node] @@ Listen(self, name)
 UnlistenOn(self, node, name) == [node |-> node] @@ Unlisten(self, name)
 DispatchEventOn(node, name) == [node |-> node] @@ DispatchEvent(name)
+\* Patch selected fields of `world` synchronously inside Result.updates
+\* (between dispatched events), keeping any other fields written earlier.
+SetWorld(patch) == [fn |-> "$world", hook |-> "$world", patch |-> patch]
 
 ----------------------------------------------------------------------------
 (* Defaults for constants a component does not use: Apply <- NoUpdaters,   *)

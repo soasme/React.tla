@@ -454,11 +454,11 @@ Absorb(s, result, type, ctx, lane) ==
     LET dispatched == SelectSeq(result.updates, LAMBDA u : u.fn = "$action")
         d == FoldSeq(StartAction, [s |-> s, updates |-> <<>>, tasks |-> <<>>], dispatched)
         calls == SelectSeq(result.updates,
-                           LAMBDA u : u.fn \in {"$invoke", "$listen", "$unlisten", "$emit"})
+                           LAMBDA u : u.fn \in {"$invoke", "$listen", "$unlisten", "$emit", "$world"})
         plain == SelectSeq(result.updates,
                            LAMBDA u : u.fn \notin {"$ref", "$action", "$invoke",
                                                    "$listen", "$unlisten", "$emit",
-                                                   "$resolve"})
+                                                   "$world", "$resolve"})
         queued == EnqueueAll(s.tree,
                       IF dispatched = <<>> THEN plain ELSE plain \o d.updates, lane, result.world)
         nextRefs == FoldSeq(WriteRef, IF dispatched = <<>> THEN s.refs ELSE d.s.refs,
@@ -504,6 +504,10 @@ Called(s, u, type, ctx, lane) ==
               ELSE [s EXCEPT !.eventListeners =
                         SubSeq(@, 1, first - 1) \o SubSeq(@, first + 1, Len(@))]
       [] u.fn = "$emit" -> Emitted(s, u, lane)
+      [] u.fn = "$world" ->
+           LET w == u.patch @@ s.world
+           IN [s EXCEPT !.world = w,
+                        !.tree = IF w = s.world THEN @ ELSE Notify(@, w, s.refs)]
 
 (* Every listener there is when the event is dispatched, unless one before *)
 (* it removed it. Updates have the priority of the code that dispatches it; *)

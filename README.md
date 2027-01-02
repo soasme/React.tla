@@ -296,6 +296,8 @@ returns one of these:
 | `ListenWith(ctx.self, name, arg)`, `UnlistenWith(ctx.self, name, arg)` | same, with an `arg` delivered as `<<"event", name, arg>>` |
 | `ListenOn(ctx.self, node, name)`, `UnlistenOn(ctx.self, node, name)` | `node.addEventListener` and `node.removeEventListener` scoped to `node` |
 | `DispatchEvent(name)`, `DispatchEventOn(node, name)` | `window.dispatchEvent` or `node.dispatchEvent`, listed with the updates; see [Events of the world](#events-of-the-world) |
+| `SetWorld(patch)` | patch selected fields of `world` synchronously between dispatched events in `Result.updates` |
+| `PointerMove`, `PointerLeave`, `FocusMove`, `DomPrune` | from `EXTENDS React, ReactDOM`: browser pointer and focus transitions for `Env` in order (`mouseleave -> mouseenter -> mousemove`; `blur` with `activeElement = NoTarget` before `focus`) ([example](examples/HoverFocus.tla)) |
 
 Tasks of one `name` take `arg`s of one kind: TLC cannot compare `1` with
 `<<1, "end">>`, and stops with "Attempted to compare". Tasks of different names
@@ -746,7 +748,7 @@ object its owner made. When only that component renders, the element is the
 same: the component below it does not render, and a `FreshProps` of it does not
 change. When the owner renders, it is new, as it is through two wrappers that
 pass it on. The model finds the element by its value, among the props of the
-component that renders it
+component that renders it, and not inside another value such as a list
 ([a test](tests/models/PassedElements.tla)).
 
 For properties: `Quiescent` (React has no work left), `Instances(type)`,
