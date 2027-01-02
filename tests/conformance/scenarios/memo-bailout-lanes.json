@@ -1,0 +1,81 @@
+{
+ "name": "memo-bailout-lanes",
+ "about": "A memo child that bails out clears its pending lanes, so setting the value it already has renders nothing.",
+ "root": "App",
+ "components": {
+  "App": {
+   "state": {
+    "n": 0
+   },
+   "events": [
+    [
+     "bump",
+     [
+      [
+       "add",
+       "n",
+       1
+      ]
+     ]
+    ]
+   ],
+   "children": [
+    {
+     "type": "Child",
+     "memo": true
+    }
+   ]
+  },
+  "Child": {
+   "state": {
+    "f": 0
+   },
+   "memo": true,
+   "events": [
+    [
+     "one",
+     [
+      [
+       "set",
+       "f",
+       1
+      ]
+     ]
+    ]
+   ],
+   "effects": [
+    {
+     "id": "l",
+     "kind": "layout"
+    },
+    {
+     "id": "p",
+     "kind": "passive"
+    }
+   ]
+  }
+ },
+ "steps": [
+  {
+   "event": [
+    "Child",
+    "",
+    "one"
+   ]
+  },
+  {
+   "event": [
+    "App",
+    "",
+    "bump"
+   ]
+  },
+  {
+   "event": [
+    "Child",
+    "",
+    "one"
+   ]
+  }
+ ]
+}
