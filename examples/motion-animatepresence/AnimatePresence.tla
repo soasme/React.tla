@@ -113,8 +113,8 @@ DiffOf(props, w) ==
 NeedsDiff(props, w) == props.v # w.diffed \/ w.kicks > w.seen
 
 ----------------------------------------------------------------------------
-Self(w) == CHOOSE x \in w.ap : TRUE
-Kick(w) == IF w.mounted THEN <<Update(Self(w), "tick", "inc", 0)>> ELSE <<>>
+APSelf(w) == CHOOSE x \in w.ap : TRUE
+Kick(w) == IF w.mounted THEN <<Update(APSelf(w), "tick", "inc", 0)>> ELSE <<>>
 
 \* The part of `onExit` of index.tsx that is the same for every call, run
 \* for the key k. Returns [w, ups].

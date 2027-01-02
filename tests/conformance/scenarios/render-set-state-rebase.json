@@ -1,0 +1,15 @@
+{
+  "about": "Per-hook update queue rebase: when hook b itself has a skipped transition, a render-phase setState on b commits on the sync render and rebases when b's transition runs.",
+  "root": "App",
+  "components": {
+    "App": {
+      "state": {"v": 0, "prev": 0, "b": 0},
+      "events": [["go", [["transition", [["add", "b", 1]]], ["add", "v", 1]]]],
+      "rerender": {
+        "when": ["neqField", "v", "prev"],
+        "actions": [["snap", "prev", "v"], ["set", "b", 10]]
+      }
+    }
+  },
+  "steps": [{"event": ["App", "", "go"]}]
+}

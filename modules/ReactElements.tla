@@ -127,6 +127,14 @@ SuspendOn(name, arg) == [wait |-> [name |-> name, arg |-> arg]] @@ Suspend
 (* one, the whole tree is removed. A render that throws is not in the log. *)
 Throw == [Suspend EXCEPT !.suspend = FALSE, !.error = TRUE]
 
+(* Render-phase state updates of a function component (derived state from  *)
+(* props): React discards this pass's output, applies updates in order to  *)
+(* this component's own hooks, and calls Render again at once (up to 25    *)
+(* re-renders before throwing, as React's RE_RENDER_LIMIT).                *)
+Rerender(updates) ==
+    [suspend |-> FALSE, error |-> FALSE, children |-> <<>>,
+     effects |-> <<>>, events |-> {}, rerender |-> updates]
+
 (* Effects. deps is the dependency array as a sequence: <<>> runs on mount *)
 (* only. The order in the sequence is the order of the hooks.              *)
 LayoutEffect(id, deps) ==
@@ -218,6 +226,9 @@ DomElement(attrs, children) == WithAttributes(Host(NoHostRef, children), attrs)
 \* until then. TLC compares it with one, which it cannot do with "none" or 0.
 \* No instance is ever this one, so an update to it is dropped.
 NoInstance == [path |-> <<>>, gen |-> 0]
+
+\* The instance currently rendering, for Set/Update/Reduce inside Rerender.
+Self == [path |-> <<>>, gen |-> -1]
 
 \* setHook(value)
 Set(self, hook, value) ==

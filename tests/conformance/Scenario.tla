@@ -194,11 +194,29 @@ Suspends(c, props, state, w) ==
        /\ Value(props, state, d.suspends.when[1]) = d.suspends.when[2]
        /\ d.suspends.resource \notin w.ready
 
+RerenderMatch(w, props, state) ==
+    LET lhs == Value(props, state, w[2])
+    IN CASE w[1] = "eq" -> lhs = w[3]
+         [] w[1] = "neq" -> lhs # w[3]
+         [] w[1] = "lt" -> lhs < w[3]
+         [] w[1] = "neqField" -> lhs # Value(props, state, w[3])
+
+RerenderUpdates(c, props, state, actions) ==
+    [i \in 1..Len(actions) |->
+        LET a == actions[i]
+        IN CASE a[1] = "set" -> Set(Self, a[2], a[3])
+             [] a[1] = "add" -> Update(Self, a[2], "add", a[3])
+             [] a[1] = "snap" -> Set(Self, a[2], Value(props, state, a[3]))
+             [] a[1] = "dispatch" -> Reduce(Self, a[2], Reducers(c)[a[2]][1], a[3])]
+
 ScnRender(c, props, state, w) ==
     IF /\ Has(Type(c), "throws")
        /\ Value(props, state, Type(c).throws[1]) = Type(c).throws[2]
     THEN Throw
     ELSE IF Suspends(c, props, state, w) THEN Suspend
+    ELSE IF /\ Has(Type(c), "rerender")
+            /\ RerenderMatch(Type(c).rerender.when, props, state)
+    THEN Rerender(RerenderUpdates(c, props, state, Type(c).rerender.actions))
     ELSE LET d == Type(c)
              fx == Opt(d, "effects", <<>>)
              events == Opt(d, "events", <<>>)
