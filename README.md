@@ -873,7 +873,11 @@ component that remounts or refetches for ever needs
   render.
 * `useInsertionEffect`: its order against layout effects and refs, and that
   hiding and StrictMode leave it alone.
-* StrictMode: double render and replayed effects.
+* StrictMode: double render and replayed effects. React 18 replays them in the
+  commit itself when nothing in it has a passive effect and nothing is
+  deleted, so no event or task comes between; otherwise the replay follows
+  the passive effects, and an event or a task can come before it. React 19
+  always replays after the commit.
 * `useRef`, and ref callbacks on DOM elements, with their cleanups. `Render`
   cannot read a ref.
 * `useTransition`: `isPending` is a field of `InitState` that starts `FALSE`.

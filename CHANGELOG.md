@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Conformance: a scenario can start with an `early` step, taken right after the
+  first commit, before React flushes its passive effects. Two scenarios check
+  that StrictMode's replay comes before such a step in React 18 when the tree
+  has no passive effect, and after it when it has one and in React 19. The
+  model already did this; `EventReady` is now visible to models that extend
+  `React`, so a model that defines its own `EventReady` has to rename it.
 - A child that its parent renders again, or a `Memo` child that bails out, no
   longer renders when a later `setState` sets the value it already has, as in
   React 18.3.1 and 19.3.1.
