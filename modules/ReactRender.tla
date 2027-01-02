@@ -431,9 +431,13 @@ Component(acc, path, element, forced, lanes, stop) ==
                                    /\ hooks[i].kind = "context"
                                    /\ Moved(acc.env, hooks[i], old))
                                \/ (hasCtx /\ ctxVal # old.deps["$context"]))
-        \* A hidden component is not subscribed to its stores.
+        \* A hidden component is not subscribed to its stores. A Silent store
+        \* tells no one, unless it was told: a memo component that nothing
+        \* renders keeps its snapshot.
+        told == \E n \in DOMAIN old.q : old.q[n].hook = "$store"
         torn == ~mount /\ ~old.off /\ \E i \in DOMAIN hooks :
                     /\ hooks[i].kind = "store"
+                    /\ (told \/ ~IsSilent(hooks[i]))
                     /\ Apply(hooks[i].name, acc.world,
                              SnapshotArg(hooks[i], [path |-> path, gen |-> gen],
                                          element.props, acc.refs, FALSE))

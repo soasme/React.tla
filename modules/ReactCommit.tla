@@ -394,19 +394,23 @@ Force(self) ==
 \* compare the arg of a user's update, which may be of any kind, with 0.
 Forced(q) == \E n \in DOMAIN q : q[n].hook = "$store" /\ q[n].lane = "sync"
 
-\* Every store is asked, or only the one that emitted.
-Told(t, world, refs, Asked(_)) ==
+\* The stores that Asked accepts, of the instances that Here accepts.
+Told(t, world, refs, Here(_), Asked(_)) ==
     [p \in DOMAIN t |->
         LET f == Force([path |-> p, gen |-> t[p].gen])
-        IN IF (\E name \in Moved(p, t[p], world, refs, Asked) : Heard(t[p], name)) /\ ~Forced(t[p].q)
+        IN IF Here(p) /\ (\E name \in Moved(p, t[p], world, refs, Asked) : Heard(t[p], name))
+              /\ ~Forced(t[p].q)
            THEN [t[p] EXCEPT !.q = Append(@, f)]
            ELSE t[p]]
 
 \* The world changed: the stores that tell their listeners at every change do.
-Notify(t, world, refs) == Told(t, world, refs, LAMBDA h : ~IsSilent(h))
+Notify(t, world, refs) ==
+    Told(t, world, refs, LAMBDA p : TRUE, LAMBDA h : ~IsSilent(h))
 
-\* React reads the snapshot again, as it subscribes: every store is asked.
-Reread(t, world, refs) == Told(t, world, refs, LAMBDA h : TRUE)
+\* React reads the snapshot again, as the hook `name` of `self` subscribes: it
+\* asks that hook only.
+Reread(t, world, refs, self, name) ==
+    Told(t, world, refs, LAMBDA p : p = self.path, LAMBDA h : h.name = name)
 
 \* Do, with the instance's refs and DOM node as they are now.
 Call(s, type, action, ctx) ==
@@ -517,7 +521,7 @@ Called(s, u, type, ctx, lane) ==
                         SubSeq(@, 1, first - 1) \o SubSeq(@, first + 1, Len(@))]
       [] u.fn = "$emit" -> Emitted(s, u, lane)
       [] u.fn = "$told" ->
-           [s EXCEPT !.tree = Told(@, s.world, s.refs, LAMBDA h : h.name \in u.names)]
+           [s EXCEPT !.tree = Told(@, s.world, s.refs, LAMBDA p : TRUE, LAMBDA h : h.name \in u.names)]
       [] u.fn = "$world" ->
            LET w == u.patch @@ s.world
            IN [s EXCEPT !.world = w,
@@ -621,7 +625,7 @@ RunSubscription(s, op, lane) ==
         after == Absorb(before, Call(before, op.type, <<op.run, op.id>>, op.ctx),
                         op.type, op.ctx, lane)
     \* React reads the snapshot again: it may have changed since the render.
-    IN IF setup THEN [after EXCEPT !.tree = Reread(@, after.world, after.refs)] ELSE after
+    IN IF setup THEN [after EXCEPT !.tree = Reread(@, after.world, after.refs, self, op.id)] ELSE after
 
 RunOp(s, op, lane) ==
     IF op.run = "renders" THEN [s EXCEPT !.log = @ \o op.log]
@@ -642,7 +646,7 @@ RunOp(s, op, lane) ==
     \* React checks the snapshot again when it subscribes: after hydration it
     \* may differ from the server's.
     ELSE IF op.tag = "store" /\ op.run = "setup"
-    THEN [s EXCEPT !.tree = Reread(@, s.world, s.refs),
+    THEN [s EXCEPT !.tree = Reread(@, s.world, s.refs, op.ctx.self, op.id),
                    !.log = Trail(@, [e |-> Phase(op), c |-> op.type, k |-> op.key,
                                      id |-> op.id, d |-> op.deps])]
     ELSE LET callCtx == IF IsRef(op)

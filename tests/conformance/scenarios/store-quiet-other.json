@@ -1,0 +1,103 @@
+{
+  "about": "A component that subscribes reads only its own snapshot again: a memo Item that did not re-render and was not told keeps the quiet write, whether its store is quiet or loud.",
+  "root": "App",
+  "stores": {
+    "s": 0
+  },
+  "quiet": [
+    "s"
+  ],
+  "components": {
+    "App": {
+      "state": {
+        "show": 1
+      },
+      "events": [
+        [
+          "hide",
+          [
+            [
+              "set",
+              "show",
+              0
+            ]
+          ]
+        ],
+        [
+          "write",
+          [
+            [
+              "store",
+              "s",
+              1
+            ]
+          ]
+        ],
+        [
+          "reveal",
+          [
+            [
+              "set",
+              "show",
+              1
+            ]
+          ]
+        ]
+      ],
+      "children": [
+        {
+          "type": "Item",
+          "memo": true
+        },
+        {
+          "type": "Other",
+          "if": [
+            "show",
+            1
+          ]
+        }
+      ]
+    },
+    "Item": {
+      "stores": [
+        [
+          "x",
+          "s",
+          []
+        ]
+      ]
+    },
+    "Other": {
+      "stores": [
+        [
+          "z",
+          "s",
+          []
+        ]
+      ]
+    }
+  },
+  "steps": [
+    {
+      "event": [
+        "App",
+        "",
+        "hide"
+      ]
+    },
+    {
+      "event": [
+        "App",
+        "",
+        "write"
+      ]
+    },
+    {
+      "event": [
+        "App",
+        "",
+        "reveal"
+      ]
+    }
+  ]
+}
