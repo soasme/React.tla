@@ -1,0 +1,171 @@
+{
+ "about": "A child that a wrapper writes itself is a new element, also when it equals the element its owner passed in: the component below renders again after a render of the wrapper alone. The element that a wrapper renders from its props is the same one.",
+ "root": "App",
+ "components": {
+  "App": {
+   "state": {
+    "v": 0,
+    "z": 0
+   },
+   "events": [
+    [
+     "v",
+     [
+      [
+       "add",
+       "v",
+       1
+      ]
+     ]
+    ]
+   ],
+   "children": [
+    {
+     "type": "Own",
+     "key": "o",
+     "elements": [
+      [
+       "kid",
+       {
+        "type": "C",
+        "key": "k1",
+        "props": [
+         [
+          "t",
+          "z"
+         ]
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "Pass",
+     "key": "p",
+     "elements": [
+      [
+       "kid",
+       {
+        "type": "C",
+        "key": "k1",
+        "props": [
+         [
+          "t",
+          "z"
+         ]
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  "Own": {
+   "state": {
+    "n": 0,
+    "z": 0
+   },
+   "events": [
+    [
+     "n",
+     [
+      [
+       "add",
+       "n",
+       1
+      ]
+     ]
+    ]
+   ],
+   "children": [
+    {
+     "type": "C",
+     "key": "k1",
+     "props": [
+      [
+       "t",
+       "z"
+      ]
+     ]
+    }
+   ]
+  },
+  "Pass": {
+   "state": {
+    "n": 0,
+    "z": 0
+   },
+   "events": [
+    [
+     "n",
+     [
+      [
+       "add",
+       "n",
+       1
+      ]
+     ]
+    ]
+   ],
+   "children": [
+    {
+     "pass": "kid"
+    }
+   ]
+  },
+  "C": {
+   "class": {
+    "didUpdate": [
+     "t",
+     [
+      [
+       "add",
+       "m",
+       1
+      ]
+     ]
+    ]
+   },
+   "state": {
+    "m": 0
+   }
+  }
+ },
+ "steps": [
+  {
+   "event": [
+    "Own",
+    "o",
+    "n"
+   ]
+  },
+  {
+   "event": [
+    "Pass",
+    "p",
+    "n"
+   ]
+  },
+  {
+   "event": [
+    "App",
+    "",
+    "v"
+   ]
+  },
+  {
+   "event": [
+    "Own",
+    "o",
+    "n"
+   ]
+  },
+  {
+   "event": [
+    "Pass",
+    "p",
+    "n"
+   ]
+  }
+ ]
+}

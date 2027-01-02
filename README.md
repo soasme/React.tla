@@ -518,9 +518,11 @@ Enter(w) ==
 A step is delivered once React has no synchronous work left, so the handler of
 the second event sees the state that the render after the first committed, and
 its passive effects have run. Until the last step is delivered no other task,
-handler event, `Env` step or time comes in; React's own work and microtasks
-still run. A step is dropped when `to` is gone or does not offer the event at
-that time. Each event is a discrete one, as `Dispatch` makes it. A continuous
+handler event, `Env` step, `Unmount` or time comes in; React's own work and
+microtasks still run. Were the root to unmount between two steps, the next event
+would find no handler, as in React 18.3.1 and 19.3.1 under jsdom: the model
+leaves that out, so unmount before the sequence or after it. A step is dropped
+when `to` is gone or does not offer the event at that time. Each event is a discrete one, as `Dispatch` makes it. A continuous
 event, such as `dragenter`, is not modelled: React renders its updates with the
 default priority, and the next event can come before that render.
 The handlers of a model are always on offer, so one that only makes sense after
@@ -774,7 +776,10 @@ An element that a component gets as a prop and renders (`props.kid`) is the
 object its owner made. When only that component renders, the element is the
 same: the component below it does not render, and a `FreshProps` of it does not
 change. When the owner renders, it is new, as it is through two wrappers that
-pass it on. The model finds the element by its value, among the props of the
+pass it on. An element the component writes itself is new, also when it equals
+one of its props: the model tells them by `owner`, the path of the component
+whose render made an element that a prop holds, so `PropsOf(p).kid` is not
+`=` to an element you write again. It finds the element among the props of the
 component that renders it, and not inside another value such as a list
 ([a test](tests/models/PassedElements.tla)).
 
