@@ -50,10 +50,10 @@ installed `react` version and `StrictMode` from whether the app uses
 
 Then check that React.tla models all of it. Read "What is modelled" in the
 README of the version `tlasm.lock` names:
-`https://raw.githubusercontent.com/soasme/React.tla/<tag>/README.md`. In 0.4.0
-these are **not** modelled: server components, errors thrown by effects and
-handlers, DOM behaviour such as focus and layout, and of class components `PureComponent`,
-`forceUpdate`, the callback of `setState`, `getSnapshotBeforeUpdate`, `contextType` and refs to an instance. The README
+`https://raw.githubusercontent.com/soasme/React.tla/<tag>/README.md`. In 0.5.0
+these are **not** modelled: server components, errors thrown by effects,
+lifecycle methods and handlers, DOM layout, and of class components `PureComponent`,
+`forceUpdate`, `getSnapshotBeforeUpdate` and refs to an instance. The README
 is the authority. If the code depends on one of these, tell the user, and
 either check only the part that does not or stop. Do not invent an
 approximation and report it as React's behaviour.
