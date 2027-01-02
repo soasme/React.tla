@@ -833,6 +833,13 @@
       "config": "examples/ToastPauseFixed.cfg"
     },
     {
+      "spec": "tests/models/DomEvents.tla"
+    },
+    {
+      "spec": "tests/models/DomEvents.tla",
+      "config": "tests/models/DomEvents18.cfg"
+    },
+    {
       "spec": "tests/models/ChannelMessages.tla"
     },
     {

@@ -564,6 +564,23 @@ async function run(choices) {
   const screens = [];
   for (const step of scenario.steps) {
     screens.push(shown(container));
+    // The handlers of `events` are clicked one to a macrotask, with no wait
+    // between; one that is no longer on the screen gets nothing.
+    if (step.events) {
+      const targets = step.events.map(([c, k, name]) =>
+        ({ c, k, name, gone: !find(container, `x-c[data-c="${c}"][data-k="${k}"]`).filter(visible)[0] }));
+      if (targets.some((t) => t.gone)) return null;
+      for (const { c, k, name } of targets) {
+        await new Promise((done) => setTimeout(() => {
+          const target = find(container, `x-c[data-c="${c}"][data-k="${k}"]`).filter(visible)[0];
+          target?.querySelector(`:scope > x-on[data-ev="${name}"]`)
+            ?.dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
+          done();
+        }, 0));
+      }
+      await settle();
+      continue;
+    }
     // Each step is one macrotask.
     tear = step.tear ?? null;
     const possible = await new Promise((done) =>

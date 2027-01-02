@@ -364,6 +364,19 @@ LOCAL NodeCtx(path) ==
        THEN Put(base, "context", node.deps["$context"])
        ELSE base
 
+LOCAL LiveCtx(path) ==
+    NodeCtx(path) @@ [refs |-> Committer!RefsOf(refs, [path |-> path, gen |-> tree[path].gen])]
+
+\* The events currently offered by the visible instance at `p`.
+EventsOf(p) ==
+    IF p \notin DOMAIN tree \/ tree[p].hidden THEN {}
+    ELSE LET node == tree[p]
+         IN IF node.eventFn = <<>> THEN node.events
+            ELSE node.events \cup Apply(node.eventFn[1], world, LiveCtx(p))
+
+\* A sequence of DOM events is in flight: the browser does nothing else.
+LOCAL Sequencing == \E n \in DOMAIN tasks : IsDomEvents(tasks[n])
+
 \* The n-th task runs with `action`.
 LOCAL RunTask(n, action) ==
     /\ LET task == tasks[n]
@@ -397,10 +410,35 @@ LOCAL RunMessage(n) ==
                   /\ blocked' = Unblock(TRUE, settled', tree')
     /\ UNCHANGED <<gens, passive, flushNow, status, log, clock>>
 
+\* The first step of the n-th task is delivered: the handler runs if its
+\* instance offers it, and the rest of the steps stay in the task.
+LOCAL RunDomEvent(n) ==
+    /\ LET task == tasks[n]
+           step == Head(task.events)
+           left == Tail(task.events)
+           rest == IF left = <<>>
+                   THEN SubSeq(tasks, 1, n - 1) \o SubSeq(tasks, n + 1, Len(tasks))
+                   ELSE [tasks EXCEPT ![n].events = left]
+           before == State(tree, world, rest, log)
+           offered == /\ status = "mounted"
+                      /\ Committer!Alive(tree, step.to)
+                      /\ step.event \in EventsOf(step.to.path)
+       IN IF ~offered
+          THEN /\ tasks' = rest
+               /\ UNCHANGED <<tree, world, refs, eventListeners, resume, settled, blocked>>
+          ELSE LET node == tree[step.to.path]
+                   ctx == NodeCtx(step.to.path)
+                   result == Committer!Call(before, node.type, <<"event", step.event>>, ctx)
+               IN /\ Flushed(before, result, node.type, ctx, "sync")
+                  /\ blocked' = Unblock(FALSE, settled', tree')
+    /\ UNCHANGED <<gens, passive, flushNow, status, log, clock>>
+
 \* The n-th task finishes (once per outcome, if it has outcomes).
 LOCAL Finish(n) ==
     LET task == tasks[n]
-    IN IF IsMessage(task)
+    IN IF IsDomEvents(task)
+       THEN RunDomEvent(n)
+       ELSE IF IsMessage(task)
        THEN RunMessage(n)
        ELSE IF task.pending # ""
        THEN RunTask(n, <<"action", task.name, task.arg[1], task.arg[2]>>)
@@ -475,6 +513,7 @@ LOCAL CarryStale(nodes, heard) ==
 (* renders everything again at once. Not inside Suspense.                  *)
 Tear(result, At(_)) ==
     /\ ~QuietEvents
+    /\ ~Sequencing
     /\ UNCHANGED clock
     /\ resume = <<>>
     /\ UNCHANGED resume
@@ -529,20 +568,11 @@ Quiescent ==
 
 LOCAL EventReady == ~Busy /\ (QuietEvents => Quiescent)
 
-LOCAL LiveCtx(path) ==
-    NodeCtx(path) @@ [refs |-> Committer!RefsOf(refs, [path |-> path, gen |-> tree[path].gen])]
-
-\* The events currently offered by the visible instance at `p`.
-EventsOf(p) ==
-    IF p \notin DOMAIN tree \/ tree[p].hidden THEN {}
-    ELSE LET node == tree[p]
-         IN IF node.eventFn = <<>> THEN node.events
-            ELSE node.events \cup Apply(node.eventFn[1], world, LiveCtx(p))
-
 \* The handler `event` of the instance at `path`: a discrete event.
 Dispatch(path, event) ==
     /\ status = "mounted"
     /\ EventReady
+    /\ ~Sequencing
     /\ path \in DOMAIN tree
     /\ ~tree[path].hidden
     /\ event \in EventsOf(path)
@@ -558,6 +588,7 @@ Dispatch(path, event) ==
 SubmitForm(path) ==
     /\ status = "mounted"
     /\ EventReady
+    /\ ~Sequencing
     /\ path \in DOMAIN tree
     /\ tree[path].type = "$form"
     /\ ~tree[path].hidden
@@ -601,6 +632,10 @@ LOCAL Ready(n) ==
                     /\ tasks[m].ctx.self = tasks[n].ctx.self
                     /\ tasks[m].to = tasks[n].to)
     /\ "idle" \in DOMAIN tasks[n] => Quiescent
+    \* While a sequence of DOM events is in flight, only it goes on.
+    /\ Sequencing =>
+          /\ IsDomEvents(tasks[n])
+          /\ \A m \in 1..(n - 1) : ~IsDomEvents(tasks[m])
 
 \* The n-th task finishes.
 FinishTask(n) ==
@@ -614,6 +649,7 @@ FinishTask(n) ==
 Happen(result) ==
     /\ status # "new"
     /\ EventReady
+    /\ ~Sequencing
     /\ UNCHANGED resume
     /\ LET s == Outside(result)
        IN /\ tree' = s.tree
@@ -653,6 +689,7 @@ Unmount ==
 \* A unit of time passes: every timer in flight comes that much closer.
 Elapse ==
     /\ Timers # {}
+    /\ ~Sequencing
     /\ \A n \in Timers : tasks[n].left > -tasks[n].slack
     /\ Clocked => clock < ClockNode[1].props.max
     /\ Quiescent

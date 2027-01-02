@@ -50,6 +50,7 @@ always current.
 | ignore flag or `AbortController` in a cleanup | `Cancel(result, {Task(name, arg)})` |
 | `addEventListener` on `window`, a node, or an observer's callback | `Listen(ctx.self, name)`, `Unlisten(ctx.self, name)`, `ListenWith(ctx.self, name, arg)`, `UnlistenWith(ctx.self, name, arg)`, `ListenOn(ctx.self, node, name)`, `UnlistenOn(ctx.self, node, name)` among the updates of setup, cleanup, handler or timer; `Do` gets `<<"event", name>>` or `<<"event", name, arg>>` |
 | the browser or your code dispatching it | `DispatchEvent(name)` or `DispatchEventOn(node, name)` among the updates of an `Env` result, or of any `Result` |
+| several DOM events dispatched in order, each in its own task | `DomEvents(<<DomEvent(to, event), ...>>)` among the tasks of an `Env` result; each handler runs after the render and effects of the one before, and no other task, event or `Env` step comes in between |
 | a discrete native event (`click`, `mouseup`, `touchend`) behind an `Env` result | `Discrete(result)` |
 | `useRef` | `SetRef`, `ReadRef(ctx, name, initial)` |
 | `findDOMNode`, removed APIs | `ctx.dom` (mounted DOM node `[path, gen]` or `NoInstance`; exact `$host` node in `RefCallback`), `FindDOMNode(ctx)`, `RemovedIn(major, api, value)` |

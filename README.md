@@ -287,6 +287,7 @@ returns one of these:
 | `Microtask(name, arg)` | `queueMicrotask`: see [Microtasks](#microtasks) |
 | `InOrder(task)`, `WhenQuiescent(task)` | see [The order of tasks](#the-order-of-tasks) |
 | `PostMessage(channel, to, message)` | a `BroadcastChannel` message delivered later, FIFO per `(channel, sender, receiver)`, to `to` as `<<"message", channel, message>>` ([example](examples/CrossTabIdle.tla)) |
+| `DomEvents(steps)`, `DomEvent(to, event)` | DOM events dispatched one after the other, each in its own task: see [A sequence of DOM events](#a-sequence-of-dom-events) |
 | `Settles(name, arg)`, `WithOutcomes(task, outcomes)` | a task that can resolve or reject: see [Tasks that can fail](#tasks-that-can-fail) |
 | `Shared(task)`, `Await(name, arg)` | a promise awaited again later: see [Shared promises](#shared-promises) |
 | `SuspendOn(name, arg)`, `Resolve(name, arg)` | suspend on a named promise until it settles: see [Shared promises](#shared-promises) |
@@ -496,6 +497,32 @@ renders before anything else happens. A continuous event, such as `mousemove`,
 `touchmove` or `scroll`, needs no wrapper: the default priority stands for it.
 `resize` is discrete on React 18 and continuous on React 19, so wrap it only
 under `ReactMajor = 18`.
+
+### A sequence of DOM events
+
+The browser can dispatch several events one after the other, each in a task of
+its own, with nothing else of the browser in between, as it does when a drag
+moves from a zone to its child and sends `dragenter` and then `dragleave`. List
+`DomEvents(steps)` among the tasks of an `Env` result, with a step
+`DomEvent(to, event)` for each: the handler `event` of the instance `to`,
+as `Do` gets it in `<<"event", event>>`.
+
+```tla
+Enter(w) ==
+    Result(w, <<>>, <<DomEvents(<<DomEvent(w.zone, "enter"),
+                                  DomEvent(w.zone, "leave")>>)>>)
+```
+
+A step is delivered once React has no synchronous work left, so the handler of
+the second event sees the state that the render after the first committed, and
+its passive effects have run. Until the last step is delivered no other task,
+handler event, `Env` step or time comes in; React's own work and microtasks
+still run. A step is dropped when `to` is gone or does not offer the event at
+that time. Each event is a discrete one, as `Dispatch` makes it. A continuous
+event, such as `dragenter`, is not modelled: React renders its updates with the
+default priority, and the next event can come before that render.
+The handlers of a model are always on offer, so one that only makes sense after
+such an event checks the world for it.
 
 A task that a listener starts belongs to its instance, and `Cancel` in a cleanup
 gives it up, unlike one of the `Env` result itself. An event is a name, so keep its details in the world.
