@@ -1,0 +1,8 @@
+{
+  "id": "01-stale-counter-closure",
+  "title": "Stale count closure after await in click handler",
+  "reactMajor": 19,
+  "strictMode": true,
+  "expectation": "When no save is in flight and React is idle, the displayed count equals the number of times the button was clicked.",
+  "knownBug": "handleClick reads the closure-captured count after await saveCount(count) and calls setCount(count + 1) instead of setCount(c => c + 1), so two clicks before the first save finishes lose an increment."
+}

@@ -1,0 +1,8 @@
+{
+  "id": "07-stale-imperative-handle",
+  "title": "Stale closure in useImperativeHandle with empty deps",
+  "reactMajor": 19,
+  "strictMode": true,
+  "expectation": "After the parent clicks submit and React is idle, the submitted value equals the child's current text.",
+  "knownBug": "useImperativeHandle passes [] instead of [text], so submit closes over the initial text (1). After editing text to 2, calling childRef.current.submit() submits 1."
+}
