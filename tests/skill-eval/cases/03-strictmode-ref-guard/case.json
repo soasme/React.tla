@@ -1,0 +1,8 @@
+{
+  "id": "03-strictmode-ref-guard",
+  "title": "Ref guard not reset in StrictMode effect cleanup",
+  "reactMajor": 19,
+  "strictMode": true,
+  "expectation": "When idle after a message is dispatched while mounted, the displayed value matches the latest message.",
+  "knownBug": "The effect sets startedRef.current = true before calling subscribe, and its cleanup calls unsubscribe without resetting startedRef.current = false. Under StrictMode replay (setup, cleanup, setup), the component ends unsubscribed and misses messages."
+}

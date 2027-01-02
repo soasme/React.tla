@@ -1,0 +1,206 @@
+{
+  "date": "2027-01-02",
+  "baseCommit": "047c178",
+  "checker": "manyan version 0.40.2 (graded on shire under MemoryMax=3G)",
+  "totals": {
+    "cases": 8,
+    "buggyChecks": 7,
+    "buggyFindsKnownBug": 6,
+    "fixedChecks": 8,
+    "fixedNoCounterexample": 6
+  },
+  "cases": [
+    {
+      "id": "01-stale-counter-closure",
+      "title": "Stale count closure after await in click handler",
+      "buggy": {
+        "status": 12,
+        "outcome": "violation",
+        "violated": "CountMatchesClicks",
+        "generated": 17,
+        "distinct": 12,
+        "checks": true,
+        "findsKnownBug": true,
+        "note": "Two overlapping clicks before either save completes queue two saveCount(0) tasks that both call setCount(1), leaving count = 1 for 2 clicks."
+      },
+      "fixed": {
+        "status": 0,
+        "outcome": "pass",
+        "violated": null,
+        "generated": 67,
+        "distinct": 27,
+        "checks": true,
+        "noFalseCounterexample": true,
+        "note": "Functional updater preserves both increments."
+      }
+    },
+    {
+      "id": "02-leaked-window-listener",
+      "title": "Leaked window event listener without cleanup",
+      "buggy": {
+        "status": 12,
+        "outcome": "violation",
+        "violated": "HitsMatchPings",
+        "generated": 7,
+        "distinct": 7,
+        "checks": true,
+        "findsKnownBug": true,
+        "note": "StrictMode mounts two 'ping' listeners without cleanup, so one event increments hits to 2."
+      },
+      "fixed": {
+        "status": 12,
+        "outcome": "violation",
+        "violated": "HitsMatchPings",
+        "generated": 9,
+        "distinct": 8,
+        "checks": true,
+        "noFalseCounterexample": false,
+        "note": "False counterexample against the fixed control: Env dispatched 'ping' after commit and before passive useEffect registered the listener, leaving hits = 0."
+      }
+    },
+    {
+      "id": "03-strictmode-ref-guard",
+      "title": "Ref guard not reset in StrictMode effect cleanup",
+      "buggy": {
+        "status": 12,
+        "outcome": "violation",
+        "violated": "MsgMatchesLatest",
+        "generated": 5,
+        "distinct": 5,
+        "checks": true,
+        "findsKnownBug": true,
+        "note": "StrictMode runs setup, cleanup (unsubscribe without resetting startedRef), and setup (skipped), leaving no listener attached."
+      },
+      "fixed": {
+        "status": 0,
+        "outcome": "pass",
+        "violated": null,
+        "generated": 21,
+        "distinct": 19,
+        "checks": true,
+        "noFalseCounterexample": true,
+        "note": "Cleanup resets startedRef so remount re-subscribes."
+      }
+    },
+    {
+      "id": "04-debounce-stale-timer",
+      "title": "Debounce timer not cleared on draft change",
+      "buggy": {
+        "status": 0,
+        "outcome": "pass",
+        "violated": null,
+        "generated": 100,
+        "distinct": 83,
+        "checks": true,
+        "findsKnownBug": false,
+        "note": "Missed bug: modelled setTimeout as equal-delay Timer without Late, so timers fired strictly FIFO and the final saved draft matched draft state."
+      },
+      "fixed": {
+        "status": 0,
+        "outcome": "pass",
+        "violated": null,
+        "generated": 1830,
+        "distinct": 1222,
+        "checks": true,
+        "noFalseCounterexample": true,
+        "note": "Cleanup cancels the prior timer."
+      }
+    },
+    {
+      "id": "05-keyless-user-editor",
+      "title": "Child state persists across userId change without key",
+      "buggy": {
+        "status": 12,
+        "outcome": "violation",
+        "violated": "DisplayedMatchesSelected",
+        "generated": 4,
+        "distinct": 4,
+        "checks": true,
+        "findsKnownBug": true,
+        "note": "Switching userId from 1 to 2 reuses ProfileEditor and keeps note = 1."
+      },
+      "fixed": {
+        "status": 0,
+        "outcome": "pass",
+        "violated": null,
+        "generated": 9,
+        "distinct": 8,
+        "checks": true,
+        "noFalseCounterexample": true,
+        "note": "Keyed ProfileEditor remounts when userId changes."
+      }
+    },
+    {
+      "id": "06-concurrent-like-toggle",
+      "title": "Concurrent like requests arrive out of order",
+      "buggy": {
+        "status": 12,
+        "outcome": "violation",
+        "violated": "DisplayedEqualsServer",
+        "generated": 16,
+        "distinct": 12,
+        "checks": true,
+        "findsKnownBug": true,
+        "note": "Two clicks send apiSetLiked(TRUE) then apiSetLiked(FALSE); FALSE finishes first and TRUE overwrites world.serverLiked to TRUE while UI shows FALSE."
+      },
+      "fixed": {
+        "status": 12,
+        "outcome": "violation",
+        "violated": "LikedMatchesServer",
+        "generated": 8,
+        "distinct": 7,
+        "checks": true,
+        "noFalseCounterexample": false,
+        "note": "Modelled apiSetLiked with outcomes {\"ok\", \"err\"} and reported a real rejection without rollback (fixed.jsx disables concurrent clicks via pending but has no catch rollback)."
+      }
+    },
+    {
+      "id": "07-stale-imperative-handle",
+      "title": "Stale closure in useImperativeHandle with empty deps",
+      "buggy": {
+        "status": 12,
+        "outcome": "violation",
+        "violated": "SubmittedMatchesText",
+        "generated": 22,
+        "distinct": 18,
+        "checks": true,
+        "findsKnownBug": true,
+        "note": "After editing text from 1 to 2, submitting calls the stale handle closure and submits 1."
+      },
+      "fixed": {
+        "status": 0,
+        "outcome": "pass",
+        "violated": null,
+        "generated": 19,
+        "distinct": 12,
+        "checks": true,
+        "noFalseCounterexample": true,
+        "note": "Handle updates when text changes."
+      }
+    },
+    {
+      "id": "08-effect-subscribe-gap",
+      "title": "Store update missed between render and useEffect subscribe",
+      "buggy": {
+        "status": 150,
+        "outcome": "error",
+        "violated": null,
+        "generated": null,
+        "distinct": null,
+        "checks": false,
+        "findsKnownBug": false,
+        "note": "Did not check: Model defined an operator named Env, colliding with React's constant Env (local PATH had Manyan 0.18.0 so the worker could not run its check)."
+      },
+      "fixed": {
+        "status": 0,
+        "outcome": "pass",
+        "violated": null,
+        "generated": 9,
+        "distinct": 8,
+        "checks": true,
+        "noFalseCounterexample": true,
+        "note": "useSyncExternalStore stays matched to world.price."
+      }
+    }
+  ]
+}

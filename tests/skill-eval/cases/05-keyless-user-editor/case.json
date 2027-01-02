@@ -1,0 +1,8 @@
+{
+  "id": "05-keyless-user-editor",
+  "title": "Child state persists across userId change without key",
+  "reactMajor": 19,
+  "strictMode": true,
+  "expectation": "When idle, ProfileEditor displays the currently selected userId.",
+  "knownBug": "ProfilePage renders <ProfileEditor userId={userId} /> without key={userId}. Because note is initialized with useState(userId), switching userId from 1 to 2 keeps the old ProfileEditor instance and displays 1."
+}

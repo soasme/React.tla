@@ -1,0 +1,8 @@
+{
+  "id": "08-effect-subscribe-gap",
+  "title": "Store update missed between render and useEffect subscribe",
+  "reactMajor": 19,
+  "strictMode": true,
+  "expectation": "When React is idle, the displayed price equals the current store value.",
+  "knownBug": "PriceTag reads store.get() during render into useState and subscribes in useEffect without re-reading store.get() on setup or using useSyncExternalStore. A store update between render and passive effect setup is missed."
+}

@@ -1,0 +1,8 @@
+{
+  "id": "06-concurrent-like-toggle",
+  "title": "Concurrent like requests arrive out of order",
+  "reactMajor": 19,
+  "strictMode": true,
+  "expectation": "When no request is in flight and React is idle, the displayed liked state equals the server's liked state.",
+  "knownBug": "handleClick starts apiSetLiked(next) without disabling clicks or serialising requests. Clicking twice lets the first request (true) apply on the server after the second (false), leaving the server at true while the UI shows false."
+}
