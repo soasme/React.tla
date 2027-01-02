@@ -5,6 +5,7 @@
   "modules": [
     "modules/React.tla",
     "modules/ReactCommit.tla",
+    "modules/ReactDOM.tla",
     "modules/ReactElements.tla",
     "modules/ReactQueue.tla",
     "modules/ReactRender.tla"
@@ -877,6 +878,21 @@
     {
       "spec": "examples/TransitionNodeRef.tla",
       "config": "examples/TransitionNodeRef18.cfg"
+    },
+    {
+      "spec": "tests/models/PointerFocus.tla"
+    },
+    {
+      "spec": "tests/models/PointerFocus.tla",
+      "config": "tests/models/PointerFocus18.cfg"
+    },
+    {
+      "spec": "examples/HoverFocus.tla",
+      "result": "safety failure"
+    },
+    {
+      "spec": "examples/HoverFocus.tla",
+      "config": "examples/HoverFocusFixed.cfg"
     }
   ]
 }
