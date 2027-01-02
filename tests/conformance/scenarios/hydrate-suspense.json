@@ -1,0 +1,70 @@
+{
+  "about": "Selective hydration of nested and sibling Suspense boundaries, with a store whose client snapshot differs from the server's.",
+  "root": "App",
+  "stores": {
+    "online": "yes"
+  },
+  "server": {
+    "stores": {
+      "online": "unknown"
+    }
+  },
+  "components": {
+    "App": {
+      "effects": [
+        {"id": "l", "kind": "layout", "deps": []},
+        {"id": "p", "kind": "passive", "deps": []}
+      ],
+      "children": [
+        {"type": "Title"},
+        {
+          "key": "s1",
+          "suspense": [{"type": "Outer"}],
+          "fallback": [{"type": "FB", "key": "1"}]
+        },
+        {
+          "key": "s3",
+          "suspense": [{"type": "Status"}],
+          "fallback": [{"type": "FB", "key": "3"}]
+        }
+      ]
+    },
+    "Title": {
+      "effects": [
+        {"id": "l", "kind": "layout", "deps": []}
+      ]
+    },
+    "Outer": {
+      "effects": [
+        {"id": "l", "kind": "layout", "deps": []},
+        {"id": "p", "kind": "passive", "deps": []}
+      ],
+      "children": [
+        {
+          "key": "s2",
+          "suspense": [{"type": "Inner"}],
+          "fallback": [{"type": "FB", "key": "2"}]
+        }
+      ]
+    },
+    "Inner": {
+      "effects": [
+        {"id": "l", "kind": "layout", "deps": []},
+        {"id": "p", "kind": "passive", "deps": []}
+      ]
+    },
+    "Status": {
+      "stores": [["s", "online", []]],
+      "effects": [
+        {"id": "l", "kind": "layout", "deps": ["s"]},
+        {"id": "p", "kind": "passive", "deps": ["s"]}
+      ]
+    },
+    "FB": {
+      "effects": [
+        {"id": "l", "kind": "layout", "deps": []}
+      ]
+    }
+  },
+  "steps": []
+}

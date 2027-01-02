@@ -1,0 +1,55 @@
+{
+  "about": "Streaming SSR with renderToPipeableStream: suspended boundaries send fallback HTML in the shell, stream out of order (B then A), and hydrate independently.",
+  "root": "App",
+  "stores": {"s": 0},
+  "ready": ["a", "b"],
+  "server": {
+    "stream": true,
+    "stores": {"s": 0},
+    "ready": []
+  },
+  "components": {
+    "App": {
+      "state": {"k": 0},
+      "effects": [
+        {"id": "l", "kind": "layout", "deps": []},
+        {"id": "p", "kind": "passive", "deps": []}
+      ],
+      "children": [
+        {
+          "key": "a",
+          "suspense": [{"type": "A", "props": [["k", "k"]]}],
+          "fallback": [{"type": "FBA"}]
+        },
+        {
+          "key": "b",
+          "suspense": [{"type": "B", "props": [["k", "k"]]}],
+          "fallback": [{"type": "FBB"}]
+        }
+      ]
+    },
+    "A": {
+      "suspends": {"when": ["k", 0], "resource": "a"},
+      "effects": [
+        {"id": "l", "kind": "layout", "deps": []},
+        {"id": "p", "kind": "passive", "deps": []}
+      ]
+    },
+    "B": {
+      "state": {"n": 0},
+      "suspends": {"when": ["k", 0], "resource": "b"},
+      "events": [["inc", [["add", "n", 1]]]],
+      "effects": [
+        {"id": "l", "kind": "layout", "deps": ["n"]},
+        {"id": "p", "kind": "passive", "deps": ["n"]}
+      ]
+    },
+    "FBA": {},
+    "FBB": {}
+  },
+  "steps": [
+    {"stream": "b"},
+    {"event": ["B", "", "inc"]},
+    {"stream": "a"}
+  ]
+}

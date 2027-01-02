@@ -64,6 +64,9 @@ LOCAL TasksNode == LayerOf("$tasks")
 LOCAL Started == TasksNode # <<>>
 LOCAL HydrateNode == LayerOf("$hydrate")
 LOCAL Hydrates == HydrateNode # <<>>
+LOCAL Streams == Hydrates /\ HydrateNode[1].props.stream
+LOCAL ServerWorld == HydrateNode[1].props.world
+LOCAL StreamWorld == IF Streams THEN HydrateNode[1].props.ready ELSE InitialWorld
 LOCAL Root == Step(Layers[4])
 
 \* The path of the root element.
@@ -140,14 +143,14 @@ LOCAL Commit(walk, lanes, base) ==
         \* effects to set up: Cleanups lists those.
         ops(kind) == Committer!Cleanups(tree, new, RootPath, kind)
         recoverable ==
-            IF ~walk.mismatch THEN <<>>
+            IF ~(walk.mismatch \/ walk.recovered # {}) THEN <<>>
             ELSE <<[run |-> "recoverable", type |-> new[RootPath].type,
                     ctx |-> [self |-> [path |-> RootPath, gen |-> new[RootPath].gen],
                              parent |-> new[RootPath].parent, root |-> new[RootPath].root,
                              props |-> new[RootPath].el.props,
                              state |-> new[RootPath].state]]>>
         passives == ops("passive") \o Committer!Setups(new, RootPath, "passive")
-        replay == IF StrictMode THEN Committer!StrictOps(tree, new) ELSE <<>>
+        replay == IF StrictMode THEN Committer!StrictOps(tree, new, walk.recovered) ELSE <<>>
         \* React 18 replays at the end of a commit that has no passive effect
         \* to run and deletes nothing, so what the replay updates is urgent.
         atOnce == /\ ReactMajor = 18
@@ -240,19 +243,24 @@ LOCAL HiddenLanes == {"offscreen"} \cup (IF Held THEN {"held"} ELSE {})
 
 \* The server's render is logged, then "hydrate", then the client's.
 LOCAL HydrateRoot ==
-    LET serverWorld == HydrateNode[1].props.world
-        server == Renderer!ServerRender(Root, serverWorld)
-        first == Renderer!HydrationRender(Root, world, serverWorld)
-        differs == Renderer!Html(server.nodes, RootPath)
-                       # Renderer!Html(first.nodes, RootPath)
-        client == IF differs THEN Clean({"default"}) ELSE first
-    IN IF /\ server.errored \/ first.errored \/ client.errored
+    LET server == Renderer!ServerRender(Root, ServerWorld)
+    IN IF /\ server.errored
           /\ Assert(FALSE, "A component that throws is not modelled under Hydrate")
-       THEN FALSE ELSE
-       Commit([client EXCEPT
-                  !.mismatch = differs,
-                  !.before = server.log \o <<[e |-> "hydrate", c |-> "", k |-> ""]>>],
-              {"default"}, State(tree, world, tasks, log))
+       THEN FALSE
+       ELSE IF /\ server.susp
+               /\ Assert(FALSE, "A component suspended outside Suspense in server rendering")
+       THEN FALSE
+       ELSE LET first == Renderer!HydrationRender(Root, world, ServerWorld, server.nodes, Streams)
+                differs == Renderer!Html(server.nodes, RootPath)
+                               # Renderer!Html(first.nodes, RootPath)
+                client == IF differs THEN Clean({"default"}) ELSE first
+            IN IF /\ first.errored \/ client.errored
+                  /\ Assert(FALSE, "A component that throws is not modelled under Hydrate")
+               THEN FALSE ELSE
+               Commit([client EXCEPT
+                          !.mismatch = differs,
+                          !.before = server.log \o <<[e |-> "hydrate", c |-> "", k |-> ""]>>],
+                      {"default"}, State(tree, world, tasks, log))
 
 LOCAL Mount ==
     /\ status = "new"
@@ -280,11 +288,49 @@ LOCAL CanRetry ==
 
 LOCAL Retry == CanRetry /\ DoRenderRetry(RetryTargets)
 
+LOCAL CleanHydrate(paths) ==
+    Renderer!HydrateTree(Root, paths, world, refs, ServerWorld, Streams)
+
+LOCAL CanHydrateAt(p) ==
+    /\ tree[p].type = "$suspense"
+    /\ tree[p].showing = "dehydrated"
+    /\ ~tree[p].hidden
+    /\ \/ tree[p].ssr = "aborted"
+       \/ /\ tree[p].ssr = "ready"
+          /\ IF ~tree[p].ssrTried THEN TRUE
+             ELSE IF tree[p].waits = EmptyTree
+             THEN CleanHydrate({p}).nodes[p].showing # "dehydrated"
+             ELSE /\ HasSettled(tree[p].waits)
+                  /\ LET walk == CleanHydrate({p})
+                     IN \/ walk.err
+                        \/ p \notin DOMAIN walk.nodes
+                        \/ walk.nodes[p].showing # "dehydrated"
+                        \/ walk.nodes[p].waits # tree[p].waits
+
+LOCAL HydrateTargets ==
+    IF ~Hydrates THEN {} ELSE {p \in DOMAIN tree : CanHydrateAt(p)}
+
+LOCAL CanHydrate ==
+    /\ status = "mounted"
+    /\ passive = <<>>
+    /\ ~PendingLane(tree, "sync")
+    /\ ~PendingLane(tree, "default")
+    /\ HydrateTargets # {}
+
+LOCAL HydrateSuspense ==
+    /\ CanHydrate
+    /\ LET walk == CleanHydrate(HydrateTargets)
+       IN IF /\ walk.errored
+             /\ Assert(FALSE, "A component that throws is not modelled under Hydrate")
+          THEN FALSE
+          ELSE Commit(walk, {}, State(tree, world, tasks, log))
+
 LOCAL HiddenReady ==
     /\ ~PendingLane(tree, "sync")
     /\ ~PendingLane(tree, "default")
     /\ ~PendingLane(tree, "transition")
     /\ ~CanRetry
+    /\ ~CanHydrate
     /\ HiddenWork
 
 \* The highest priority with work, rendered once no effects are pending.
@@ -301,6 +347,7 @@ LOCAL RenderPending ==
           /\ ~PendingLane(tree, "default")
           /\ TransitionReady
           /\ ~blocked.on
+          /\ ~CanHydrate
           /\ DoRender(TransitionLanes)
        \/ /\ HiddenReady
           /\ DoRender(HiddenLanes)
@@ -470,7 +517,7 @@ Internal ==
             \/ resume = <<>> /\ Mount /\ UNCHANGED resume
             \/ IF resume = <<>>
                THEN /\ IF PassiveFirst THEN FlushPassive
-                       ELSE FlushPassive \/ RenderPending \/ Retry
+                       ELSE FlushPassive \/ RenderPending \/ Retry \/ HydrateSuspense
                     /\ UNCHANGED resume
                ELSE IF PassiveFirst THEN FlushPassive /\ UNCHANGED resume
                ELSE IF status = "mounted" /\ PendingLane(tree, "sync")
@@ -564,6 +611,7 @@ Quiescent ==
           /\ ~PendingLane(tree, "default")
           /\ TransitionReady => blocked.on
           /\ ~CanRetry
+          /\ ~CanHydrate
           /\ ~HiddenReady
 
 LOCAL EventReady == ~Busy /\ (QuietEvents => Quiescent)
@@ -719,6 +767,37 @@ Init ==
     /\ clock = 0
     /\ settled = EmptyTree
 
+LOCAL StreamingBoundaries ==
+    IF ~Streams THEN {}
+    ELSE {p \in DOMAIN tree :
+             /\ tree[p].type = "$suspense"
+             /\ tree[p].showing = "dehydrated"
+             /\ tree[p].ssr = "streaming"
+             /\ ~tree[p].hidden}
+
+\* The server finishes rendering the streaming Suspense boundary at `path`
+\* using `serverWorld` and streams its HTML chunk to the browser.
+StreamBoundary(path, serverWorld) ==
+    /\ status = "mounted"
+    /\ EventReady
+    /\ ~Sequencing
+    /\ path \in DOMAIN tree
+    /\ tree[path].type = "$suspense"
+    /\ tree[path].showing = "dehydrated"
+    /\ tree[path].ssr = "streaming"
+    /\ ~tree[path].hidden
+    /\ LET res == Renderer!StreamRender(path, tree[path].el, tree[path].deps, serverWorld)
+       IN IF /\ res.errored
+             /\ Assert(FALSE, "A component that throws is not modelled under Hydrate")
+          THEN FALSE
+          ELSE /\ res.nodes[path].showing = "content"
+               /\ tree' = [tree EXCEPT ![path].ssr = "ready",
+                                       ![path].ssrTree = res.nodes,
+                                       ![path].ssrTried = FALSE]
+               /\ log' = Log(res.log)
+               /\ UNCHANGED <<gens, world, tasks, refs, eventListeners, passive,
+                              flushNow, blocked, status, resume, clock, settled>>
+
 Next ==
     \/ Internal
     \/ EventReady /\ \E p \in DOMAIN tree : \E e \in EventsOf(p) : Dispatch(p, e)
@@ -726,6 +805,7 @@ Next ==
     \/ \E n \in DOMAIN tasks : FinishTask(n)
     \/ External
     \/ \E result \in Env(world) : Tear(result, LAMBDA p : TRUE)
+    \/ \E p \in StreamingBoundaries : StreamBoundary(p, StreamWorld)
     \/ Elapse
 
 Spec == Init /\ [][Next]_vars /\ WF_vars(Internal)

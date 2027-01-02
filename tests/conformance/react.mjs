@@ -4,12 +4,14 @@
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { resolve, join } from 'node:path';
+import { Writable } from 'node:stream';
 
 const [file, dir, mode] = process.argv.slice(2);  // mode: strict, plain or prod
 const scenario = JSON.parse(readFileSync(file, 'utf8'));
 const load = createRequire(join(resolve(dir), 'package.json'));
 const { JSDOM } = load('jsdom');
-const { window } = new JSDOM('');
+const { window } = new JSDOM('', { runScripts: 'dangerously' });
+window.requestAnimationFrame = (cb) => setTimeout(cb, 0);
 globalThis.window = window;
 globalThis.document = window.document;
 // React builds a FormData from the form, which must be jsdom's.
@@ -17,13 +19,13 @@ globalThis.FormData = window.FormData;
 const React = load('react');
 const { createRoot, hydrateRoot } = load('react-dom/client');
 const { createPortal, flushSync, useFormStatus } = load('react-dom');
-const { renderToString } = load('react-dom/server');
+const { renderToString, renderToPipeableStream } = load('react-dom/server');
 const h = React.createElement;
 
 // A run is quiescent once nothing was logged for this long. Suspense holds a
 // retry back for up to 300 ms.
 const SETTLE_MS = 400;
-let log, tasks, resources, activity;
+let log, tasks, resources, serverResources, activity;
 // The timers not yet run: one unit of a scenario's delay is this long.
 const TIMER_MS = 50;
 const timers = new Map();
@@ -42,13 +44,13 @@ const settle = async () => {
   while (timers.size || Date.now() - activity < SETTLE_MS) await new Promise((r) => setTimeout(r, 20));
 };
 
-function resource(name) {
-  if (!resources.has(name)) {
+function resource(name, pool = resources) {
+  if (!pool.has(name)) {
     let done;
     const promise = new Promise((r) => { done = r; });
-    resources.set(name, { promise, done, ready: false });
+    pool.set(name, { promise, done, ready: false });
   }
-  return resources.get(name);
+  return pool.get(name);
 }
 
 const value = (props, state, name) => (name in state ? state[name] : props[name]);
@@ -264,7 +266,7 @@ function component(name) {
     const ctx = { component: c, props, state, set, refs, dispatch, start, optimistic,
       handles, forwarded, callbacks: {} };
     if (c.suspends && value(props, state, c.suspends.when[0]) === c.suspends.when[1]) {
-      const r = resource(c.suspends.resource);
+      const r = resource(c.suspends.resource, serving ? serverResources : resources);
       if (!r.ready) throw r.promise;
     }
     // useReducer: each hook names its reducer and initial value.
@@ -473,6 +475,17 @@ async function run(choices) {
   log = [];
   tasks = [];
   resources = new Map();
+  serverResources = new Map();
+  for (const name of scenario.ready ?? []) {
+    const r = resource(name, resources);
+    r.ready = true;
+    r.done();
+  }
+  for (const name of scenario.server?.ready ?? []) {
+    const r = resource(name, serverResources);
+    r.ready = true;
+    r.done();
+  }
   stores = { ...scenario.stores };
   listeners = new Set();
   added = [];
@@ -504,14 +517,51 @@ async function run(choices) {
       startup.splice(n - 1, 1)[0]();
     }
   };
-  let root;
+  let root, onChunk = null, streamAbort = null, readyState = 'complete';
+  const inject = (html) => {
+    const tmp = document.createElement('div');
+    tmp.innerHTML = html;
+    while (tmp.firstChild) {
+      const node = tmp.firstChild;
+      tmp.removeChild(node);
+      if (node.tagName === 'SCRIPT') window.eval(node.textContent);
+      else container.appendChild(node);
+    }
+  };
   if (scenario.server) {
     const client = stores;
     stores = { ...scenario.server.stores };
     serving = true;
-    container.innerHTML = renderToString(element);
-    serving = false;
-    stores = client;
+    if (scenario.server.stream) {
+      readyState = 'loading';
+      Object.defineProperty(document, 'readyState', { configurable: true, get: () => readyState });
+      const chunks = [];
+      const writable = new Writable({
+        write(chunk, enc, cb) {
+          const s = chunk.toString('utf8');
+          chunks.push(s);
+          if (onChunk) onChunk(s);
+          cb();
+        },
+      });
+      await new Promise((resolveShell) => {
+        const { pipe, abort } = renderToPipeableStream(element, {
+          onShellReady() {
+            pipe(writable);
+            setTimeout(resolveShell, 50);
+          },
+          onError() {},
+        });
+        streamAbort = abort;
+      });
+      serving = false;
+      stores = client;
+      inject(chunks.join(''));
+    } else {
+      container.innerHTML = renderToString(element);
+      serving = false;
+      stores = client;
+    }
     beforeRender();
     note({ e: 'hydrate', c: '', k: '' });
     // React 18 reports a mismatch several times over.
@@ -564,6 +614,23 @@ async function run(choices) {
   const screens = [];
   for (const step of scenario.steps) {
     screens.push(shown(container));
+    if (step.stream) {
+      const streamed = [];
+      onChunk = (s) => streamed.push(s);
+      const clientStores = stores;
+      stores = { ...scenario.server.stores };
+      serving = true;
+      const sr = resource(step.stream, serverResources);
+      sr.ready = true;
+      sr.done();
+      await new Promise((r) => setTimeout(r, 80));
+      serving = false;
+      stores = clientStores;
+      onChunk = null;
+      inject(streamed.join(''));
+      await settle();
+      continue;
+    }
     // The handlers of `events` are clicked one to a macrotask, with no wait
     // between; one that is no longer on the screen gets nothing.
     if (step.events) {
@@ -590,6 +657,11 @@ async function run(choices) {
   }
   screens.push(shown(container));
   const result = [...log, { e: 'ui', screens }];
+  if (scenario.server?.stream) {
+    readyState = 'complete';
+    try { streamAbort?.(); } catch {}
+    Object.defineProperty(document, 'readyState', { configurable: true, get: () => 'complete' });
+  }
   root.unmount();
   await settle();
   container.remove();

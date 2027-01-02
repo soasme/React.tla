@@ -888,6 +888,15 @@
     {
       "spec": "examples/HoverFocus.tla",
       "config": "examples/HoverFocusFixed.cfg"
+    },
+    {
+      "spec": "tests/models/HydrateStreamOrder.tla"
+    },
+    {
+      "spec": "tests/models/HydrateSuspenseClientSuspend.tla"
+    },
+    {
+      "spec": "examples/StreamHydrate.tla"
     }
   ]
 }

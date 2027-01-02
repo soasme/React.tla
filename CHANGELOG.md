@@ -140,6 +140,14 @@
   `activeElement = NoTarget` before `focus`), skipping leave/blur on unmounted
   elements (#131). A model that defines its own `SetWorld` or any of those
   `ReactDOM` names has to rename it.
+- Suspense in server rendering, selective hydration, and streaming SSR with
+  `StreamHydrate(serverWorld, streamWorld, element)` and
+  `StreamBoundary(path, serverWorld)` (#61). `<Suspense>` boundaries render
+  content or fallback HTML on the server, hydrate selectively (isolating
+  mismatches and keeping server HTML if a ready boundary suspends on the
+  client), and stream in any order under `StreamHydrate`. Suspending outside
+  `<Suspense>` during server rendering fails the check with a message. A model
+  that defines its own `StreamHydrate` or `StreamBoundary` has to rename it.
 
 ## 0.4.0
 

@@ -720,11 +720,26 @@ the client's commit. External stores give the server's snapshot while
 hydrating.
 
 Only `Text(value)` and `Host` elements make up the HTML that is compared. If it
-differs, React renders the root again from nothing, the log gets a
-`"recoverable"` entry and `Do` gets `<<"recoverableError">>` for the root, as
-`onRecoverableError` would. The renders React throws away on the way differ
-between development and production, so compare only effects across a mismatch.
-The model has one recovery render.
+differs outside Suspense, React renders the root again from nothing, the log
+gets a `"recoverable"` entry and `Do` gets `<<"recoverableError">>` for the
+root, as `onRecoverableError` would. The renders React throws away on the way
+differ between development and production, so compare only effects across a
+mismatch. The model has one recovery render.
+
+A `<Suspense>` boundary whose content completes on the server hydrates
+selectively after the shell commits (and nested boundaries after their parent).
+If a boundary's HTML differs, recovery stays isolated to that boundary; if it
+suspends on the client while hydrating, it keeps its server HTML without
+mounting its fallback and retries once its wait settles. A boundary that
+suspends under `Hydrate` (`renderToString`) renders its fallback HTML and
+recovers on the client with `"recoverable"`. A component that suspends outside
+any `<Suspense>` during server rendering fails the check with a message.
+
+For streaming (`renderToPipeableStream`), make `RootElement`
+`StreamHydrate(serverWorld, streamWorld, element)`. Suspended boundaries start
+dehydrated showing their server fallback HTML, and `StreamBoundary(path,
+serverWorld)` streams any ready boundary's HTML in any order so it can hydrate
+while siblings are still streaming.
 
 ### Refs to components
 
@@ -847,7 +862,9 @@ component that remounts or refetches for ever needs
 * Error boundaries: errors thrown while rendering.
 * `forwardRef` and `useImperativeHandle`: when the handle is set and cleared,
   and what its methods close over.
-* Server rendering: the server's renders, hydration and a mismatch.
+* Server rendering: the server's renders, hydration, mismatches, Suspense
+  fallbacks, selective hydration, and streaming with `StreamHydrate` /
+  `StreamBoundary`.
 * Actions: async transitions, `useOptimistic` and `useActionState`.
 * `useDeferredValue`: the lag, the catch-up render and React 19's initial value.
 * `useSyncExternalStore`, and tearing while a transition renders. With
@@ -861,8 +878,10 @@ together with a pending default one, pre-renders siblings after showing a
 fallback, and replays StrictMode effects in another order and on content that
 Suspense shows again.
 
-Not modelled: streaming server rendering, Suspense in a server render, server
-components. Of class components,
+Not modelled: server components, interaction-triggered hydration priority on a
+dehydrated boundary, React 19 pausing an urgent parent update to hydrate a
+dehydrated boundary with old props, stream abort/error callbacks,
+`<SuspenseList>`, and `<Activity>` in server rendering. Of class components,
 `forceUpdate`, `getSnapshotBeforeUpdate`, `PureComponent` and refs to an instance are not modelled. The world does not change while React renders inside a Suspense
 boundary or retries one. A store that changes and changes back within one
 handler renders its subscribers once more in React, and not in the model. When
