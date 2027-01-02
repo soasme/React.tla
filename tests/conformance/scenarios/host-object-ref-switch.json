@@ -1,0 +1,114 @@
+{
+  "about": "Switching an object ref on the same host keeps node identity, KeyedHost rekey gives a new node identity while keyed reorder keeps it, and forwarded object refs attach and detach as owned refs.",
+  "root": "App",
+  "stores": {
+    "aHas": -1,
+    "bHas": -1,
+    "sameNode": -1,
+    "kSame": -1,
+    "fSame": -1
+  },
+  "components": {
+    "App": {
+      "state": { "which": 0, "k": 0, "order": 0, "peek": 0 },
+      "holds": ["a", "b", "saved", "kref", "ksaved", "fwd", "fsaved"],
+      "reads": [
+        ["r1", "aHas"],
+        ["r2", "bHas"],
+        ["r3", "sameNode"],
+        ["r4", "kSame"],
+        ["r5", "fSame"]
+      ],
+      "events": [
+        ["mark", [
+          ["copyRef", "saved", "a"],
+          ["copyRef", "ksaved", "kref"],
+          ["copyRef", "fsaved", "fwd"]
+        ]],
+        ["toB", [["set", "which", 1]]],
+        ["toNull", [["set", "which", 2]]],
+        ["toA", [["set", "which", 0]]],
+        ["rekey", [["add", "k", 1]]],
+        ["flip", [["set", "order", 1]]],
+        ["check", [
+          ["saveHas", "aHas", "a"],
+          ["saveHas", "bHas", "b"],
+          ["saveSame", "sameNode", "b", "saved"],
+          ["saveSame", "kSame", "kref", "ksaved"],
+          ["saveSame", "fSame", "fwd", "fsaved"],
+          ["add", "peek", 1]
+        ]],
+        ["checkA", [
+          ["saveHas", "aHas", "a"],
+          ["saveHas", "bHas", "b"],
+          ["saveSame", "sameNode", "a", "saved"],
+          ["saveSame", "kSame", "kref", "ksaved"],
+          ["saveSame", "fSame", "fwd", "fsaved"],
+          ["add", "peek", 1]
+        ]]
+      ],
+      "by": "order",
+      "children": [
+        { "hostRef": "a", "if": ["which", 0] },
+        { "hostRef": "b", "if": ["which", 1] },
+        { "hostRef": "", "if": ["which", 2] },
+        { "hostRef": "kref", "hostKey": "k" },
+        { "type": "Wrap", "key": "w", "ref": "fwd" },
+        {
+          "type": "Show",
+          "props": [
+            ["aHas", "r1"],
+            ["bHas", "r2"],
+            ["sameNode", "r3"],
+            ["kSame", "r4"],
+            ["fSame", "r5"]
+          ]
+        }
+      ],
+      "alt": [
+        { "hostRef": "a", "if": ["which", 0] },
+        { "hostRef": "b", "if": ["which", 1] },
+        { "hostRef": "", "if": ["which", 2] },
+        { "type": "Wrap", "key": "w", "ref": "fwd" },
+        { "hostRef": "kref", "hostKey": "k" },
+        {
+          "type": "Show",
+          "props": [
+            ["aHas", "r1"],
+            ["bHas", "r2"],
+            ["sameNode", "r3"],
+            ["kSame", "r4"],
+            ["fSame", "r5"]
+          ]
+        }
+      ]
+    },
+    "Wrap": {
+      "forward": true,
+      "children": [{ "hostRef": "$forward" }]
+    },
+    "Show": {
+      "effects": [
+        {
+          "id": "saw",
+          "kind": "layout",
+          "deps": ["aHas", "bHas", "sameNode", "kSame", "fSame"]
+        }
+      ]
+    }
+  },
+  "steps": [
+    { "event": ["App", "", "mark"] },
+    { "event": ["App", "", "toB"] },
+    { "event": ["App", "", "check"] },
+    { "event": ["App", "", "toNull"] },
+    { "event": ["App", "", "check"] },
+    { "event": ["App", "", "toA"] },
+    { "event": ["App", "", "checkA"] },
+    { "event": ["App", "", "flip"] },
+    { "event": ["App", "", "checkA"] },
+    { "event": ["App", "", "rekey"] },
+    { "event": ["App", "", "checkA"] },
+    { "unmount": true }
+  ]
+}

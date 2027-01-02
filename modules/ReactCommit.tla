@@ -34,7 +34,7 @@ RootPath == <<[k |-> NoKey, i |-> 1]>>
 
 Survives(old, new, p) == p \in DOMAIN new /\ new[p].gen = old[p].gen
 
-IsRef(fx) == fx.tag \in {"ref", "ref+cleanup"}
+IsRef(fx) == fx.tag \in {"ref", "ref+cleanup", "ref+object"}
 
 IsClass(type, props) == "$class" \in DOMAIN InitState(type, props)
 
@@ -596,6 +596,17 @@ RunHandle(s, op) ==
                                              arg |-> handle]),
                       !.log = IF op.run = "setup" THEN Trail(@, entry) ELSE @]
 
+\* An object ref on a host element: attach writes the node [path, gen],
+\* detach writes NoInstance.
+RunRefObject(s, op) ==
+    LET ref == op.deps[1]
+        node == IF op.run = "setup" /\ op.path \in DOMAIN s.tree
+                THEN [path |-> op.path, gen |-> s.tree[op.path].gen]
+                ELSE NoInstance
+    IN IF ref = NoRef THEN s
+       ELSE [s EXCEPT !.refs = WriteRef(@, [to |-> ref.self, hook |-> ref.name,
+                                             arg |-> node])]
+
 \* A StoreSubscription: the instance listens from its setup to its cleanup.
 RunSubscription(s, op, lane) ==
     LET self == op.ctx.self
@@ -623,6 +634,7 @@ RunOp(s, op, lane) ==
                                                arg |-> op.ctx])]
          ELSE s
     ELSE IF op.tag = "handle" THEN RunHandle(s, op)
+    ELSE IF op.tag = "ref+object" THEN RunRefObject(s, op)
     ELSE IF op.tag = "subscribe" THEN RunSubscription(s, op, lane)
     ELSE IF op.tag \in {"class", "catch"} THEN RunClass(s, op, lane)
     ELSE IF op.tag = "callback" THEN RunCallback(s, op, lane)

@@ -70,6 +70,7 @@ for (const [spec, why] of [
   ['RerenderEmpty', 'Rerender needs at least one update'],
   ['RerenderNonStateUpdate', 'Rerender only accepts Set, Update, or Reduce'],
   ['RerenderTransition', 'Rerender updates cannot be wrapped in Transition'],
+  ['HostSwitchRefKind', 'A Host cannot switch between a ref callback and a ref object; use KeyedHost'],
 ].filter(() => shard === 1)) {
   const run = check(`tests/models/${spec}.tla`);
   const ok = run.status !== 0 && (run.stdout + run.stderr).includes(why);
