@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Conformance: a scenario can start with an `early` step, taken right after the
+  first commit, before React flushes its passive effects. Two scenarios check
+  that StrictMode's replay comes before such a step in React 18 when the tree
+  has no passive effect, and after it when it has one and in React 19. The
+  model already did this; `EventReady` is now visible to models that extend
+  `React`, so a model that defines its own `EventReady` has to rename it.
 - `Rerender(updates)` and `Self`: a function component can set state during
   render (derived state from props) using `Set`, `Update`, or `Reduce` on its
   own state hooks, re-running immediately up to 25 times before throwing.
