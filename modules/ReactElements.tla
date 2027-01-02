@@ -62,12 +62,26 @@ Suspense(key, fallback, children) ==
 Text(value) == KeyedElement("$text", NoKey, [value |-> value])
 
 (* RootElement <- Hydrate(serverWorld, element): the server renders element *)
-(* to HTML reading serverWorld, and hydrateRoot() then takes it over, with  *)
-(* InitialWorld. A store's server snapshot is that of serverWorld. If the   *)
-(* HTML differs, React renders the root again from nothing and calls        *)
-(* onRecoverableError: Do gets <<"recoverableError">> for the root.         *)
+(* to HTML reading serverWorld (renderToString), and hydrateRoot() then     *)
+(* takes it over, with InitialWorld. A store's server snapshot is that of   *)
+(* serverWorld. If the HTML differs outside Suspense, React renders the     *)
+(* root again from nothing and calls onRecoverableError: Do gets            *)
+(* <<"recoverableError">> for the root. Suspense boundaries that suspend on *)
+(* the server render their fallback HTML and recover on the client; ready   *)
+(* boundaries hydrate selectively.                                          *)
 Hydrate(serverWorld, element) ==
-    [KeyedElement("$hydrate", NoKey, [world |-> serverWorld])
+    [KeyedElement("$hydrate", NoKey, [world |-> serverWorld, stream |-> FALSE])
+        EXCEPT !.children = <<element>>]
+
+(* RootElement <- StreamHydrate(serverWorld, streamWorld, element):         *)
+(* renderToPipeableStream() + hydrateRoot(). The server renders the shell   *)
+(* reading serverWorld; Suspense boundaries that suspend send their         *)
+(* fallback HTML and later stream their content rendered with streamWorld,  *)
+(* in any order. React selectively hydrates each boundary once its HTML is  *)
+(* present.                                                                 *)
+StreamHydrate(serverWorld, streamWorld, element) ==
+    [KeyedElement("$hydrate", NoKey,
+                  [world |-> serverWorld, stream |-> TRUE, ready |-> streamWorld])
         EXCEPT !.children = <<element>>]
 
 (* RootElement <- WithTasks(<<Task(name, arg), ...>>, element): work that  *)

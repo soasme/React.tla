@@ -63,6 +63,7 @@ for (const [spec, why] of [
   ['ContextInFunction', 'WithContext is for a class component, and context is not a field of its state'],
   ['React19FindDOMNode', 'ReactDOM.findDOMNode was removed in React 19'],
   ['React19RemovedApi', 'ReactDOM.render was removed in React 19'],
+  ['ServerSuspendOutside', 'A component suspended outside Suspense in server rendering'],
 ].filter(() => shard === 1)) {
   const run = check(`tests/models/${spec}.tla`);
   const ok = run.status !== 0 && (run.stdout + run.stderr).includes(why);

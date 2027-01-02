@@ -19,13 +19,16 @@ NoState == [none |-> 0]
 \* A name in the scenario is a hook of the component or else a prop.
 Value(props, state, name) == IF Has(state, name) THEN state[name] ELSE props[name]
 
-ScnWorld == [ready |-> {}, stores |-> Opt(S, "stores", NoState)]
+SetOf(seq) == {seq[i] : i \in DOMAIN seq}
+ScnWorld == [ready |-> SetOf(Opt(S, "ready", <<>>)), stores |-> Opt(S, "stores", NoState)]
+ScnServerWorld == [ready |-> SetOf(Opt(S.server, "ready", <<>>)), stores |-> S.server.stores]
 \* server: {"stores": ...} renders on a server with these, then hydrates.
 ScnRoot ==
     LET app == Element(S.root, NoProps)
-        root == IF Has(S, "server")
-                THEN Hydrate([ScnWorld EXCEPT !.stores = S.server.stores], app)
-                ELSE app
+        root == IF ~Has(S, "server") THEN app
+                ELSE IF Opt(S.server, "stream", FALSE)
+                THEN StreamHydrate(ScnServerWorld, ScnServerWorld, app)
+                ELSE Hydrate(ScnServerWorld, app)
     \* startup: the names of tasks of the world in flight at the first render.
     IN IF Has(S, "startup")
        THEN WithTasks([i \in DOMAIN S.startup |-> Task(S.startup[i], 0)], root)
@@ -355,16 +358,21 @@ Concat(ss) == IF ss = <<>> THEN <<>> ELSE Head(ss) \o Concat(Tail(ss))
 
 (* The screen is read in document order: the root's container, then the    *)
 (* container of each portal in S.portals. `in` is the one p is in.         *)
-RECURSIVE Visible(_, _, _)
-Visible(p, in, want) ==
-    IF tree[p].hidden THEN <<>>
-    ELSE LET inside == IF tree[p].type = "$portal" THEN tree[p].key ELSE in
-         IN (IF tree[p].type \in {"$suspense", "$host", "$provider", "$text", "$portal", "$form",
-                                 "$activity"}
+RECURSIVE VisibleIn(_, _, _, _)
+VisibleIn(nodes, p, in, want) ==
+    IF nodes[p].hidden THEN <<>>
+    ELSE IF nodes[p].type = "$suspense" /\ nodes[p].showing = "dehydrated"
+            /\ nodes[p].ssr \in {"ready", "streaming"}
+    THEN VisibleIn(nodes[p].ssrTree, p, in, want)
+    ELSE LET inside == IF nodes[p].type = "$portal" THEN nodes[p].key ELSE in
+         IN (IF nodes[p].type \in {"$suspense", "$host", "$provider", "$text", "$portal", "$form",
+                                   "$activity"}
                 \/ inside # want
              THEN <<>>
-             ELSE <<[c |-> tree[p].type, k |-> tree[p].key, s |-> tree[p].state]>>)
-            \o Concat([i \in 1..Len(tree[p].kids) |-> Visible(tree[p].kids[i], inside, want)])
+             ELSE <<[c |-> nodes[p].type, k |-> nodes[p].key, s |-> nodes[p].state]>>)
+            \o Concat([i \in 1..Len(nodes[p].kids) |-> VisibleIn(nodes, nodes[p].kids[i], inside, want)])
+
+Visible(p, in, want) == VisibleIn(tree, p, in, want)
 
 Containers == <<"">> \o Opt(S, "portals", <<>>)
 
@@ -377,6 +385,10 @@ Shown == IF status = "unmounted" THEN <<>>
 Actions(s) == IF Has(s, "now") THEN s.now ELSE <<s>>
 
 Perform(a) ==
+    \/ /\ Has(a, "stream")
+       /\ LET prev == {S.steps[j].stream : j \in {k \in 1..step[1] : Has(S.steps[k], "stream")}}
+              sw == [ScnServerWorld EXCEPT !.ready = @ \cup prev \cup {a.stream}]
+          IN \E p \in DOMAIN tree : StreamBoundary(p, sw)
     \/ /\ Has(a, "event")
        /\ \E p \in Instances(a.event[1]) :
               /\ tree[p].key = a.event[2]

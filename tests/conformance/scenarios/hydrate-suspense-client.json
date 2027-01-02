@@ -1,0 +1,59 @@
+{
+  "about": "When a server-rendered Suspense boundary suspends on the client, it stays dehydrated showing its server HTML while its sibling hydrates and handles events.",
+  "root": "App",
+  "stores": {"s": 0},
+  "ready": ["b"],
+  "server": {
+    "stores": {"s": 0},
+    "ready": ["a", "b"]
+  },
+  "components": {
+    "App": {
+      "state": {"k": 0},
+      "events": [["loadA", [["task", "a"]]]],
+      "tasks": [["a", []]],
+      "effects": [
+        {"id": "l", "kind": "layout", "deps": []},
+        {"id": "p", "kind": "passive", "deps": []}
+      ],
+      "children": [
+        {
+          "key": "a",
+          "suspense": [{"type": "A", "props": [["k", "k"]]}],
+          "fallback": [{"type": "FBA"}]
+        },
+        {
+          "key": "b",
+          "suspense": [{"type": "B"}],
+          "fallback": [{"type": "FBB"}]
+        }
+      ]
+    },
+    "A": {
+      "suspends": {"when": ["k", 0], "resource": "a"},
+      "effects": [
+        {"id": "l", "kind": "layout", "deps": []},
+        {"id": "p", "kind": "passive", "deps": []}
+      ]
+    },
+    "B": {
+      "state": {"n": 0},
+      "events": [["inc", [["add", "n", 1]]]],
+      "effects": [
+        {"id": "l", "kind": "layout", "deps": ["n"]},
+        {"id": "p", "kind": "passive", "deps": ["n"]}
+      ]
+    },
+    "FBA": {
+      "effects": [{"id": "l", "kind": "layout", "deps": []}]
+    },
+    "FBB": {
+      "effects": [{"id": "l", "kind": "layout", "deps": []}]
+    }
+  },
+  "steps": [
+    {"event": ["B", "", "inc"]},
+    {"event": ["App", "", "loadA"]},
+    {"task": true}
+  ]
+}

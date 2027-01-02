@@ -49,13 +49,13 @@ const canonical = (v) => {
   }
   return v;
 };
-// What React renders and throws away when hydration fails differs between
-// versions and builds, so after a mismatch the client's renders are left out.
+// What React renders when server rendering aborts or hydration fails differs
+// between versions and builds (dev builds re-render components to capture
+// stacks), so up to a recoverable error only effects and events are compared.
 const comparable = (log) => {
   if (!log.some((x) => x.e === 'recoverable')) return log;
-  const from = log.findIndex((x) => x.e === 'hydrate');
   const to = log.findIndex((x) => x.e === 'recoverable');
-  return log.filter((x, i) => i < from || i > to || (x.e !== 'render' && x.e !== 'memo'));
+  return log.filter((x, i) => i > to || (x.e !== 'render' && x.e !== 'memo'));
 };
 // React's useId strings and the model's ids look nothing alike: what counts is
 // which values are equal, so each is numbered in order of first appearance.

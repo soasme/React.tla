@@ -177,13 +177,13 @@ BelowPath(path, p) == Len(p) > Len(path) /\ SubSeq(p, 1, Len(path)) = path
 
 \* What React 19 replays one at a time, each as the paths it starts from.
 \* A boundary's content, and its fallback, each come as one.
-RECURSIVE Groups(_, _, _)
-Groups(old, new, path) ==
+RECURSIVE Groups(_, _, _, _)
+Groups(old, new, path, recovered) ==
     IF path \notin DOMAIN old \/ old[path].gen # new[path].gen THEN << <<path>> >>
     ELSE LET node == new[path]
              placed(c) == c \notin DOMAIN old \/ old[c].gen # new[c].gen
              again(c) == ~placed(c) /\ old[c].hidden /\ ~new[c].hidden
-             below(cs) == Concat([n \in 1..Len(cs) |-> Groups(old, new, cs[n])])
+             below(cs) == Concat([n \in 1..Len(cs) |-> Groups(old, new, cs[n], recovered)])
              together(cs) ==
                  LET mine == SelectSeq(cs, LAMBDA c : placed(c) \/ again(c))
                  IN (IF mine = <<>> THEN <<>> ELSE <<mine>>)
@@ -197,13 +197,14 @@ Groups(old, new, path) ==
                 THEN together(node.kids)
                 ELSE IF news THEN below(node.kids) ELSE <<>>
             ELSE IF node.type # "$suspense" THEN below(node.kids)
+            ELSE IF path \in recovered THEN <<>>
             \* A boundary that was there does not have a new fallback replayed.
-            ELSE (IF old[path].showing = "fallback" /\ node.showing = "content"
+            ELSE (IF old[path].showing \in {"fallback", "dehydrated"} /\ node.showing = "content"
                   THEN together(node.content)
                   ELSE IF news THEN below(node.content) ELSE <<>>)
                  \o below(SelectSeq(node.fallback, LAMBDA c : ~placed(c)))
 
-StrictOps(old, new) ==
+StrictOps(old, new, recovered) ==
     LET Ops(paths, kind, run) ==
             Concat([n \in 1..Len(paths) |->
                 FxOps(paths[n], new[paths[n]], kind, run,
@@ -227,7 +228,7 @@ StrictOps(old, new) ==
                 up == Under(FALSE)
             IN Ops(down, "layout", "cleanup") \o Ops(down, "passive", "cleanup")
                \o Ops(up, "layout", "setup") \o Ops(up, "passive", "setup")
-        groups == IF ReactMajor = 18 THEN << <<RootPath>> >> ELSE Groups(old, new, RootPath)
+        groups == IF ReactMajor = 18 THEN << <<RootPath>> >> ELSE Groups(old, new, RootPath, recovered)
     IN Concat([n \in 1..Len(groups) |-> Replay(groups[n])])
 
 ----------------------------------------------------------------------------

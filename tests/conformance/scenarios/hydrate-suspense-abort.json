@@ -1,0 +1,45 @@
+{
+  "about": "renderToString aborts a suspended Suspense boundary to its fallback; the client recovers it, shows the fallback, and swaps in content once the resource settles.",
+  "root": "App",
+  "stores": {"s": 0},
+  "ready": [],
+  "server": {
+    "stores": {"s": 0},
+    "ready": []
+  },
+  "components": {
+    "App": {
+      "state": {"n": 0},
+      "events": [["load", [["task", "r"]]]],
+      "tasks": [["r", []]],
+      "effects": [
+        {"id": "l", "kind": "layout", "deps": []},
+        {"id": "p", "kind": "passive", "deps": []}
+      ],
+      "children": [
+        {
+          "key": "s",
+          "suspense": [{"type": "Child", "props": [["n", "n"]]}],
+          "fallback": [{"type": "FB"}]
+        }
+      ]
+    },
+    "Child": {
+      "suspends": {"when": ["n", 0], "resource": "r"},
+      "effects": [
+        {"id": "l", "kind": "layout", "deps": []},
+        {"id": "p", "kind": "passive", "deps": []}
+      ]
+    },
+    "FB": {
+      "effects": [
+        {"id": "l", "kind": "layout", "deps": []},
+        {"id": "p", "kind": "passive", "deps": []}
+      ]
+    }
+  },
+  "steps": [
+    {"event": ["App", "", "load"]},
+    {"task": true}
+  ]
+}

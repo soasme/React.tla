@@ -12,7 +12,7 @@ them for anything this page only names.
 | constant | what to give it |
 |---|---|
 | `ReactMajor`, `StrictMode`, `Trace` | `18` or `19`, `TRUE`/`FALSE`, `TRUE` to record `log` |
-| `RootElement` | `Element(type, props)`, or `Hydrate(serverWorld, element)`; `WithTasks(tasks, ..)`, `WithClock(max, ..)` or `EventsWhenQuiescent(..)` around it in any order |
+| `RootElement` | `Element(type, props)`, `Hydrate(serverWorld, element)` or `StreamHydrate(serverWorld, streamWorld, element)`; `WithTasks(tasks, ..)`, `WithClock(max, ..)` or `EventsWhenQuiescent(..)` around it in any order |
 | `InitialWorld` | everything outside React |
 | `Render(type, props, state, world)` | `Output(children, effects, events)`, `WithEvents(output, fn)`, `Suspend`, `SuspendOn(name, arg)` or `Throw` |
 | `InitState(type, props)` | a record, a field for each state hook |

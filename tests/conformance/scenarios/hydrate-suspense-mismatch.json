@@ -1,0 +1,50 @@
+{
+  "about": "A hydration mismatch inside one Suspense boundary recovers only that boundary, leaving the shell and its sibling intact.",
+  "root": "App",
+  "stores": {"b": "client"},
+  "server": {
+    "stores": {"b": "server"}
+  },
+  "components": {
+    "App": {
+      "effects": [
+        {"id": "l", "kind": "layout", "deps": []},
+        {"id": "p", "kind": "passive", "deps": []}
+      ],
+      "children": [
+        {
+          "key": "a",
+          "suspense": [{"type": "A"}],
+          "fallback": [{"type": "FBA"}]
+        },
+        {
+          "key": "b",
+          "suspense": [{"type": "B"}],
+          "fallback": [{"type": "FBB"}]
+        }
+      ]
+    },
+    "A": {
+      "state": {"v": "same"},
+      "children": [{"text": "v"}],
+      "effects": [
+        {"id": "l", "kind": "layout", "deps": []},
+        {"id": "p", "kind": "passive", "deps": []}
+      ]
+    },
+    "B": {
+      "reads": [["v", "b"]],
+      "children": [{"type": "BText", "props": [["v", "v"]]}]
+    },
+    "BText": {
+      "children": [{"text": "v"}],
+      "effects": [
+        {"id": "l", "kind": "layout", "deps": ["v"]},
+        {"id": "p", "kind": "passive", "deps": ["v"]}
+      ]
+    },
+    "FBA": {},
+    "FBB": {}
+  },
+  "steps": []
+}

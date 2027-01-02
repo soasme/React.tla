@@ -1,0 +1,31 @@
+{
+  "about": "A state update in a mount useEffect of the parent of a server-rendered Suspense boundary hydrates the boundary first with no recoverable error in React 18 and 19.",
+  "root": "App",
+  "stores": {"s": 0},
+  "server": {"stores": {"s": 0}},
+  "components": {
+    "App": {
+      "state": {"k": 0},
+      "effects": [
+        {"id": "m", "kind": "passive", "deps": [], "setup": [["add", "k", 1]]}
+      ],
+      "children": [
+        {
+          "key": "a",
+          "suspense": [{"type": "A"}],
+          "fallback": [{"type": "FB", "key": "1"}]
+        }
+      ]
+    },
+    "A": {
+      "effects": [
+        {"id": "l", "kind": "layout", "deps": []},
+        {"id": "p", "kind": "passive", "deps": []}
+      ]
+    },
+    "FB": {
+      "effects": []
+    }
+  },
+  "steps": []
+}
