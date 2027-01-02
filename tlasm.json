@@ -941,6 +941,21 @@
     {
       "spec": "tests/models/RenderSideEffect.tla",
       "config": "tests/models/RenderSideEffect18.cfg"
+    },
+    {
+      "spec": "tests/models/ClassLiveThis.tla"
+    },
+    {
+      "spec": "tests/models/ClassLiveThis.tla",
+      "config": "tests/models/ClassLiveThis18.cfg"
+    },
+    {
+      "spec": "examples/ClassObserver.tla",
+      "result": "safety failure"
+    },
+    {
+      "spec": "examples/ClassObserver.tla",
+      "config": "examples/ClassObserverFixed.cfg"
     }
   ]
 }

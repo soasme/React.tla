@@ -119,7 +119,8 @@ LOCAL Fail(walk, lanes, base, entries) ==
     LET drop(kind) == IF status = "new" THEN <<>>
                       ELSE Committer!Drop(tree, RootPath, kind)
         seeded == [base EXCEPT !.tree = EmptyTree, !.world = walk.world,
-                               !.tasks = walk.tasks, !.refs = walk.refs,
+                               !.tasks = walk.tasks,
+                               !.refs = Committer!KeepClasses(walk.refs, tree, EmptyTree),
                                !.eventListeners = walk.eventListeners,
                                !.settled = walk.settled, !.log = Log(entries)]
         s == Committer!RunOps(seeded, drop("layout"), "sync")
@@ -168,7 +169,8 @@ LOCAL Commit(walk, lanes, base) ==
                  \o (IF walk.prerenders = <<>> THEN <<>>
                      ELSE <<[run |-> "renders", jobs |-> walk.prerenders]>>)
         seeded == [base EXCEPT !.tree = new, !.world = walk.world,
-                               !.tasks = walk.tasks, !.refs = walk.refs,
+                               !.tasks = walk.tasks,
+                               !.refs = Committer!KeepClasses(walk.refs, tree, new),
                                !.eventListeners = walk.eventListeners,
                                !.settled = walk.settled,
                                !.log = Log(walk.before \o entries)]
@@ -798,8 +800,9 @@ Unmount ==
     /\ ~Busy
     /\ passive = <<>>
     /\ LET layout == Committer!Drop(tree, RootPath, "layout")
-           s == Committer!RunOps(State(EmptyTree, world, tasks, log),
-                       layout, "sync")
+           s == Committer!RunOps([State(EmptyTree, world, tasks, log) EXCEPT
+                                      !.refs = Committer!KeepClasses(refs, tree, EmptyTree)],
+                                 layout, "sync")
        IN /\ tree' = EmptyTree
           /\ world' = s.world
           /\ tasks' = s.tasks

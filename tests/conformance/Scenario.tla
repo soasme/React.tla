@@ -304,6 +304,8 @@ Act(c, result, actions, ctx, trans) ==
                   \* setHook(ref.current)
                   [] a[1] = "fromref" -> add(Set(ctx.self, a[2], ReadRef(ctx, a[3], 0)))
                   [] a[1] = "store" -> [result EXCEPT !.world.stores[a[2]] = a[3]]
+                  [] a[1] = "storefrom" ->
+                       [result EXCEPT !.world.stores[a[2]] = Value(ctx.props, ctx.state, a[3])]
                   \* <<"start", isPending, actions>>: startTransition of useTransition.
                   [] a[1] = "start" ->
                        LET inner == Act(c, [result EXCEPT !.updates = <<>>], a[3], ctx, FALSE)

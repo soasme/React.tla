@@ -14,6 +14,9 @@
   their `WithSideEffect` side effects (keeping world writes and
   committed-instance refs, and discarding uncommitted mount refs).
   A model that defines its own `WithSideEffect` has to rename it.
+- A class component now reads its current `this.props`, `this.state`, and
+  `this.context` (or the last committed values after unmount) in its `Task`s,
+  listeners, and ref callbacks, matching React.
 - The render after an error renders every pending lane, as React does: a
   transition that waits beside a sync render that throws is part of the retry,
   so it can remove the component that threw

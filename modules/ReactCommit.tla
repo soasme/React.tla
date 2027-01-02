@@ -297,6 +297,31 @@ RefsOf(refs, self) == IF self \in DOMAIN refs THEN refs[self] ELSE EmptyFn
 
 WriteRef(refs, u) == Put(refs, u.to, Put(RefsOf(refs, u.to), u.hook, u.arg))
 
+\* this.props, this.state and (if used) this.context of a class node.
+ThisOf(node) ==
+    LET base == [props |-> node.el.props, state |-> node.state]
+    IN IF "$context" \in DOMAIN node.deps
+       THEN Put(base, "context", node.deps["$context"])
+       ELSE base
+
+\* Save the last committed `this` of each class instance being removed, so a
+\* ref callback detach or late task still reads the final props/state/context.
+RECURSIVE SaveClasses(_, _, _)
+SaveClasses(rs, old, paths) ==
+    IF paths = {} THEN rs
+    ELSE LET p == CHOOSE x \in paths : TRUE
+             node == old[p]
+             next == IF /\ node.type \notin {"$host", "$text", "$provider", "$suspense",
+                                             "$form", "$activity", "$portal"}
+                        /\ IsClass(node.type, node.el.props)
+                     THEN WriteRef(rs, [to |-> [path |-> p, gen |-> node.gen],
+                                        hook |-> "$this", arg |-> ThisOf(node)])
+                     ELSE rs
+         IN SaveClasses(next, old, paths \ {p})
+
+KeepClasses(rs, old, new) ==
+    SaveClasses(rs, old, {p \in DOMAIN old : ~Survives(old, new, p)})
+
 (* useActionState. What runs and waits is kept with the instance's refs.    *)
 (* b is [s, updates, tasks]: the state, and what the dispatches add.        *)
 Queued(hook) == hook \o " actions"
@@ -400,19 +425,23 @@ Notify(t, world, refs) ==
 
 \* Do, with the instance's refs and DOM node as they are now.
 Call(s, type, action, ctx) ==
-    LET \* The methods of a class read this, not the render they come from.
-        now == IF Alive(s.tree, ctx.self) /\ IsClass(type, ctx.props)
-               THEN LET live == s.tree[ctx.self.path]
-                        base == [ctx EXCEPT !.props = live.el.props,
-                                            !.state = live.state]
-                    IN IF "$context" \in DOMAIN live.deps
-                       THEN Put(base, "context", live.deps["$context"])
+    LET \* The methods of a class (lifecycles, handlers, tasks, ref callbacks)
+        \* read `this`, not the render they come from — including after unmount.
+        mine == RefsOf(s.refs, ctx.self)
+        live == IF Alive(s.tree, ctx.self) /\ IsClass(type, ctx.props)
+                THEN <<ThisOf(s.tree[ctx.self.path])>>
+                ELSE IF "$this" \in DOMAIN mine THEN <<mine["$this"]>>
+                ELSE <<>>
+        now == IF live = <<>> THEN ctx
+               ELSE LET base == [ctx EXCEPT !.props = live[1].props,
+                                            !.state = live[1].state]
+                    IN IF "context" \in DOMAIN live[1]
+                       THEN Put(base, "context", live[1].context)
                        ELSE base
-               ELSE ctx
         dom == IF "dom" \in DOMAIN ctx THEN ctx.dom
                ELSE IF Alive(s.tree, ctx.self) THEN FirstDom(s.tree, ctx.self.path)
                ELSE NoInstance
-    IN Do(type, action, now @@ [refs |-> RefsOf(s.refs, ctx.self), dom |-> dom], s.world)
+    IN Do(type, action, now @@ [refs |-> mine, dom |-> dom], s.world)
 
 RECURSIVE Absorb(_, _, _, _, _)
 RECURSIVE Called(_, _, _, _, _)

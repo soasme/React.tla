@@ -884,7 +884,10 @@ component that remounts or refetches for ever needs
 * `useTransition`: `isPending` is a field of `InitState` that starts `FALSE`.
 * Class components: `setState` (and `WithCallback` for its callback),
   `contextType` (`WithContext`), the lifecycle methods for mount, update and
-  unmount, `getDerivedStateFromProps` and `shouldComponentUpdate`.
+  unmount, `getDerivedStateFromProps` and `shouldComponentUpdate`. Tasks,
+  listeners, and ref callbacks owned by a class read its current (or last
+  committed, after unmount) `this.props`, `this.state`, and `this.context`
+  ([example](examples/ClassObserver.tla)).
 * Error boundaries: errors thrown while rendering.
 * `forwardRef` and `useImperativeHandle`: when the handle is set and cleared,
   and what its methods close over.
