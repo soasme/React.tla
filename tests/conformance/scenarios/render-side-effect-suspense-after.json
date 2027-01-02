@@ -1,0 +1,28 @@
+{
+  "about": "On React 19, a sibling after a suspending component is skipped on the commit render and runs its render-phase side effect during the post-commit prerender.",
+  "root": "App",
+  "stores": { "a": 0 },
+  "components": {
+    "App": {
+      "state": { "p": 0, "v": 0 },
+      "events": [
+        ["peek", [["add", "p", 1]]],
+        ["next", [["set", "v", 1], ["task", "data"]]]
+      ],
+      "reads": [["r0", "a"]],
+      "children": [
+        { "suspense": [{ "type": "D", "props": [["v", "v"]] }, { "type": "A" }], "fallback": [] },
+        { "type": "Show", "props": [["a", "r0"]] }
+      ]
+    },
+    "A": { "onRender": [["addstore", "a", 1]] },
+    "D": { "suspends": { "resource": "data", "when": ["v", 1] } },
+    "Show": { "effects": [{ "id": "saw", "kind": "layout", "deps": ["a"] }] }
+  },
+  "steps": [
+    { "event": ["App", "", "next"] },
+    { "event": ["App", "", "peek"] },
+    { "task": true },
+    { "event": ["App", "", "peek"] }
+  ]
+}

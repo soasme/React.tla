@@ -9,8 +9,10 @@
   renders, suspended mounts). Under StrictMode on mount, React 18 resets the
   component's own refs between the two calls and replays the entire `Rerender`
   loop; React 19 keeps mount refs and replays only the final pass. State updates
-  and `FlushSync` are refused inside `WithSideEffect`. React 19's post-commit
-  prerender of suspended siblings only logs and does not re-apply side effects.
+  and `FlushSync` are refused inside `WithSideEffect`. On React 19, the
+  post-commit prerender of a suspended Suspense boundary's siblings also runs
+  their `WithSideEffect` side effects (keeping world writes and
+  committed-instance refs, and discarding uncommitted mount refs).
   A model that defines its own `WithSideEffect` has to rename it.
 - The render after an error renders every pending lane, as React does: a
   transition that waits beside a sync render that throws is part of the retry,

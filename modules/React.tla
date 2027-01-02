@@ -165,8 +165,8 @@ LOCAL Commit(walk, lanes, base) ==
                   \o (IF atOnce THEN replay ELSE <<>>)
         later == passives
                  \o (IF atOnce THEN <<>> ELSE replay)
-                 \o (IF walk.pre = <<>> THEN <<>>
-                     ELSE <<[run |-> "renders", log |-> walk.pre]>>)
+                 \o (IF walk.prerenders = <<>> THEN <<>>
+                     ELSE <<[run |-> "renders", jobs |-> walk.prerenders]>>)
         seeded == [base EXCEPT !.tree = new, !.world = walk.world,
                                !.tasks = walk.tasks, !.refs = walk.refs,
                                !.eventListeners = walk.eventListeners,
@@ -249,15 +249,23 @@ LOCAL DoRenderRetry(paths) ==
 
 LOCAL FlushPassive ==
     /\ passive # <<>>
-    /\ LET s == Committer!RunOps(State(tree, world, tasks, log),
-                       passive, "default")
-       IN /\ tree' = s.tree
-          /\ world' = s.world
-          /\ tasks' = s.tasks
-          /\ refs' = s.refs
-          /\ eventListeners' = s.eventListeners
-          /\ log' = s.log
-          /\ settled' = DropSettled(s.settled, s.tasks)
+    /\ LET ops == SelectSeq(passive, LAMBDA op : op.run # "renders")
+           pre == SelectSeq(passive, LAMBDA op : op.run = "renders")
+           s0 == Committer!RunOps(State(tree, world, tasks, log), ops, "default")
+           p == IF pre = <<>> THEN [world |-> s0.world, refs |-> s0.refs,
+                                    tasks |-> s0.tasks, settled |-> s0.settled,
+                                    eventListeners |-> s0.eventListeners, log |-> <<>>]
+                ELSE Renderer!Prerender(pre[1].jobs, s0.world, s0.refs, s0.tasks,
+                                        s0.settled, s0.eventListeners)
+           nextTree == IF p.world = s0.world /\ p.refs = s0.refs THEN s0.tree
+                       ELSE Committer!Notify(s0.tree, p.world, p.refs)
+       IN /\ tree' = nextTree
+          /\ world' = p.world
+          /\ tasks' = p.tasks
+          /\ refs' = p.refs
+          /\ eventListeners' = p.eventListeners
+          /\ log' = IF Trace THEN s0.log \o p.log ELSE s0.log
+          /\ settled' = DropSettled(p.settled, p.tasks)
           /\ blocked' = Unblock(FALSE, settled', tree')
     /\ passive' = <<>>
     /\ flushNow' = FALSE

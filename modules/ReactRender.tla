@@ -87,7 +87,7 @@ NewNode(element, gen) ==
 (* component at cut.at rendered; order lists what rendered, and mark is    *)
 (* how long the log was at the cut.                                        *)
 EmptyWalk(world, refs, tasks, settled, eventListeners, cut, retry) ==
-    [nodes |-> EmptyFn, gens |-> gens, log |-> <<>>, pre |-> <<>>,
+    [nodes |-> EmptyFn, gens |-> gens, log |-> <<>>, pre |-> <<>>, prerenders |-> <<>>,
      susp |-> FALSE, waits |-> EmptyFn, retry |-> retry, abort |-> FALSE, env |-> EmptyFn,
      parent |-> NoInstance, root |-> NoInstance,
      world |-> world, refs |-> refs, tasks |-> tasks, settled |-> settled,
@@ -380,6 +380,14 @@ PassLog(element, memos, doubleMemos) ==
 RefsOf(refs, self) == IF self \in DOMAIN refs THEN refs[self] ELSE EmptyFn
 
 WriteRef(refs, u) == Put(refs, u.to, Put(RefsOf(refs, u.to), u.hook, u.arg))
+
+DropUncommittedRefs(refs, baseRefs, path) ==
+    IF DOMAIN refs \subseteq DOMAIN baseRefs THEN refs
+    ELSE RestrictRecord(refs,
+             {s \in DOMAIN refs :
+                 \/ s \in DOMAIN baseRefs
+                 \/ ~Below(path, s.path)
+                 \/ (s.path \in DOMAIN tree /\ tree[s.path].gen = s.gen)})
 
 RenderCancelled(t, cancel) ==
     \E c \in cancel : /\ c.name = t.name /\ c.action = t.action
@@ -821,7 +829,8 @@ Boundary(acc, path, element, forced, lanes, stop) ==
         old == IF mount THEN NewNode(element, gen) ELSE tree[path]
         fresh == forced \/ element # old.el
         started == IF mount THEN [acc EXCEPT !.gens = Put(@, path, gen)] ELSE acc
-        probe == [started EXCEPT !.susp = FALSE, !.waits = EmptyFn, !.log = <<>>, !.pre = <<>>]
+        probe == [started EXCEPT !.susp = FALSE, !.waits = EmptyFn,
+                                  !.log = <<>>, !.pre = <<>>, !.prerenders = <<>>]
         shown == [old EXCEPT !.el = element, !.fresh = FALSE, !.hidden = FALSE,
                              !.deps = acc.env]
     IN IF acc.server THEN
@@ -886,7 +895,7 @@ Boundary(acc, path, element, forced, lanes, stop) ==
               ELSE
                   LET tryReady == path \in acc.hydrate /\ old.ssr = "ready"
                       hprobe == [started EXCEPT !.susp = FALSE, !.waits = EmptyFn,
-                                                !.log = <<>>, !.pre = <<>>,
+                                                !.log = <<>>, !.pre = <<>>, !.prerenders = <<>>,
                                                 !.hydrating = TRUE, !.serverNodes = old.ssrTree]
                       hfirst == Children(hprobe, path, element.children, TRUE, lanes, 1,
                                          IF ReactMajor = 18 THEN FALSE ELSE TRUE)
@@ -904,7 +913,8 @@ Boundary(acc, path, element, forced, lanes, stop) ==
                                                       !.hidden = FALSE, !.deps = acc.env,
                                                       !.ssrTried = TRUE, !.waits = hfirst.waits,
                                                       !.ssrLane = IF acc.ssrLane # "" THEN acc.ssrLane ELSE @]
-                              IN [WithEnv(acc, EnvOf(hfirst)) EXCEPT !.nodes = Put(@, path, node),
+                                  henv == [EnvOf(hfirst) EXCEPT !.refs = DropUncommittedRefs(hfirst.refs, acc.refs, path)]
+                              IN [WithEnv(acc, henv) EXCEPT !.nodes = Put(@, path, node),
                                              !.err = @ \/ hfirst.err,
                                              !.errored = @ \/ hfirst.errored,
                                              !.log = @ \o hfirst.log]
@@ -912,7 +922,8 @@ Boundary(acc, path, element, forced, lanes, stop) ==
                                               !.susp = acc.susp, !.waits = acc.waits,
                                               !.hydrating = acc.hydrating,
                                               !.serverNodes = acc.serverNodes,
-                                              !.log = acc.log \o @, !.pre = acc.pre \o @]
+                                              !.log = acc.log \o @, !.pre = acc.pre \o @,
+                                              !.prerenders = acc.prerenders \o @]
                   IN IF tryReady /\ (hfirst.susp \/ matched) THEN keptReady
                      ELSE
                          LET recov == (old.ssr = "aborted")
@@ -924,12 +935,11 @@ Boundary(acc, path, element, forced, lanes, stop) ==
                              delayWaits == IF delayed THEN MergeWaits(acc.waits, old.waits)
                                            ELSE acc.waits
                              cprobe == [started EXCEPT !.susp = FALSE, !.waits = EmptyFn,
-                                                       !.log = <<>>, !.pre = <<>>,
+                                                       !.log = <<>>, !.pre = <<>>, !.prerenders = <<>>,
                                                        !.hydrating = FALSE, !.serverNodes = EmptyFn,
                                                        !.snapshot = acc.world]
-                             call == Children(cprobe, path, element.children, TRUE, lanes, 1, FALSE)
-                             cfirst == IF ReactMajor = 18 THEN call
-                                       ELSE Children(cprobe, path, element.children, TRUE, lanes, 1, TRUE)
+                             cfirst == Children(cprobe, path, element.children, TRUE, lanes, 1,
+                                                ReactMajor >= 19)
                          IN IF ~cfirst.susp THEN
                                 LET ckids == ChildPaths(cfirst, path, element.children, 1)
                                     cnode == [shown EXCEPT !.showing = "content", !.kids = ckids,
@@ -945,10 +955,13 @@ Boundary(acc, path, element, forced, lanes, stop) ==
                                                    !.snapshot = acc.snapshot,
                                                    !.recovered = acc.recovered \cup @ \cup nextRecov,
                                                    !.noReplay = acc.noReplay \cup @ \cup {path},
-                                                   !.log = acc.log \o @, !.pre = acc.pre \o @]
+                                                   !.log = acc.log \o @, !.pre = acc.pre \o @,
+                                                   !.prerenders = acc.prerenders \o @]
                             ELSE
-                                LET cspare == Children([WithEnv(cprobe, EnvOf(cfirst)) EXCEPT !.nodes = acc.nodes,
-                                                                      !.log = <<>>, !.pre = <<>>],
+                                LET cenv == [EnvOf(cfirst) EXCEPT !.refs = DropUncommittedRefs(cfirst.refs, acc.refs, path)]
+                                    cspare == Children([WithEnv(cprobe, cenv) EXCEPT !.nodes = acc.nodes,
+                                                                      !.log = <<>>, !.pre = <<>>,
+                                                                      !.prerenders = <<>>],
                                                        path, element.fallback, TRUE, lanes, -1, FALSE)
                                     cothers == ChildPaths(cspare, path, element.fallback, -1)
                                     cnode == [shown EXCEPT !.showing = "fallback", !.kids = cothers,
@@ -956,7 +969,12 @@ Boundary(acc, path, element, forced, lanes, stop) ==
                                                            !.waits = cfirst.waits, !.ssr = "",
                                                            !.ssrTree = EmptyFn, !.ssrTried = FALSE,
                                                            !.ssrLane = ""]
-                                    cafter == IF ReactMajor = 18 THEN <<>> ELSE call.log
+                                    cjob == IF ReactMajor = 18 THEN <<>>
+                                            ELSE <<[path |-> path, children |-> element.children,
+                                                    forced |-> TRUE, lanes |-> lanes,
+                                                    env |-> acc.env, parent |-> acc.parent,
+                                                    root |-> acc.root, same |-> acc.same,
+                                                    under |-> acc.under, off |-> acc.off]>>
                                 IN [WithEnv(acc, EnvOf(cspare)) EXCEPT !.nodes = Put(cspare.nodes, path, cnode),
                                                !.gens = cspare.gens,
                                                !.err = @ \/ cfirst.err \/ cspare.err,
@@ -967,7 +985,7 @@ Boundary(acc, path, element, forced, lanes, stop) ==
                                                !.noReplay = @ \cup cfirst.noReplay \cup cspare.noReplay \cup {path},
                                                !.hydrateFirst = @ \cup cfirst.hydrateFirst \cup cspare.hydrateFirst,
                                                !.log = @ \o cfirst.log \o cspare.log,
-                                               !.pre = @ \o cafter]
+                                               !.prerenders = @ \o cspare.prerenders \o cjob]
        ELSE
            LET \* React 19 also tries again when a context above has a new value.
                moved == ReactMajor >= 19 /\ ~mount /\ old.showing = "fallback" /\ acc.env # old.deps
@@ -976,10 +994,9 @@ Boundary(acc, path, element, forced, lanes, stop) ==
                \* element or there is a retry.
                idle == ~mount /\ old.showing = "fallback" /\ ~fresh /\ ~moved /\ ~retrying
                again == fresh \/ old.showing = "fallback"
-               all == Children(probe, path, element.children, again, lanes, 1, FALSE)
                first == IF idle THEN [probe EXCEPT !.susp = TRUE, !.waits = old.waits]
-                        ELSE IF ReactMajor = 18 THEN all
-                        ELSE Children(probe, path, element.children, again, lanes, 1, TRUE)
+                        ELSE Children(probe, path, element.children, again, lanes, 1,
+                                      ReactMajor >= 19)
            IN IF ~first.susp \/ first.abort THEN
                   LET kids == ChildPaths(first, path, element.children, 1)
                       node == [shown EXCEPT !.showing = "content", !.kids = kids,
@@ -987,19 +1004,24 @@ Boundary(acc, path, element, forced, lanes, stop) ==
                                             !.waits = EmptyFn]
                   IN [first EXCEPT !.nodes = Put(@, path, node), !.susp = acc.susp,
                                    !.waits = IF first.abort THEN first.waits ELSE acc.waits,
-                                   !.log = acc.log \o @, !.pre = acc.pre \o @]
+                                   !.log = acc.log \o @, !.pre = acc.pre \o @,
+                                   !.prerenders = acc.prerenders \o @]
               ELSE IF "transition" \in lanes /\ ~mount /\ old.showing = "content"
                       /\ old.content # <<>> THEN
                   \* A transition never hides what is on screen: it waits.
-                  LET spare == Children([WithEnv(probe, EnvOf(first)) EXCEPT !.nodes = EmptyFn], path,
+                  LET fenv == [EnvOf(first) EXCEPT !.refs = DropUncommittedRefs(first.refs, acc.refs, path)]
+                      spare == Children([WithEnv(probe, fenv) EXCEPT !.nodes = EmptyFn], path,
                                         element.fallback, TRUE, lanes, -1, FALSE)
-                  IN [WithEnv(started, EnvOf(spare)) EXCEPT !.abort = TRUE, !.waits = first.waits,
+                      senv == [EnvOf(spare) EXCEPT !.refs = DropUncommittedRefs(spare.refs, acc.refs, path)]
+                  IN [WithEnv(started, senv) EXCEPT !.abort = TRUE, !.waits = first.waits,
                                      !.log = acc.log \o first.log \o spare.log,
                                      !.errored = @ \/ first.errored]
               ELSE
                   LET kept == IF mount THEN <<>> ELSE old.content
-                      hidden == FoldSeq(Hide, [WithEnv(probe, EnvOf(first)) EXCEPT !.nodes = acc.nodes], kept)
-                      spare == Children([hidden EXCEPT !.log = <<>>], path, element.fallback,
+                      fenv == [EnvOf(first) EXCEPT !.refs = DropUncommittedRefs(first.refs, acc.refs, path)]
+                      hidden == FoldSeq(Hide, [WithEnv(probe, fenv) EXCEPT !.nodes = acc.nodes], kept)
+                      spare == Children([hidden EXCEPT !.log = <<>>, !.pre = <<>>, !.prerenders = <<>>],
+                                        path, element.fallback,
                                         fresh \/ old.showing = "content", lanes, -1, FALSE)
                       others == ChildPaths(spare, path, element.fallback, -1)
                       waits == IF ~idle /\ ~retrying /\ old.showing = "fallback"
@@ -1009,9 +1031,14 @@ Boundary(acc, path, element, forced, lanes, stop) ==
                       node == [shown EXCEPT !.showing = "fallback", !.kids = kept \o others,
                                             !.content = kept, !.fallback = others,
                                             !.waits = waits]
-                      after == IF ReactMajor = 18 THEN <<>>
-                               ELSE IF mount \/ old.showing = "content" \/ (~idle /\ ~retrying)
-                                    THEN all.log ELSE <<>>
+                      job == IF ReactMajor = 18 THEN <<>>
+                             ELSE IF mount \/ old.showing = "content" \/ (~idle /\ ~retrying)
+                                  THEN <<[path |-> path, children |-> element.children,
+                                          forced |-> again, lanes |-> lanes,
+                                          env |-> acc.env, parent |-> acc.parent,
+                                          root |-> acc.root, same |-> acc.same,
+                                          under |-> acc.under, off |-> acc.off]>>
+                                  ELSE <<>>
                   IN IF /\ \E n \in DOMAIN kept, p \in DOMAIN tree :
                             /\ tree[p].type = "$activity"
                             /\ p = kept[n] \/ Below(kept[n], p)
@@ -1026,7 +1053,7 @@ Boundary(acc, path, element, forced, lanes, stop) ==
                                  !.hydrateFirst = @ \cup first.hydrateFirst \cup spare.hydrateFirst,
                                  !.delay = @ \/ first.delay \/ spare.delay,
                                  !.log = @ \o first.log \o spare.log,
-                                 !.pre = @ \o after]
+                                 !.prerenders = @ \o spare.prerenders \o job]
 
 (* A DOM element: nothing renders, and its ref is the only effect it has.  *)
 (* A new one comes only with a render of the component that owns it.        *)
@@ -1235,4 +1262,23 @@ StreamRender(path, element, env, world) ==
     LET base == [EmptyWalk(world, EmptyFn, <<>>, EmptyFn, <<>>, NoCut, {}) EXCEPT !.server = TRUE, !.env = env]
         walk == Boundary(base, path, element, TRUE, {"default"}, FALSE)
     IN [walk EXCEPT !.log = @ \o walk.pre, !.pre = <<>>]
+
+PrerenderOne(acc, job) ==
+    LET start == [EmptyWalk(acc.world, acc.refs, acc.tasks, acc.settled,
+                            acc.eventListeners, NoCut, {})
+                  EXCEPT !.env = job.env, !.parent = job.parent, !.root = job.root,
+                         !.same = job.same, !.under = job.under, !.off = job.off]
+        res == Children(start, job.path, job.children, job.forced, job.lanes, 1, FALSE)
+    IN [world |-> res.world,
+        refs |-> DropUncommittedRefs(res.refs, acc.refs, job.path),
+        tasks |-> res.tasks,
+        settled |-> res.settled,
+        eventListeners |-> res.eventListeners,
+        log |-> acc.log \o res.log]
+
+Prerender(jobs, world, refs, tasks, settled, eventListeners) ==
+    FoldSeq(PrerenderOne,
+            [world |-> world, refs |-> refs, tasks |-> tasks,
+             settled |-> settled, eventListeners |-> eventListeners, log |-> <<>>],
+            jobs)
 =============================================================================

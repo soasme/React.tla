@@ -611,7 +611,7 @@ RunSubscription(s, op, lane) ==
     IN IF setup THEN [after EXCEPT !.tree = Notify(@, after.world, after.refs)] ELSE after
 
 RunOp(s, op, lane) ==
-    IF op.run = "renders" THEN [s EXCEPT !.log = @ \o op.log]
+    IF op.run = "renders" THEN s
     ELSE IF op.run = "recoverable"
     THEN Absorb([s EXCEPT !.log = Trail(@, [e |-> "recoverable", c |-> "", k |-> ""])],
                 Call(s, op.type, <<"recoverableError">>, op.ctx),

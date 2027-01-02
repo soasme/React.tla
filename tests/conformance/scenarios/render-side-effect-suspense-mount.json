@@ -1,0 +1,26 @@
+{
+  "about": "An uncommitted mount inside a suspended Suspense boundary keeps its world write but discards its ref, so React 19's prerender and the later real mount each start with a fresh ref.",
+  "root": "App",
+  "stores": { "a": 0 },
+  "tasks": ["data"],
+  "components": {
+    "App": {
+      "state": { "p": 0, "v": 0 },
+      "events": [["peek", [["add", "p", 1]]]],
+      "reads": [["r0", "a"]],
+      "children": [
+        { "suspense": [{ "type": "A", "props": [["v", "v"]] }, { "type": "D", "props": [["p", "p"]] }], "fallback": [] },
+        { "type": "Show", "props": [["a", "r0"]] }
+      ]
+    },
+    "A": {
+      "refreads": [["r", -1]],
+      "onRender": [["refguard", "r", "v", [["addstore", "a", 1]]]]
+    },
+    "D": { "suspends": { "resource": "data", "when": ["p", 0] } },
+    "Show": { "effects": [{ "id": "saw", "kind": "layout", "deps": ["a"] }] }
+  },
+  "steps": [
+    { "event": ["App", "", "peek"] }
+  ]
+}

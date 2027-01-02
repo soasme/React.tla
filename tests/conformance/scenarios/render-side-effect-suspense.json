@@ -1,0 +1,28 @@
+{
+  "about": "On React 19, the post-commit prerender of a suspended Suspense boundary calls earlier siblings again and re-runs their render-phase side effects.",
+  "root": "App",
+  "stores": { "a": 0 },
+  "components": {
+    "App": {
+      "state": { "p": 0, "v": 0 },
+      "events": [
+        ["peek", [["add", "p", 1]]],
+        ["next", [["set", "v", 1], ["task", "data"]]]
+      ],
+      "reads": [["r0", "a"]],
+      "children": [
+        { "suspense": [{ "type": "A" }, { "type": "D", "props": [["v", "v"]] }], "fallback": [] },
+        { "type": "Show", "props": [["a", "r0"]] }
+      ]
+    },
+    "A": { "onRender": [["addstore", "a", 1]] },
+    "D": { "suspends": { "resource": "data", "when": ["v", 1] } },
+    "Show": { "effects": [{ "id": "saw", "kind": "layout", "deps": ["a"] }] }
+  },
+  "steps": [
+    { "event": ["App", "", "next"] },
+    { "event": ["App", "", "peek"] },
+    { "task": true },
+    { "event": ["App", "", "peek"] }
+  ]
+}
