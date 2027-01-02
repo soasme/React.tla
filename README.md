@@ -251,7 +251,7 @@ Extend `React` and give a value to each constant in the `.cfg` file.
 | `Trace` | `TRUE` records renders and effects in `log`; `FALSE` checks fewer states |
 | `RootElement` | what `root.render()` gets: `Element(type, props)`, with `Hydrate`, `WithTasks`, `WithClock` or `EventsWhenQuiescent` around it |
 | `InitialWorld` | everything outside React: a server, a store |
-| `Render(type, props, state, world)` | `Output(children, effects, events)` (or `WithEvents(output, fn)`), `Suspend` or `SuspendOn(name, arg)` |
+| `Render(type, props, state, world)` | `Output(children, effects, events)` (with `WithEvents(output, fn)` or `WithContinuousEvents(output, events)`), `Suspend` or `SuspendOn(name, arg)` |
 | `InitState(type, props)` | a record with one field for each `useState` and `useReducer`, with `WithHooks` for the other hooks |
 | `Do(type, action, ctx, world)` | what an effect, cleanup, handler or finished task does |
 | `Apply(fn, value, arg)` | your functional updaters, reducers, memos and snapshots; `NoUpdaters` if none |
@@ -847,7 +847,13 @@ component that remounts or refetches for ever needs
   and listed in deps, and it survives hydration. The text of React's string is
   not modelled.
 * `useEffect` and `useLayoutEffect`: dependencies, cleanups, when passive
-  effects flush.
+  effects flush. Discrete events (`Dispatch`, `SubmitForm`, `Discrete` in
+  `Env`) wait for pending passive effects to flush first, except after a
+  transition commit on `ReactMajor = 19`.
+* Continuous events: `WithContinuousEvents(output, events)` attaches handlers
+  at `ContinuousEventPriority` (the `"default"` lane) that may fire between
+  a non-sync commit and its passive effects unless `EventsWhenQuiescent` is
+  set ([example](examples/PointerTracker.tla)).
 * `flushSync` in a handler or a task: the synchronous render, its effects, and
   the rest of the handler after it.
 * `queueMicrotask`: `Microtask`.

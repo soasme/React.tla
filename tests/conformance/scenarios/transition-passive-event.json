@@ -1,0 +1,98 @@
+{
+  "about": "After a transition commit, React 18 flushes passive effects before a microtask can dispatch a discrete click. React 19 lets the click run before the passive flush, then flushes passive effects before rendering the click's update.",
+  "root": "App",
+  "components": {
+    "App": {
+      "state": {
+        "n": 0,
+        "c": 0,
+        "seen": 0
+      },
+      "events": [
+        [
+          "start",
+          [
+            [
+              "task",
+              "go"
+            ]
+          ]
+        ],
+        [
+          "hit",
+          [
+            [
+              "fromref",
+              "seen",
+              "p"
+            ],
+            [
+              "add",
+              "c",
+              1
+            ]
+          ]
+        ]
+      ],
+      "tasks": [
+        [
+          "go",
+          [
+            [
+              "transition",
+              [
+                [
+                  "add",
+                  "n",
+                  1
+                ]
+              ]
+            ]
+          ]
+        ]
+      ],
+      "effects": [
+        {
+          "id": "l",
+          "kind": "layout",
+          "deps": [
+            "n"
+          ]
+        },
+        {
+          "id": "p",
+          "kind": "passive",
+          "deps": [
+            "n"
+          ],
+          "setup": [
+            [
+              "keep",
+              "p",
+              "n"
+            ]
+          ]
+        }
+      ]
+    }
+  },
+  "steps": [
+    {
+      "event": [
+        "App",
+        "",
+        "start"
+      ]
+    },
+    {
+      "task": true,
+      "afterCommit": {
+        "event": [
+          "App",
+          "",
+          "hit"
+        ]
+      }
+    }
+  ]
+}

@@ -55,8 +55,9 @@ function resource(name, pool = resources) {
 
 const value = (props, state, name) => (name in state ? state[name] : props[name]);
 
-// The external stores, their listeners, and the change a render is to make.
-let stores, listeners, tear;
+// The external stores, their listeners, the change a render is to make, and
+// an action queued in a microtask after a layout effect commits.
+let stores, listeners, tear, fireAfter;
 // Rendering to HTML: development React 18 calls a component with a layout
 // effect twice there, so a server has useEffect instead.
 let serving = false;
@@ -358,6 +359,13 @@ function component(name) {
         const phase = { insertion: 'I', layout: 'L', passive: 'P' }[effect.kind];
         note({ e: `${phase}+`, c: name, k: __key, id: effect.id, d });
         act(effect.setup ?? [], ctx);
+        if (effect.kind === 'layout' && !serving && fireAfter) {
+          const fn = fireAfter;
+          fireAfter = null;
+          queueMicrotask(() => {
+            if (!fn()) throw new Error(`${scenario.name}: afterCommit action cannot happen`);
+          });
+        }
         return () => {
           note({ e: `${phase}-`, c: name, k: __key, id: effect.id, d });
           act(effect.cleanup ?? [], ctx);
@@ -371,15 +379,21 @@ function component(name) {
     return h('x-c', { 'data-c': name, 'data-k': __key, 'data-s': JSON.stringify(state) },
       ...(c.events ?? []).map(([event, actions]) =>
         h('x-on', { key: `on:${event}`, 'data-ev': event, onClick: () => act(actions, ctx) })),
+      ...(c.continuous ?? []).map(([event, actions]) =>
+        h('x-on', { key: `cont:${event}`, 'data-ev': event, 'data-cont': '1',
+                    onMouseMove: () => act(actions, ctx) })),
       h(React.Fragment, { key: 'children' }, ...list.map((d, i) => toElement(d, { ...ctx, state: { ...state, ...read } }, i))));
   };
 }
 
 // What a component with these events and children shows.
-function body(name, k, state, events, ctx, children, ref) {
+function body(name, k, state, events, continuous, ctx, children, ref) {
   return h('x-c', { ref, 'data-c': name, 'data-k': k, 'data-s': JSON.stringify(state) },
     ...events.map(([event, actions]) =>
       h('x-on', { key: `on:${event}`, 'data-ev': event, onClick: () => act(actions, ctx) })),
+    ...continuous.map(([event, actions]) =>
+      h('x-on', { key: `cont:${event}`, 'data-ev': event, 'data-cont': '1',
+                  onMouseMove: () => act(actions, ctx) })),
     h(React.Fragment, { key: 'children' }, ...children));
 }
 
@@ -415,7 +429,7 @@ function classComponent(name) {
       note({ e: 'render', c: name, k: this.props.__key });
       tearAfter(name, this.props.__key);
       const list = c.by && this.state[c.by] === 1 ? c.alt : c.children ?? [];
-      return body(name, this.props.__key, this.state, c.events ?? [], this.ctx,
+      return body(name, this.props.__key, this.state, c.events ?? [], c.continuous ?? [], this.ctx,
         list.map((d, i) => toElement(d, this.ctx, i)), this.element);
     }
   }
@@ -499,6 +513,7 @@ async function run(choices) {
   world.refs = {};
   timers.clear();
   tear = null;
+  fireAfter = null;
   const widths = [];
   const container = document.body.appendChild(document.createElement('div'));
   portals = Object.fromEntries((scenario.portals ?? [])
@@ -592,7 +607,7 @@ async function run(choices) {
     await settle();
   }
   // Takes one action; false if the screen or the tasks do not allow it.
-  const perform = ({ event, submit, task, unmount, world: actions }) => {
+  const perform = ({ event, continuous, submit, task, unmount, world: actions }) => {
     if (actions) {
       act(actions, world);
     } else if (submit) {
@@ -607,6 +622,12 @@ async function run(choices) {
       const button = target?.querySelector(`:scope > x-on[data-ev="${name}"]`);
       if (!button) return false;
       button.dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
+    } else if (continuous) {
+      const [c, k, name] = continuous;
+      const target = find(container, `x-c[data-c="${c}"][data-k="${k}"]`).filter(visible)[0];
+      const el = target?.querySelector(`:scope > x-on[data-ev="${name}"][data-cont="1"]`);
+      if (!el) return false;
+      el.dispatchEvent(new window.MouseEvent('mousemove', { bubbles: true }));
     } else if (task) {
       if (!tasks.length) return false;
       const n = choices[widths.length] ?? 0;
@@ -656,10 +677,12 @@ async function run(choices) {
     }
     // Each step is one macrotask.
     tear = step.tear ?? null;
+    fireAfter = step.afterCommit ? () => perform(step.afterCommit) : null;
     const possible = await new Promise((done) =>
       setTimeout(() => done((step.now ?? [step]).every(perform)), 0));
     if (!possible) return null;
     await settle();
+    fireAfter = null;
   }
   screens.push(shown(container));
   const result = [...log, { e: 'ui', screens }];
