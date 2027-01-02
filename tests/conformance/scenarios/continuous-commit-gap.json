@@ -1,0 +1,98 @@
+{
+  "about": "On React 19, a continuous event queued in a microtask after a default commit runs before that commit's passive effects flush.",
+  "versions": [
+    19
+  ],
+  "root": "App",
+  "components": {
+    "App": {
+      "state": {
+        "n": 0,
+        "m": 0,
+        "seen": 0
+      },
+      "events": [
+        [
+          "start",
+          [
+            [
+              "task",
+              "go"
+            ]
+          ]
+        ]
+      ],
+      "continuous": [
+        [
+          "move",
+          [
+            [
+              "fromref",
+              "seen",
+              "p"
+            ],
+            [
+              "add",
+              "m",
+              1
+            ]
+          ]
+        ]
+      ],
+      "tasks": [
+        [
+          "go",
+          [
+            [
+              "add",
+              "n",
+              1
+            ]
+          ]
+        ]
+      ],
+      "effects": [
+        {
+          "id": "l",
+          "kind": "layout",
+          "deps": [
+            "n"
+          ]
+        },
+        {
+          "id": "p",
+          "kind": "passive",
+          "deps": [
+            "n"
+          ],
+          "setup": [
+            [
+              "keep",
+              "p",
+              "n"
+            ]
+          ]
+        }
+      ]
+    }
+  },
+  "steps": [
+    {
+      "event": [
+        "App",
+        "",
+        "start"
+      ]
+    },
+    {
+      "task": true,
+      "afterCommit": {
+        "continuous": [
+          "App",
+          "",
+          "move"
+        ]
+      }
+    }
+  ]
+}
