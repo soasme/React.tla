@@ -741,6 +741,14 @@ tell apart: a value does not differ from one of two renders before
 ([a test](tests/models/PropIdentity.tla)). A constant prop is written as a
 value.
 
+An element that a component gets as a prop and renders (`props.kid`) is the
+object its owner made. When only that component renders, the element is the
+same: the component below it does not render, and a `FreshProps` of it does not
+change. When the owner renders, it is new, as it is through two wrappers that
+pass it on. The model finds the element by its value, among the props of the
+component that renders it
+([a test](tests/models/PassedElements.tla)).
+
 For properties: `Quiescent` (React has no work left), `Instances(type)`,
 `StateOf(p)`, `PropsOf(p)`, `RefOf(p, name, initial)` (what `ReadRef` would
 give the instance's handler now; [an example](examples/refs/SaveGuard.tla)), the

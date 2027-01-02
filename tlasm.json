@@ -71,6 +71,13 @@
       "result": "safety failure"
     },
     {
+      "spec": "tests/models/PassedElements.tla"
+    },
+    {
+      "spec": "tests/models/PassedElements.tla",
+      "config": "tests/models/PassedElements18.cfg"
+    },
+    {
       "spec": "tests/models/FlushSyncThrow.tla"
     },
     {
