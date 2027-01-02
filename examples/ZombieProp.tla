@@ -9,8 +9,10 @@
 (*     return <div />;                                                     *)
 (*   }                                                                     *)
 (*                                                                         *)
-(* Because the store change renders Item urgently before the transition    *)
-(* commits id = 2, an unguarded selector throws on the stale prop id = 1.  *)
+(* The store change renders Item urgently before the transition commits   *)
+(* id = 2, and an unguarded selector throws on the stale prop id = 1. React *)
+(* renders again with the transition, so Item gets id = 2 and nothing is   *)
+(* removed: NoCrash and ShowsCurrent hold, with Fixed = TRUE or not.       *)
 (***************************************************************************)
 EXTENDS React
 
