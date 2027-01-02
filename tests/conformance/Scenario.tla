@@ -490,9 +490,13 @@ AfterStep ==
     /\ after' = FALSE
     /\ UNCHANGED <<step, screens>>
 
+\* An early first step comes right after the first commit, before anything else.
+Early == /\ step = <<0, 0>> /\ Len(S.steps) > 0 /\ Has(S.steps[1], "early")
+         /\ status = "mounted" /\ EventReady
+
 Script ==
     /\ ~after
-    /\ step[2] = 0 => Quiescent /\ NoTimers /\ NoSequence /\ step[1] < Len(S.steps)
+    /\ step[2] = 0 => (Quiescent \/ Early) /\ NoTimers /\ NoSequence /\ step[1] < Len(S.steps)
     /\ LET i == IF step[2] = 0 THEN step[1] + 1 ELSE step[1]
            n == step[2] + 1
        IN /\ Perform(Actions(S.steps[i])[n])
@@ -519,7 +523,8 @@ Sequence ==
     /\ \E n \in DOMAIN tasks : IsDomEvents(tasks[n]) /\ FinishTask(n)
     /\ UNCHANGED <<step, screens, after>>
 
-ScnNext == \/ Startup
+ScnNext == IF Early THEN Script ELSE
+           \/ Startup
            \/ Sequence
            \/ AfterStep
            \/ /\ step[2] = 0 /\ ~AfterCanPreempt /\ Internal /\ UNCHANGED <<step, screens, after>>

@@ -1,0 +1,72 @@
+{
+ "about": "The browser reports right after the first commit, before React has flushed the passive effects of the commit. With a passive effect in the tree StrictMode replays the mount after the report (componentWillUnmount sets n to 0); without one React 18 replays it in the commit, and React 19 replays it after the report in both.",
+ "root": "App",
+ "components": {
+  "App": {
+   "children": [
+    {
+     "type": "Watch"
+    },
+    {
+     "type": "Side"
+    }
+   ]
+  },
+  "Watch": {
+   "class": {
+    "didMount": [
+     [
+      "listen",
+      "ping"
+     ]
+    ],
+    "willUnmount": [
+     [
+      "unlisten",
+      "ping"
+     ],
+     [
+      "set",
+      "n",
+      0
+     ]
+    ]
+   },
+   "state": {
+    "n": 0
+   },
+   "listens": [
+    [
+     "ping",
+     [
+      [
+       "add",
+       "n",
+       1
+      ]
+     ]
+    ]
+   ]
+  },
+  "Side": {
+   "effects": [
+    {
+     "id": "p",
+     "kind": "passive",
+     "deps": []
+    }
+   ]
+  }
+ },
+ "steps": [
+  {
+   "early": true,
+   "world": [
+    [
+     "emit",
+     "ping"
+    ]
+   ]
+  }
+ ]
+}

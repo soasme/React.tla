@@ -633,7 +633,7 @@ Quiescent ==
           /\ ~CanHydrate
           /\ ~HiddenReady
 
-LOCAL EventReady == ~Busy /\ (QuietEvents => Quiescent)
+EventReady == ~Busy /\ (QuietEvents => Quiescent)
 LOCAL DiscreteReady == EventReady /\ (AfterPassive => passive = <<>>)
 
 \* The handler `event` of the instance at `path`: a discrete event.

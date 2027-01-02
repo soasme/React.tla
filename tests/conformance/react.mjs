@@ -647,7 +647,10 @@ async function run(choices) {
     root = createRoot(container, options);
     root.render(element);
   }
-  await settle();
+  // An early first step comes as soon as React has committed, before its passive effects.
+  if (scenario.steps[0]?.early) {
+    while (!container.firstChild) await new Promise((r) => setTimeout(r, 0));
+  } else await settle();
   fireAfter = null;
   while (startup.length) {
     startup.splice(pick(startup.length), 1)[0]();
@@ -693,8 +696,9 @@ async function run(choices) {
     // Each step is one macrotask.
     tear = step.tear ?? null;
     fireAfter = step.afterCommit ? () => perform(step.afterCommit) : null;
-    const possible = await new Promise((done) =>
-      setTimeout(() => done((step.now ?? [step]).every(perform)), 0));
+    const steps = step.now ?? [step];
+    const possible = step.early ? steps.every(perform) : await new Promise((done) =>
+      setTimeout(() => done(steps.every(perform)), 0));
     if (!possible) return null;
     await settle();
     fireAfter = null;
