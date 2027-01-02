@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- The render after an error renders every pending lane, as React does: a
+  transition that waits beside a sync render that throws is part of the retry,
+  so it can remove the component that threw
+  ([#119](https://github.com/soasme/React.tla/issues/119)).
 - Conformance: a scenario can start with an `early` step, taken right after the
   first commit, before React flushes its passive effects. Two scenarios check
   that StrictMode's replay comes before such a step in React 18 when the tree

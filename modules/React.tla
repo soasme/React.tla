@@ -133,8 +133,8 @@ LOCAL Fail(walk, lanes, base, entries) ==
        /\ settled' = DropSettled(s.settled, s.tasks)
        /\ status' = "unmounted"
 
-\* React renders once more from the start when a component threw, before it
-\* gives in and commits.
+\* A walk in which a component threw is rendered once more from the start,
+\* before React gives in and commits. (DoRender has done it with all lanes.)
 LOCAL Commit(walk, lanes, base) ==
     LET entries == IF walk.errored THEN walk.log \o walk.log ELSE walk.log
     IN IF walk.err THEN Fail(walk, lanes, base, entries) ELSE
@@ -188,8 +188,22 @@ LOCAL CleanHydrate(paths) ==
 LOCAL CleanHydrateAt(paths, lane) ==
     Renderer!HydrateTree(Root, paths, world, refs, ServerWorld, Streams, lane)
 
-LOCAL DoRender(lanes) ==
-    LET walk == Clean(lanes)
+(* React 19 holds transitions back while an async action is in flight; the *)
+(* catch-up of a deferred value is not one.                                *)
+LOCAL Held == ReactMajor >= 19 /\ \E n \in DOMAIN tasks : tasks[n].action
+
+\* When a component threw, React renders once more with every pending lane,
+\* not only the lanes that failed.
+LOCAL RetryLanes(failed) ==
+    LET all == failed \cup {l \in {"sync", "default", "transition"} : PendingLane(tree, l)}
+    IN all \cup (IF "transition" \in all /\ Held THEN {"held"} ELSE {})
+
+LOCAL DoRender(attempted) ==
+    LET first == Clean(attempted)
+        lanes == IF first.errored THEN RetryLanes(attempted) ELSE attempted
+        \* The log has both renders; Commit has nothing left to repeat.
+        walk == [IF first.errored THEN [Clean(lanes) EXCEPT !.log = first.log \o @] ELSE first
+                 EXCEPT !.errored = FALSE]
         stale == /\ "transition" \in lanes /\ ~walk.abort /\ ~walk.err
                  /\ \E p \in DOMAIN walk.nodes :
                        Committer!Stale(p, walk.nodes[p], world, refs)
@@ -225,10 +239,6 @@ LOCAL FlushPassive ==
     /\ passive' = <<>>
     /\ flushNow' = FALSE
     /\ UNCHANGED <<gens, status>>
-
-(* React 19 holds transitions back while an async action is in flight; the *)
-(* catch-up of a deferred value is not one.                                *)
-LOCAL Held == ReactMajor >= 19 /\ \E n \in DOMAIN tasks : tasks[n].action
 
 \* A hidden Activity has something to render.
 LOCAL HiddenWork ==
