@@ -296,6 +296,8 @@ returns one of these:
 | `ListenWith(ctx.self, name, arg)`, `UnlistenWith(ctx.self, name, arg)` | same, with an `arg` delivered as `<<"event", name, arg>>` |
 | `ListenOn(ctx.self, node, name)`, `UnlistenOn(ctx.self, node, name)` | `node.addEventListener` and `node.removeEventListener` scoped to `node` |
 | `DispatchEvent(name)`, `DispatchEventOn(node, name)` | `window.dispatchEvent` or `node.dispatchEvent`, listed with the updates; see [Events of the world](#events-of-the-world) |
+| `SetWorld(patch)` | patch selected fields of `world` synchronously between dispatched events in `Result.updates` |
+| `PointerMove`, `PointerLeave`, `FocusMove`, `DomPrune` | from `EXTENDS React, ReactDOM`: browser pointer and focus transitions for `Env` in order (`mouseleave -> mouseenter -> mousemove`; `blur` with `activeElement = NoTarget` before `focus`) ([example](examples/HoverFocus.tla)) |
 
 Tasks of one `name` take `arg`s of one kind: TLC cannot compare `1` with
 `<<1, "end">>`, and stops with "Attempted to compare". Tasks of different names
