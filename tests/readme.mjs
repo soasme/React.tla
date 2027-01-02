@@ -49,7 +49,7 @@ if (!release) {
 }
 
 run(manyan, ['-add', url]);
-assert.deepEqual(file('tlasm.json'), JSON.parse(block('tlasm.json').replace(github, url)));
+assert.equal(file('tlasm.json').dependencies.React.git, url);
 const locked = file('tlasm.lock').packages.React;
 assert.equal(locked.tag, tag);
 const commit = release

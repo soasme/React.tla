@@ -1,0 +1,79 @@
+{
+ "name": "render-clears-lanes",
+ "about": "A child that its parent renders again clears its pending lanes, so setting the value it already has renders nothing.",
+ "root": "App",
+ "components": {
+  "App": {
+   "state": {
+    "n": 0
+   },
+   "events": [
+    [
+     "bump",
+     [
+      [
+       "add",
+       "n",
+       1
+      ]
+     ]
+    ]
+   ],
+   "children": [
+    {
+     "type": "Child"
+    }
+   ]
+  },
+  "Child": {
+   "state": {
+    "f": 0
+   },
+   "events": [
+    [
+     "one",
+     [
+      [
+       "set",
+       "f",
+       1
+      ]
+     ]
+    ]
+   ],
+   "effects": [
+    {
+     "id": "l",
+     "kind": "layout"
+    },
+    {
+     "id": "p",
+     "kind": "passive"
+    }
+   ]
+  }
+ },
+ "steps": [
+  {
+   "event": [
+    "Child",
+    "",
+    "one"
+   ]
+  },
+  {
+   "event": [
+    "App",
+    "",
+    "bump"
+   ]
+  },
+  {
+   "event": [
+    "Child",
+    "",
+    "one"
+   ]
+  }
+ ]
+}
