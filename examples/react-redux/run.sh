@@ -23,7 +23,7 @@ run() {
   done; done
 }
 run ReduxZombie 0 'Mode="list"'                  # parent and child both select: no zombie render
-run ReduxZombie 12 'Mode="transition"'           # model only: the render throws; real React retries (see the page)
+run ReduxZombie 0 'Mode="transition"'            # the render that throws is retried with the transition, as in real React
 run ReduxSubscription 0                          # the Subscription tree: holds
 run ReduxSubscription 0 LayoutDispatch=TRUE      # a dispatch in a layout effect on mount
 run ReduxSubscription 0 PassiveDispatch=TRUE     # a dispatch in a passive effect on mount

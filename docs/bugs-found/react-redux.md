@@ -26,8 +26,8 @@ Bounds: `ReduxSubscription`: one store swap (two in a separate check), two write
 
 | React | StrictMode | ReduxSelector `Eq="same"` | ReduxSelector `Eq="size"` | ReduxSelectorFixed | ReduxSubscription (also with a dispatch in a layout or passive effect) | ReduxZombie `list` | ReduxZombie `transition` |
 |---|---|---|---|---|---|---|---|
-| 18 | on, off | no error | `ShowsSelection` violated | no error | no error | no error | `NoCrash` violated (model gap, not a bug) |
-| 19 | on, off | no error | `ShowsSelection` violated | no error | no error | no error | `NoCrash` violated (model gap, not a bug) |
+| 18 | on, off | no error | `ShowsSelection` violated | no error | no error | no error | no error |
+| 19 | on, off | no error | `ShowsSelection` violated | no error | no error | no error | no error |
 
 ## Bugs
 
@@ -65,9 +65,9 @@ Not modelled: the same cache also receives the value of a render that React drop
 * Parent and child both select (zombie child): when a parent that selects renders the child only while the item exists, a removal renders the parent first and the child is gone (`ReduxZombie` `list`; real test "ReduxZombie list").
 * Real-React fuzz, not kept in the repo: 1500 random sequences of dispatches (in an act, after a timer), store swaps, `serverState` changes, selector changes, toggling a child, `connect`-ed parent and children whose `mapStateToProps` throws on a removed item, a transition beside a dispatch, with StrictMode on and half of the time, on React 18.3.1 and 19.3.1: the screen always showed the store, the store had one listener while Provider was mounted, and none after unmount.
 
-### The model's zombie finding is a model gap, not a bug
+### A zombie child with a transition
 
-`ReduxZombie` with `Mode = "transition"` violates `NoCrash`: a click does `startTransition(() => setId(2)); dispatch(remove(1))`; the store change renders `Item` alone in the sync lane with the old `id`, its selector throws, and React.tla removes the tree. In real React the same test shows `item 2 two`: React renders again after the error with every pending lane, the transition included, so the child gets `id = 2` (`repro.test.mjs`, "ReduxZombie transition", React 18.3.1 and 19.3.1). The model retries with the same lanes only. So this violation is a model mistake and not a react-redux bug; it is filed as [React.tla#119](https://github.com/soasme/React.tla/issues/119). A child whose prop stays stale (the `id` does not change while the item is removed) does crash in real React, as in any selector that reads a missing item (control test).
+`ReduxZombie` with `Mode = "transition"` holds: a click does `startTransition(() => setId(2)); dispatch(remove(1))`; the store change renders `Item` alone in the sync lane with the old `id`, and its selector throws. React renders again after the error with every pending lane, the transition included, so the child gets `id = 2` and the screen shows `item 2 two` (`repro.test.mjs`, "ReduxZombie transition", React 18.3.1 and 19.3.1). Until [React.tla#119](https://github.com/soasme/React.tla/issues/119) was fixed, the model retried with the lanes of the failed render only and removed the tree, so `NoCrash` failed; that was a model mistake and not a react-redux bug. A child whose prop stays stale (the `id` does not change while the item is removed) does crash in real React, as in any selector that reads a missing item (control test).
 
 ## Not modelled
 

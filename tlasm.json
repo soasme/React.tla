@@ -290,8 +290,7 @@
       "result": "safety failure"
     },
     {
-      "spec": "examples/ZombieProp.tla",
-      "result": "safety failure"
+      "spec": "examples/ZombieProp.tla"
     },
     {
       "spec": "examples/ZombiePropFixed.tla"

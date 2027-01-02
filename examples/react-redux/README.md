@@ -9,7 +9,7 @@ Models and real-React repros for [react-redux](https://github.com/reduxjs/react-
 | `ReduxSelector.tla/.cfg` | `useSelector`'s `select` with `cache.value` and an `equalityFn`; the selector or the Provider's store changes. Violated (`Eq = "size"`). |
 | `ReduxSelectorFixed.tla/.cfg` | The same with the fix (`Keep = TRUE`). Holds. |
 | `ReduxSubscription.tla/.cfg` | Provider's root `Subscription` (layout effect, `trySubscribe`, `notifyNestedSubs`, `previousState`) and `addNestedSub` from `useSelector`, with `useSyncExternalStore` written out; store swap, mount and unmount, dispatches in effects. Holds. |
-| `ReduxZombie.tla/.cfg` | A child whose selector reads a prop. `Mode = "list"`: a parent that selects too. Holds. `Mode = "transition"`: violated in the model, not in React (model gap, see the page). |
+| `ReduxZombie.tla/.cfg` | A child whose selector reads a prop. `Mode = "list"`: a parent that selects too. Holds. `Mode = "transition"`: a transition beside the removal. Holds: the render after the error includes the transition. |
 | `run.sh` | Runs the models on React 18 and 19, StrictMode on and off (36 runs), and checks the exit codes. `./run.sh ReduxSelector` runs one model. |
 | `repro.test.mjs` | The bug and the controls in real React with react-redux 9.3.3 from npm. The bug tests fail on purpose. |
 
