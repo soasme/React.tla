@@ -245,7 +245,7 @@ Derive(hooks, props, old, at, acc) ==
                             IN [put(value) EXCEPT !.behind = @ \/ value # new]
                   [] h.kind = "memo" ->
                        LET deps == [i \in 1..Len(h.deps) |-> Field(acc.state, props, h.deps[i])]
-                           run == old.fresh \/ deps # old.deps[h.name]
+                           run == h.name \notin DOMAIN old.deps \/ deps # old.deps[h.name]
                            value == IF run THEN Apply(h.name, acc.state, props)
                                     ELSE old.state[h.name]
                        IN [put(value) EXCEPT
@@ -389,7 +389,7 @@ RenderLoop(cfg, prev, qState, passLog, n) ==
                 qState |-> qState, state |-> state, derived |-> derived, log |-> <<>>]
            ELSE LET nextQ == FoldSeq(LAMBDA s, u : Queue!ApplyUpdateWith(s, u, cfg.world),
                                      qState, rendered.rerender)
-                    nextPrev == [prev EXCEPT !.fresh = FALSE, !.state = derived.state,
+                    nextPrev == [prev EXCEPT !.state = derived.state,
                                              !.deps = derived.deps]
                     nextLog == IF ~Trace THEN <<>>
                                ELSE passLog \o PassLog(cfg.el, derived.run, doubleMemos)
@@ -533,7 +533,6 @@ Component(acc, path, element, forced, lanes, stop) ==
                finalRendered == res.rendered
                finalState == res.state
                finalDerived == res.derived
-               finalChanged == changed \/ (~mount /\ \E h \in DOMAIN res.qState : res.qState[h] # old.state[h])
                ctx == makeCtx(finalState)
                \* componentDidCatch runs once, in the commit that shows the fallback.
                catch == IF catching /\ "componentDidCatch" \in methods
@@ -601,7 +600,7 @@ Component(acc, path, element, forced, lanes, stop) ==
                                           \o catch \o callbacks,
                                    !.events = out.events,
                                    !.eventFn = IF "eventFn" \in DOMAIN out THEN <<out.eventFn>> ELSE <<>>,
-                                   !.alt = IF finalChanged THEN TRUE ELSE @,
+                                   !.alt = IF changed THEN TRUE ELSE @,
                                    !.kids = ChildPaths(below, path, out.children, 1)]
                    IN [below EXCEPT !.nodes = Put(@, path, done),
                                     !.parent = acc.parent, !.root = acc.root, !.same = acc.same]
