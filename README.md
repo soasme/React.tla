@@ -36,32 +36,14 @@ same by hand.
 
 ## Install
 
-You need [Manyan](https://github.com/soasme/manyan/releases) 0.38+ and `git`.
-Manyan has a TLA+ package manager,
-[tlasm](https://github.com/soasme/manyan/blob/main/docs/tlasm.md). Run this in
+You need [Manyan](https://github.com/soasme/manyan/releases) 0.38+ and `git`. Run this in
 your project's directory:
 
 ```sh
 manyan -add https://github.com/soasme/React.tla
 ```
 
-This writes the dependency to `tlasm.json`:
-
-```json
-{
-  "tlasm": 1,
-  "dependencies": {
-    "React": {
-      "git": "https://github.com/soasme/React.tla",
-      "version": "^0.5.0"
-    }
-  }
-}
-```
-
-It locks the release in `tlasm.lock` and puts the modules in `tlasm_modules/`,
-where Manyan finds them. Commit the two JSON files, and run `manyan -sync` after
-a clone. For TLC, add `-DTLA-Library=tlasm_modules` to the `java` command.
+For TLC, add `-DTLA-Library=tlasm_modules` to the `java` command.
 
 ## Quick start
 
