@@ -123,6 +123,27 @@ Owned(element, owner) ==
             THEN [below EXCEPT !.props = [ref |-> @.ref] @@ owner]
             ELSE below
 
+\* An element that a prop holds is the object the render of its owner made: it
+\* is told from an equal one that another component writes by the path of the
+\* component that made it. One that a component got from its own props keeps its
+\* owner, as it does through two wrappers.
+RECURSIVE Made(_, _)
+RECURSIVE Stamp(_, _, _)
+Made(path, element) ==
+    LET all(es) == [i \in DOMAIN es |-> Made(path, es[i])]
+        props == element.props
+    IN [element EXCEPT !.children = all(@), !.fallback = all(@),
+                       !.props = Stamp(path, props, {f \in DOMAIN props : IsElement(props[f])})]
+
+\* props with the elements of these fields told by their owner.
+Stamp(path, props, fields) ==
+    IF fields = {} THEN props
+    ELSE LET f == CHOOSE x \in fields : TRUE
+             v == props[f]
+         IN Stamp(path, [props EXCEPT ![f] = IF v.owner # Unowned THEN v
+                                             ELSE [Made(path, v) EXCEPT !.owner = path]],
+                  fields \ {f})
+
 \* The effects of a render: go marks those that commit has to run.
 Effects(old, effects, ctx) ==
     [n \in 1..Len(effects) |->
@@ -267,8 +288,8 @@ Identified(acc, path, element, new) ==
                 [f \in names |-> bit(f)]
                 @@ RestrictRecord(@, DOMAIN @ \ {"$fresh"})]
 
-\* A value has no identity in TLA+, so what a prop holds is told by its text.
-Texts(props) == {ToString(props[f]) : f \in DOMAIN props}
+\* The elements that props hold.
+Elements(props) == {props[f] : f \in {g \in DOMAIN props : IsElement(props[g])}}
 
 (* The elements of a node's children, rendered in order. With stop, as    *)
 (* React 19 does under Suspense, siblings after a suspended one wait.      *)
@@ -281,7 +302,7 @@ Children(acc, path, elements, forced, lanes, sign, stop) ==
                \* React 19 does not render the siblings of one that threw.
                \/ (ReactMajor >= 19 /\ a.err) THEN a
             ELSE LET at == ChildPath(path, elements[i], sign * i)
-                     new == forced /\ ToString(elements[i]) \notin a.same
+                     new == forced /\ elements[i] \notin a.same
                  IN Walk(a, at, Identified(a, at, elements[i], new), new, lanes, stop)
     IN IF /\ ~UniqueKeys(elements)
           /\ Assert(FALSE, "Two siblings have the same key: React does not support that, and it is not modelled. Give each child its own key")
@@ -383,7 +404,7 @@ Component(acc, path, element, forced, lanes, stop) ==
         rootSelf == IF acc.root = NoInstance THEN self ELSE acc.root
         \* The props that are the objects it had: all of them if its element is
         \* the same, else those its owner passed on from props that were.
-        same == IF forced THEN Texts(element.props) \cap acc.same ELSE Texts(element.props)
+        same == IF forced THEN Elements(element.props) \cap acc.same ELSE Elements(element.props)
         ctx == IF hasCtx
                THEN [self |-> self, parent |-> acc.parent, root |-> rootSelf,
                      props |-> element.props, state |-> state, context |-> ctxVal]
@@ -423,7 +444,7 @@ Component(acc, path, element, forced, lanes, stop) ==
             ELSE rendered.effects
         owner == [owner |-> element.type, key |-> element.key, ctx |-> ctx]
         out == [rendered EXCEPT !.children =
-                    [i \in DOMAIN @ |-> Owned(@[i], owner)]]
+                    [i \in DOMAIN @ |-> Made(path, Owned(@[i], owner))]]
         \* By hook and lane: TLC cannot compare the args of the two updates.
         due == \E n \in DOMAIN P.queue :
                            P.queue[n].hook = "$deferred" /\ P.queue[n].lane = "transition"

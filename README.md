@@ -774,7 +774,10 @@ An element that a component gets as a prop and renders (`props.kid`) is the
 object its owner made. When only that component renders, the element is the
 same: the component below it does not render, and a `FreshProps` of it does not
 change. When the owner renders, it is new, as it is through two wrappers that
-pass it on. The model finds the element by its value, among the props of the
+pass it on. An element the component writes itself is new, also when it equals
+one of its props: the model tells them by `owner`, the path of the component
+whose render made an element that a prop holds, so `PropsOf(p).kid` is not
+`=` to an element you write again. It finds the element among the props of the
 component that renders it, and not inside another value such as a list
 ([a test](tests/models/PassedElements.tla)).
 

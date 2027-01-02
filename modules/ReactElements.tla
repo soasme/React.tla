@@ -20,11 +20,20 @@ RestrictRecord(f, keys) ==
 NoKey == ""
 NoProps == [none |-> TRUE]
 
+\* owner: the component whose render made the element, when a prop holds it.
+Unowned == <<>>
+
 KeyedElement(type, key, props) ==
     [type |-> type, key |-> key, props |-> props, memo |-> FALSE,
-     fallback |-> <<>>, children |-> <<>>]
+     fallback |-> <<>>, children |-> <<>>, owner |-> Unowned]
 
 Element(type, props) == KeyedElement(type, NoKey, props)
+
+\* Any value can be a prop, and DOMAIN fails on a number: so look at the text
+\* first, which starts with [ for a record.
+IsElement(value) ==
+    /\ SubSeq(ToString(value), 1, 1) = "["
+    /\ {"type", "key", "props", "owner"} \subseteq DOMAIN value
 
 \* The element of a component wrapped in React.memo.
 Memo(element) == [element EXCEPT !.memo = TRUE]
