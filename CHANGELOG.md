@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- When a descendant renders or processes work, clear the pending-lanes flag on
+  its cloned ancestors and their idle direct children, so a later same-value
+  `setState` does not render as in React 18.3.1 and 19.3.1.
 - Conformance: a scenario can start with an `early` step, taken right after the
   first commit, before React flushes its passive effects. Two scenarios check
   that StrictMode's replay comes before such a step in React 18 when the tree
