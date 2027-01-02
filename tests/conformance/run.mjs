@@ -1,6 +1,6 @@
 // Compares the models with real React: for every scenario, React version and
 // mode, the set of logs Manyan's model allows must equal the set real React
-// produces.   node run.mjs [--tlc TLA2TOOLS.jar] [--swap] [SCENARIO...]
+// produces.   [SHARD=K/N] node run.mjs [--tlc TLA2TOOLS.jar] [--swap] [SCENARIO...]
 // --swap checks the suite itself: it gives React 18 the model of 19 and the
 // other way round, and passes only if every such check finds a difference.
 import { execFile } from 'node:child_process';
@@ -18,8 +18,11 @@ const manyan = process.env.MANYAN ?? 'manyan';
 const args = process.argv.slice(2);
 const tlc = args[0] === '--tlc' ? resolve(args.splice(0, 2)[1]) : null;
 const swap = args[0] === '--swap' && !!args.shift();
+// SHARD=1/2 runs every second scenario of the list, so that CI can run it in parts.
+const [shard, shards] = (process.env.SHARD || '1/1').split('/').map(Number);
 const names = args.length ? args
-  : readdirSync(join(here, 'scenarios')).map((f) => basename(f, '.json')).sort();
+  : readdirSync(join(here, 'scenarios')).map((f) => basename(f, '.json')).sort()
+    .filter((_, i) => i % shards === shard - 1);
 
 const sh = (cmd, argv, options = {}) => new Promise((done) => {
   execFile(cmd, argv, { maxBuffer: 1 << 26, timeout: 600_000, ...options },
