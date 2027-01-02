@@ -2,6 +2,25 @@
 
 ## Unreleased
 
+## 0.5.0
+
+What you can check now that 0.4.0 could not:
+
+- Time and order: timers and `Elapse`, microtasks, tasks with outcomes, shared
+  promises, tasks that keep their order or wait for React to be quiet, and
+  `BroadcastChannel` messages.
+- Reading state: a render can read a ref, and invariants can read refs, events
+  and listeners. `Apply` can read the live world and refs, and `getSnapshot`
+  can read refs.
+- Identity: an element that a prop holds, props that are new in every render,
+  and keys, which are checked for duplicates.
+- Suspense and server rendering: named promises, Suspense in server rendering,
+  selective hydration and streaming in any order.
+- Events: DOM events in order, listeners on a node, pointer and focus
+  transitions, class `setState` callbacks and `contextType`, and `findDOMNode`.
+- The benchmark: eight buggy components and their fixes to measure the
+  `react-tla` skill, in `tests/skill-eval`.
+
 - A component that writes an element equal to one of its props renders it again
   when only that component renders, as in React: an element that a prop holds
   says which component made it. `PropsOf(p)` shows that `owner`, so an
