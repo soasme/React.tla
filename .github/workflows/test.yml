@@ -23,7 +23,7 @@ jobs:
       fail-fast: false
       # Each part is its own job, to stay well inside the timeout.
       matrix:
-        part: [conformance 1/2, conformance 2/2, models 1/2, models 2/2]
+        part: [conformance 1/3, conformance 2/3, conformance 3/3, models 1/3, models 2/3, models 3/3]
         manyan: ${{ fromJSON((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '["0.38.0", "latest"]' || '["0.38.0"]') }}
     steps:
       - uses: actions/checkout@v7
@@ -78,13 +78,13 @@ jobs:
           PART: ${{ matrix.part }}
         run: SHARD=${PART#conformance } node tests/conformance/run.mjs --tlc "$TLC_JAR"
       - name: The suite tells React 18 from 19
-        if: matrix.part == 'conformance 1/2'
+        if: matrix.part == 'conformance 1/3'
         run: node tests/conformance/run.mjs --swap batching suspense-mount
       - name: Install with tlasm and run the README's examples
-        if: matrix.part == 'conformance 1/2'
+        if: matrix.part == 'conformance 1/3'
         run: node tests/readme.mjs
       - name: Install the released tag from GitHub
-        if: matrix.part == 'conformance 1/2' && (github.ref_type == 'tag' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
+        if: matrix.part == 'conformance 1/3' && (github.ref_type == 'tag' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
