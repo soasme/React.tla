@@ -1,0 +1,95 @@
+{
+ "about": "The root unmounts after a sequence of handler events, not between two of them: the model lets no unmount split the sequence, and the cleanups of the instances run once the last event has been handled.",
+ "root": "App",
+ "components": {
+  "App": {
+   "state": {
+    "o": 1
+   },
+   "events": [
+    [
+     "hide",
+     [
+      [
+       "set",
+       "o",
+       0
+      ]
+     ]
+    ]
+   ],
+   "children": [
+    {
+     "type": "Zone",
+     "if": [
+      "o",
+      1
+     ]
+    }
+   ]
+  },
+  "Zone": {
+   "state": {
+    "n": 0,
+    "m": 0
+   },
+   "effects": [
+    {
+     "id": "l",
+     "kind": "layout",
+     "deps": [
+      "n"
+     ]
+    },
+    {
+     "id": "p",
+     "kind": "passive",
+     "deps": [
+      "n"
+     ]
+    }
+   ],
+   "events": [
+    [
+     "enter",
+     [
+      [
+       "add",
+       "n",
+       1
+      ]
+     ]
+    ],
+    [
+     "leave",
+     [
+      [
+       "snap",
+       "m",
+       "n"
+      ]
+     ]
+    ]
+   ]
+  }
+ },
+ "steps": [
+  {
+   "events": [
+    [
+     "Zone",
+     "",
+     "enter"
+    ],
+    [
+     "Zone",
+     "",
+     "leave"
+    ]
+   ]
+  },
+  {
+   "unmount": true
+  }
+ ]
+}

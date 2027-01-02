@@ -518,9 +518,11 @@ Enter(w) ==
 A step is delivered once React has no synchronous work left, so the handler of
 the second event sees the state that the render after the first committed, and
 its passive effects have run. Until the last step is delivered no other task,
-handler event, `Env` step or time comes in; React's own work and microtasks
-still run. A step is dropped when `to` is gone or does not offer the event at
-that time. Each event is a discrete one, as `Dispatch` makes it. A continuous
+handler event, `Env` step, `Unmount` or time comes in; React's own work and
+microtasks still run. Were the root to unmount between two steps, the next event
+would find no handler, as in React 18.3.1 and 19.3.1 under jsdom: the model
+leaves that out, so unmount before the sequence or after it. A step is dropped
+when `to` is gone or does not offer the event at that time. Each event is a discrete one, as `Dispatch` makes it. A continuous
 event, such as `dragenter`, is not modelled: React renders its updates with the
 default priority, and the next event can come before that render.
 The handlers of a model are always on offer, so one that only makes sense after

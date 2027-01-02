@@ -12,6 +12,9 @@
 (* dropped, as the zone is gone. The handlers are always on screen, so one *)
 (* does something only while `armed`: the browser sends an event only when *)
 (* there is one to send.                                                   *)
+(*                                                                         *)
+(* DomEventsUnmount.cfg also lets the root unmount: that does not come     *)
+(* between enter and leave either.                                         *)
 (***************************************************************************)
 EXTENDS React
 
@@ -19,7 +22,7 @@ App == Element("App", NoProps)
 
 World == [armed |-> FALSE, app |-> NoInstance, zone |-> NoInstance, sent |-> 0,
           between |-> FALSE, tickBetween |-> FALSE, ticks |-> 0,
-          leaves |-> 0, leaveSaw |-> {}]
+          leaves |-> 0, leaveSaw |-> {}, goneBetween |-> FALSE]
 
 View(type, props, state, w) ==
     IF type = "App"
@@ -43,9 +46,13 @@ Act(type, action, ctx, w) ==
       [] action = <<"event", "leave">> ->
            Nothing([w EXCEPT !.armed = FALSE, !.between = FALSE, !.leaves = @ + 1,
                              !.leaveSaw = @ \cup {ctx.state.n}])
+      [] action = <<"cleanup", "reg">> ->
+           Nothing([w EXCEPT !.goneBetween = @ \/ w.between])
       [] action = <<"task", "late", 0>> ->
            Nothing([w EXCEPT !.tickBetween = @ \/ w.between])
       [] OTHER -> Nothing(w)
+
+Unmounting == Init /\ [][Next \/ Unmount]_vars
 
 Deliver(w) ==
     LET tick == Result([w EXCEPT !.ticks = @ + 1,
@@ -69,6 +76,9 @@ LeaveSeesEnter == world.leaveSaw \subseteq {1}
 
 \* No tick of the browser comes between enter and leave.
 NothingBetween == ~world.tickBetween
+
+\* The root does not unmount between enter and leave.
+NotUnmountedBetween == ~world.goneBetween
 
 \* Only the first leave is delivered: the zone is gone for the second.
 DroppedLeave == world.leaves <= 1
