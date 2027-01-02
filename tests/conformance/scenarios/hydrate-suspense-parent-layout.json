@@ -1,0 +1,31 @@
+{
+  "about": "A state update in a mount useLayoutEffect of the parent of a server-rendered Suspense boundary raises onRecoverableError in React 18, while React 19 hydrates the boundary first with old props and then updates it.",
+  "root": "App",
+  "stores": {"s": 0},
+  "server": {"stores": {"s": 0}},
+  "components": {
+    "App": {
+      "state": {"k": 0},
+      "effects": [
+        {"id": "m", "kind": "layout", "deps": [], "setup": [["add", "k", 1]]}
+      ],
+      "children": [
+        {
+          "key": "a",
+          "suspense": [{"type": "A", "props": [["k", "k"]]}],
+          "fallback": [{"type": "FB", "key": "1"}]
+        }
+      ]
+    },
+    "A": {
+      "effects": [
+        {"id": "l", "kind": "layout", "deps": ["k"]},
+        {"id": "p", "kind": "passive", "deps": ["k"]}
+      ]
+    },
+    "FB": {
+      "effects": []
+    }
+  },
+  "steps": []
+}

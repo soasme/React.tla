@@ -879,8 +879,7 @@ fallback, and replays StrictMode effects in another order and on content that
 Suspense shows again.
 
 Not modelled: server components, interaction-triggered hydration priority on a
-dehydrated boundary, React 19 pausing an urgent parent update to hydrate a
-dehydrated boundary with old props, stream abort/error callbacks,
+dehydrated boundary, stream abort/error callbacks,
 `<SuspenseList>`, and `<Activity>` in server rendering. Of class components,
 `forceUpdate`, `getSnapshotBeforeUpdate`, `PureComponent` and refs to an instance are not modelled. The world does not change while React renders inside a Suspense
 boundary or retries one. A store that changes and changes back within one

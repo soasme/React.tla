@@ -99,7 +99,7 @@ EmptyWalk(world, refs, cut, retry) ==
      before |-> <<>>, mismatch |-> FALSE,
      \* Selective hydration and streaming SSR.
      hydrating |-> FALSE, serverNodes |-> EmptyFn, streaming |-> FALSE,
-     hydrate |-> {}, recovered |-> {},
+     hydrate |-> {}, recovered |-> {}, hydrateFirst |-> {},
      \* Below an Activity, and below one that is hidden.
      under |-> FALSE, off |-> FALSE]
 
@@ -266,8 +266,8 @@ RECURSIVE Hide(_, _)
 Children(acc, path, elements, forced, lanes, sign, stop) ==
     LET Step(a, i) ==
             IF \/ elements[i].type = "$hole" \/ a.abort \/ (stop /\ a.susp)
-               \* React 19 does not render the siblings of one that threw.
-               \/ (ReactMajor >= 19 /\ a.err) THEN a
+               \* React 19 does not render the siblings of one that threw or paused for hydration.
+               \/ (ReactMajor >= 19 /\ (a.err \/ a.hydrateFirst # {})) THEN a
             ELSE Walk(a, ChildPath(path, elements[i], sign * i), elements[i],
                       forced, lanes, stop)
     IN IF /\ ~UniqueKeys(elements)
@@ -561,6 +561,15 @@ Boundary(acc, path, element, forced, lanes, stop) ==
        ELSE IF ~mount /\ old.showing = "dehydrated" THEN
            IF path \notin acc.hydrate /\ ~fresh THEN
                [started EXCEPT !.nodes = Put(@, path, old)]
+           ELSE IF path \notin acc.hydrate /\ old.ssr = "ready" /\ ~old.ssrTried
+                   /\ (ReactMajor >= 19 \/ "sync" \notin lanes) THEN
+               IF ReactMajor >= 19 THEN
+                   [started EXCEPT !.nodes = Put(@, path, old),
+                                   !.hydrateFirst = @ \cup {path}]
+               ELSE LET peek == Children(probe, path, element.children, TRUE, lanes, 1, FALSE)
+                    IN [started EXCEPT !.nodes = Put(@, path, old),
+                                       !.hydrateFirst = @ \cup {path},
+                                       !.log = @ \o peek.log]
            ELSE
                LET tryReady == path \in acc.hydrate /\ old.ssr = "ready"
                    hprobe == [started EXCEPT !.susp = FALSE, !.waits = EmptyFn,
@@ -593,7 +602,7 @@ Boundary(acc, path, element, forced, lanes, stop) ==
                   ELSE
                       LET recov == (old.ssr = "aborted")
                                    \/ (path \in acc.hydrate /\ old.ssr = "ready")
-                                   \/ (ReactMajor = 18 \/ old.ssr # "streaming")
+                                   \/ ReactMajor = 18
                           nextRecov == IF recov THEN {path} ELSE {}
                           cprobe == [started EXCEPT !.susp = FALSE, !.waits = EmptyFn,
                                                     !.log = <<>>, !.pre = <<>>,
@@ -686,6 +695,7 @@ Boundary(acc, path, element, forced, lanes, stop) ==
                                  !.err = @ \/ first.err \/ spare.err,
                                  !.errored = @ \/ first.errored \/ spare.errored,
                                  !.recovered = @ \cup first.recovered \cup spare.recovered,
+                                 !.hydrateFirst = @ \cup first.hydrateFirst \cup spare.hydrateFirst,
                                  !.log = @ \o first.log \o spare.log,
                                  !.pre = @ \o after]
 
