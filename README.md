@@ -736,8 +736,11 @@ render of its owner (`threshold={[0, 1]}`, `style={{}}`, an inline callback) goe
 through `FreshProps(fields, props)`: the fields it names get a value that differs
 from the one the committed instance has, so `!==` in `componentDidUpdate` or
 `shouldComponentUpdate` is true and `Memo` does not bail out, as in React. An
-owner that does not render keeps them, and only the previous and the next props
-tell apart: a value does not differ from one of two renders before
+owner that does not render keeps them. Write it on an element the owner's own
+render returns as a child: an element passed down in a prop (such as `children`)
+that the receiving component renders gets a new value at every render of that
+component, which is not what React does, and is not modelled. Only the previous
+and the next props tell apart: a value does not differ from one of two renders before
 ([a test](tests/models/PropIdentity.tla)). A constant prop is written as a
 value.
 

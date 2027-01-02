@@ -34,9 +34,11 @@ Memo(element) == [element EXCEPT !.memo = TRUE]
 (* to props. Each render of the owner that makes the element gives them a    *)
 (* value that differs from the one the committed instance has, so `=` (as   *)
 (* `!==` in JS) tells the previous props from the next, and Memo does not    *)
-(* bail out. An owner that does not render keeps them. Compare only the     *)
-(* previous and the next props: a value is not told from one two renders    *)
-(* before.                                                                   *)
+(* bail out. An owner that does not render keeps them. Use it on an element *)
+(* that the owner's render returns as a child: one passed down in a prop    *)
+(* and rendered by another component is new at each render of that          *)
+(* component, and is not modelled. Compare only the previous and the next   *)
+(* props: a value is not told from one two renders before.                  *)
 FreshProps(fields, props) == ("$fresh" :> fields) @@ props
 
 \* `false` in JSX: nothing, but it keeps its position among its siblings.
