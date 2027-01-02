@@ -118,7 +118,8 @@ LOCAL PendingLane(t, lane) ==
 LOCAL Fail(walk, lanes, base, entries) ==
     LET drop(kind) == IF status = "new" THEN <<>>
                       ELSE Committer!Drop(tree, RootPath, kind)
-        s == Committer!RunOps([base EXCEPT !.tree = EmptyTree, !.log = Log(entries)],
+        s == Committer!RunOps([base EXCEPT !.tree = EmptyTree, !.log = Log(entries),
+                                            !.refs = Committer!KeepClasses(base.refs, tree, EmptyTree)],
                               drop("layout"), "sync")
     IN /\ tree' = EmptyTree
        /\ world' = s.world
@@ -165,7 +166,8 @@ LOCAL Commit(walk, lanes, base) ==
                  \o (IF walk.pre = <<>> THEN <<>>
                      ELSE <<[run |-> "renders", log |-> walk.pre]>>)
         s == Committer!RunOps([base EXCEPT !.tree = new,
-                                           !.log = Log(walk.before \o entries)],
+                                           !.log = Log(walk.before \o entries),
+                                           !.refs = Committer!KeepClasses(base.refs, tree, new)],
                               layout, "sync")
     IN /\ tree' = Committer!Settle(s.tree)
        /\ world' = s.world
@@ -730,8 +732,9 @@ Unmount ==
     /\ ~Busy
     /\ passive = <<>>
     /\ LET layout == Committer!Drop(tree, RootPath, "layout")
-           s == Committer!RunOps(State(EmptyTree, world, tasks, log),
-                       layout, "sync")
+           s == Committer!RunOps([State(EmptyTree, world, tasks, log) EXCEPT
+                                      !.refs = Committer!KeepClasses(refs, tree, EmptyTree)],
+                                 layout, "sync")
        IN /\ tree' = EmptyTree
           /\ world' = s.world
           /\ tasks' = s.tasks

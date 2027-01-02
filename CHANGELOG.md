@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- A class component now reads its current `this.props`, `this.state`, and
+  `this.context` (or the last committed values after unmount) in its `Task`s,
+  listeners, and ref callbacks, matching React.
 - `Rerender(updates)` and `Self`: a function component can set state during
   render (derived state from props) using `Set`, `Update`, or `Reduce` on its
   own state hooks, re-running immediately up to 25 times before throwing.
