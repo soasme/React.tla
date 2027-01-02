@@ -36,7 +36,7 @@ same by hand.
 
 ## Install
 
-You need [Manyan](https://github.com/soasme/manyan/releases) 0.38.0 and `git`.
+You need [Manyan](https://github.com/soasme/manyan/releases) 0.38+ and `git`.
 Manyan has a TLA+ package manager,
 [tlasm](https://github.com/soasme/manyan/blob/main/docs/tlasm.md). Run this in
 your project's directory:
