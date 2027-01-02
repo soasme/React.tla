@@ -279,6 +279,8 @@ Act(c, result, actions, ctx, trans) ==
                   \* <<"look", label>>: record the DOM as it is now.
                   [] a[1] = "look" ->
                        [result EXCEPT !.world.seen = Append(@, <<a[2], Look(ctx)>>)]
+                  [] a[1] = "storefrom" ->
+                       [result EXCEPT !.world.stores[a[2]] = Value(ctx.props, ctx.state, a[3])]
                   \* <<"start", isPending, actions>>: startTransition of useTransition.
                   [] a[1] = "start" ->
                        LET inner == Act(c, [result EXCEPT !.updates = <<>>], a[3], ctx, FALSE)

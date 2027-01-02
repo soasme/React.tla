@@ -135,6 +135,7 @@ function act(actions, ctx, lane) {
     else if (kind === 'fromref') ctx.set[hook](ctx.refs[n] ?? 0);
     else if (kind === 'store') setStore(hook, n);
     else if (kind === 'look') seen.push([hook, dom()]);
+    else if (kind === 'storefrom') setStore(hook, value(ctx.props, ctx.state, n));
     else if (kind === 'listen') listen(hook, ctx);
     else if (kind === 'unlisten') unlisten(hook, ctx);
     else if (kind === 'emit') window.dispatchEvent(new window.Event(hook));
@@ -420,9 +421,28 @@ function classComponent(name) {
           ? (state) => ({ [field]: next(state[field]) })
           : { [field]: next })]));
       this.ctx = {
-        component: c, set, refs: {},
+        component: c, set, refs: {}, callbacks: {},
         get props() { const { __key, ...props } = self.props; return props; },
         get state() { return self.state; },
+      };
+      // Stable ref callbacks (methods on the class instance) read live this.
+      for (const [id, callback] of Object.entries(c.callbacks ?? {})) {
+        if (callback.deps) this.ctx.callbacks[id] = this.makeCallback(id, callback);
+      }
+    }
+
+    makeCallback(id, callback) {
+      const deps = callback.deps?.map((n) => value(this.ctx.props, this.state, n)) ?? [];
+      const entry = (e) => ({ e, c: name, k: this.props.__key, id, d: deps });
+      const detach = () => {
+        note(entry('R-'));
+        act(callback.detach ?? [], this.ctx);
+      };
+      return (element) => {
+        if (!element) return detach();
+        note(entry('R+'));
+        act(callback.attach ?? [], this.ctx);
+        return callback.returns && !React.version.startsWith('18.') ? detach : undefined;
       };
     }
 
@@ -434,6 +454,9 @@ function classComponent(name) {
     render() {
       note({ e: 'render', c: name, k: this.props.__key });
       tearAfter(name, this.props.__key);
+      for (const [id, callback] of Object.entries(c.callbacks ?? {})) {
+        if (!callback.deps) this.ctx.callbacks[id] = this.makeCallback(id, callback);
+      }
       const list = c.by && this.state[c.by] === 1 ? c.alt : c.children ?? [];
       return body(name, this.props.__key, this.state, c.events ?? [], this.ctx,
         list.map((d, i) => toElement(d, this.ctx, i)), this.element);

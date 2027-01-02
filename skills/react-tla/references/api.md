@@ -24,8 +24,9 @@ One `Render`, `InitState` and `Do` serve every component, so branch on `type`.
 
 `action` is `<<"setup", id>>`, `<<"cleanup", id>>`, `<<"event", name>>`,
 `<<"task", name, arg>>`, `<<"setStateCallback", id>>` (or `<<"flushed", then>>`). `ctx` has `self`, `parent`, `root`, `props` and `state`, those of the
-render that made the closure. `world`, read through the last argument, is
-always current.
+render that made the closure (for a class component, its current `this.props`,
+`this.state` and `this.context`, or the last committed ones after unmount).
+`world`, read through the last argument, is always current.
 
 ## From React to the model
 
