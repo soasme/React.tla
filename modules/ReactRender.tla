@@ -834,11 +834,12 @@ Boundary(acc, path, element, forced, lanes, stop) ==
                                    !.log = acc.log \o @, !.pre = acc.pre \o @]
               ELSE IF "transition" \in lanes /\ ~mount /\ old.showing = "content"
                       /\ old.content # <<>> THEN
-                  \* A transition never hides what is on screen: it waits.
+                  \* A transition never hides what is on screen: it waits. React 19
+                  \* still renders the siblings after the component that suspended.
                   LET spare == Children([probe EXCEPT !.nodes = EmptyFn], path,
                                         element.fallback, TRUE, lanes, -1, FALSE)
                   IN [started EXCEPT !.abort = TRUE, !.waits = first.waits,
-                                     !.log = acc.log \o first.log \o spare.log,
+                                     !.log = acc.log \o all.log \o spare.log,
                                      !.errored = @ \/ first.errored]
               ELSE
                   LET kept == IF mount THEN <<>> ELSE old.content

@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- A transition that suspends a component in a Suspense boundary on screen now
+  renders the siblings after it in React 19, as React does
+  ([#212](https://github.com/soasme/React.tla/issues/212)).
 - A class component now reads its current `this.props`, `this.state`, and
   `this.context` (or the last committed values after unmount) in its `Task`s,
   listeners, and ref callbacks, matching React.

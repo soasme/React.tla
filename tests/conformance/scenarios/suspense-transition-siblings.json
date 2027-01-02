@@ -1,0 +1,114 @@
+{
+ "name": "suspense-transition-siblings",
+ "about": "A transition that suspends keeps the old content; React 19 still renders the siblings after the component that suspended.",
+ "root": "App",
+ "components": {
+  "App": {
+   "state": {
+    "v": 0
+   },
+   "events": [
+    [
+     "next",
+     [
+      [
+       "transition",
+       [
+        [
+         "set",
+         "v",
+         1
+        ]
+       ]
+      ],
+      [
+       "task",
+       "data"
+      ]
+     ]
+    ]
+   ],
+   "children": [
+    {
+     "suspense": [
+      {
+       "type": "Data",
+       "props": [
+        [
+         "v",
+         "v"
+        ]
+       ]
+      },
+      {
+       "type": "Side"
+      }
+     ],
+     "fallback": [
+      {
+       "type": "Spinner"
+      }
+     ]
+    }
+   ]
+  },
+  "Side": {
+   "effects": [
+    {
+     "id": "l",
+     "kind": "layout",
+     "deps": []
+    },
+    {
+     "id": "p",
+     "kind": "passive",
+     "deps": []
+    }
+   ]
+  },
+  "Spinner": {
+   "effects": [
+    {
+     "id": "l",
+     "kind": "layout",
+     "deps": []
+    },
+    {
+     "id": "p",
+     "kind": "passive",
+     "deps": []
+    }
+   ]
+  },
+  "Data": {
+   "suspends": {
+    "resource": "data",
+    "when": [
+     "v",
+     1
+    ]
+   },
+   "effects": [
+    {
+     "id": "l",
+     "kind": "layout",
+     "deps": []
+    },
+    {
+     "id": "p",
+     "kind": "passive",
+     "deps": []
+    }
+   ]
+  }
+ },
+ "steps": [
+  {
+   "event": [
+    "App",
+    "",
+    "next"
+   ]
+  }
+ ]
+}
