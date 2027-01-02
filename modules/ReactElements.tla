@@ -452,6 +452,18 @@ InOrder(task) == [fifo |-> TRUE] @@ task
 PostMessage(channel, to, message) == [to |-> to] @@ Task(channel, message)
 IsMessage(task) == "to" \in DOMAIN task
 
+(* The browser dispatches DOM events one after the other, each in a task   *)
+(* of its own, with nothing else of the browser in between: no other task,  *)
+(* event, Env step or time. DomEvents(steps) is among the tasks of an Env   *)
+(* result, and each step is DomEvent(to, event), the handler `event` of the *)
+(* instance `to`, a discrete event as Dispatch. A step is delivered once    *)
+(* React has no synchronous work left, after the render of the one before,  *)
+(* and is dropped if `to` is gone or does not offer the event then.         *)
+(* Microtasks and React's own work still run in between.                    *)
+DomEvent(to, event) == [to |-> to, event |-> event]
+DomEvents(steps) == [events |-> steps] @@ Task("$events", 0)
+IsDomEvents(task) == "events" \in DOMAIN task
+
 (* A task that can finish with any outcome in `outcomes` (a non-empty set), *)
 (* such as {"ok", "error"}. Do gets <<"task", name, arg, outcome>>.         *)
 WithOutcomes(task, outcomes) == [outcomes |-> outcomes] @@ task

@@ -1,0 +1,125 @@
+{
+ "about": "A sequence of handler events, each in a task of its own with nothing else in between: the handler of the second sees what the render of the first committed, and one whose component is gone is dropped.",
+ "root": "App",
+ "components": {
+  "App": {
+   "state": {
+    "o": 1
+   },
+   "events": [
+    [
+     "hide",
+     [
+      [
+       "set",
+       "o",
+       0
+      ]
+     ]
+    ]
+   ],
+   "children": [
+    {
+     "type": "Zone",
+     "if": [
+      "o",
+      1
+     ]
+    }
+   ]
+  },
+  "Zone": {
+   "state": {
+    "n": 0,
+    "m": 0
+   },
+   "effects": [
+    {
+     "id": "l",
+     "kind": "layout",
+     "deps": [
+      "n"
+     ]
+    },
+    {
+     "id": "p",
+     "kind": "passive",
+     "deps": [
+      "n"
+     ]
+    }
+   ],
+   "events": [
+    [
+     "enter",
+     [
+      [
+       "add",
+       "n",
+       1
+      ]
+     ]
+    ],
+    [
+     "leave",
+     [
+      [
+       "snap",
+       "m",
+       "n"
+      ]
+     ]
+    ]
+   ]
+  }
+ },
+ "steps": [
+  {
+   "events": [
+    [
+     "Zone",
+     "",
+     "enter"
+    ],
+    [
+     "Zone",
+     "",
+     "leave"
+    ]
+   ]
+  },
+  {
+   "events": [
+    [
+     "Zone",
+     "",
+     "enter"
+    ],
+    [
+     "Zone",
+     "",
+     "enter"
+    ],
+    [
+     "Zone",
+     "",
+     "leave"
+    ]
+   ]
+  },
+  {
+   "events": [
+    [
+     "App",
+     "",
+     "hide"
+    ],
+    [
+     "Zone",
+     "",
+     "leave"
+    ]
+   ]
+  }
+ ]
+}

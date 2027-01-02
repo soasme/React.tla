@@ -382,6 +382,14 @@ Perform(a) ==
        /\ \E n \in DOMAIN tasks : FinishTask(n)
     \/ /\ Has(a, "unmount")
        /\ Unmount
+    \* events: <<component, key, event>> handlers, dispatched in this order.
+    \/ /\ Has(a, "events")
+       /\ \A i \in DOMAIN a.events : \E p \in Instances(a.events[i][1]) : tree[p].key = a.events[i][2]
+       /\ LET target(e) == CHOOSE p \in Instances(e[1]) : tree[p].key = e[2]
+              steps == [i \in DOMAIN a.events |->
+                           DomEvent([path |-> target(a.events[i]), gen |-> tree[target(a.events[i])].gen],
+                                    a.events[i][3])]
+          IN Happen(Result(world, <<>>, <<DomEvents(steps)>>))
     \* world: an Env result that does these actions.
     \/ /\ Has(a, "world")
        /\ LET done == Act("$world", Nothing(world), a.world,
@@ -401,6 +409,7 @@ Torn(a) ==
 (* step = <<the step being taken, its actions taken so far>>. screens has    *)
 (* what was shown as each step started.                                      *)
 NoTimers == \A n \in DOMAIN tasks : ~IsTimer(tasks[n])
+NoSequence == \A n \in DOMAIN tasks : ~IsDomEvents(tasks[n])
 
 (* Every timer runs out before the next step, as the harness waits for them. *)
 Timing ==
@@ -409,7 +418,7 @@ Timing ==
     /\ UNCHANGED <<step, screens>>
 
 Script ==
-    /\ step[2] = 0 => Quiescent /\ NoTimers /\ step[1] < Len(S.steps)
+    /\ step[2] = 0 => Quiescent /\ NoTimers /\ NoSequence /\ step[1] < Len(S.steps)
     /\ LET i == IF step[2] = 0 THEN step[1] + 1 ELSE step[1]
            n == step[2] + 1
        IN /\ Perform(Actions(S.steps[i])[n])
@@ -430,7 +439,13 @@ Startup ==
     /\ \E n \in DOMAIN tasks : tasks[n].type = "$world" /\ FinishTask(n)
     /\ UNCHANGED <<step, screens>>
 
+\* The events of a step come one after the other before the next step.
+Sequence ==
+    /\ \E n \in DOMAIN tasks : IsDomEvents(tasks[n]) /\ FinishTask(n)
+    /\ UNCHANGED <<step, screens>>
+
 ScnNext == \/ Startup
+           \/ Sequence
            \/ /\ step[2] = 0 /\ Internal /\ UNCHANGED <<step, screens>>
               \* The transition renders only as the script says.
               /\ ~(Tearing /\ world.stores[S.steps[step[1]].tear.store[1]]
@@ -441,6 +456,6 @@ ScnNext == \/ Startup
            \/ ~Starting /\ Script
 
 Report ==
-    Quiescent /\ NoTimers /\ step = <<Len(S.steps), 0>> => PrintT(<<"LOG",
+    Quiescent /\ NoTimers /\ NoSequence /\ step = <<Len(S.steps), 0>> => PrintT(<<"LOG",
         ToJson(Append(log, [e |-> "ui", screens |-> Append(screens, Shown)]))>>)
 =============================================================================
