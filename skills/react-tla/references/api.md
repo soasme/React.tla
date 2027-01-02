@@ -12,7 +12,7 @@ them for anything this page only names.
 | constant | what to give it |
 |---|---|
 | `ReactMajor`, `StrictMode`, `Trace` | `18` or `19`, `TRUE`/`FALSE`, `TRUE` to record `log` |
-| `RootElement` | `Element(type, props)`, `Hydrate(serverWorld, element)` or `StreamHydrate(serverWorld, streamWorld, element)`; `WithTasks(tasks, ..)`, `WithClock(max, ..)` or `EventsWhenQuiescent(..)` around it in any order |
+| `RootElement` | `Element(type, props)`, `Hydrate(serverWorld, element)` or `StreamHydrate(serverWorld, streamWorld, element)`; `WithTasks(tasks, ..)`, `WithClock(max, ..)`, `EventsAfterPassive(..)` or `EventsWhenQuiescent(..)` around it in any order |
 | `InitialWorld` | everything outside React |
 | `Render(type, props, state, world)` | `Output(children, effects, events)`, `WithEvents(output, fn)`, `WithContinuousEvents(output, events)`, `Suspend`, `SuspendOn(name, arg)`, `Throw` or `Rerender(updates)` |
 | `InitState(type, props)` | a record, a field for each state hook |
@@ -36,8 +36,8 @@ always current.
 | `useEffect`, `useLayoutEffect` | `PassiveEffect(id, deps)`, `LayoutEffect(id, deps)`, `EveryRender(effect)` |
 | `useInsertionEffect` | `InsertionEffect(id, deps)`, among the effects; its `Do` can only `SetRef` |
 | `useEffectEvent`, React 19.2 | `UseEffectEvent` among the effects; its body, where `Do` calls it, reads `EffectEventCtx(ctx).props` and `.state` |
-| a discrete event handler (`click`, `submit`, `keydown`) | a name in `events`, or `WithEvents(output, fn)` when offered by the current `world`; `<<"event", name>>`. Waits for pending passive effects to flush first, except after a default or transition commit on `ReactMajor = 19` |
-| a continuous event handler (`mousemove`, `pointermove`, `scroll`) | `WithContinuousEvents(output, events)`; `<<"event", name>>`. Runs in the `"default"` lane and may fire between a non-sync commit and its passive effects unless `EventsWhenQuiescent` is set |
+| a discrete event handler (`click`, `submit`, `keydown`) | a name in `events`, or `WithEvents(output, fn)` when offered by the current `world`; `<<"event", name>>`. May fire between a non-sync commit and its passive effects unless `RootElement` is wrapped in `EventsAfterPassive` |
+| a continuous event handler (`mousemove`, `pointermove`, `scroll`) | `WithContinuousEvents(output, events)`; `<<"event", name>>`. Runs in the `"default"` lane and may fire between a non-sync commit and its passive effects even under `EventsAfterPassive` |
 | `flushSync(fn)`, in a handler or a task | `FlushSync(result of fn, then)`; the rest of the handler runs on `<<"flushed", then>>` |
 | `await`, `.then` | `Task(name, arg)`; the rest runs on `<<"task", name, arg>>` |
 | `setTimeout`, `setInterval` | `Timer(name, arg, delay)`, run in the order due; `Late(timer, n)` for a background tab. The rest runs on `<<"task", name, arg>>` |

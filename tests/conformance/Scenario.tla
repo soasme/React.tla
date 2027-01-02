@@ -465,8 +465,9 @@ Timing ==
     /\ Elapse \/ \E n \in DOMAIN tasks : IsTimer(tasks[n]) /\ FinishTask(n)
     /\ UNCHANGED <<step, screens, after>>
 
-\* afterCommit runs in a microtask queued by the step's layout effect.
-AfterAction == S.steps[step[1]].afterCommit
+\* afterCommit (per step) and afterMount (on mount) run in a microtask
+\* queued by the commit's layout effect.
+AfterAction == IF step[1] = 0 THEN S.afterMount ELSE S.steps[step[1]].afterCommit
 AfterNoMicrotasks ==
     \A n \in DOMAIN tasks : ~IsMicrotask(tasks[n]) /\ ~IsAwait(tasks[n])
 AfterNoSync ==
@@ -476,12 +477,10 @@ AfterCanPreempt ==
     /\ step[2] = 0
     /\ status = "mounted"
     /\ passive # <<>>
+    /\ ~flushNow
     /\ resume = <<>>
     /\ AfterNoMicrotasks
     /\ AfterNoSync
-    /\ IF Has(AfterAction, "continuous")
-       THEN passiveLane # "sync"
-       ELSE ReactMajor = 19 /\ passiveLane \in {"default", "transition"}
 
 AfterStep ==
     /\ after
@@ -501,7 +500,7 @@ Script ==
           /\ after' = (step'[2] = 0 /\ Has(S.steps[i], "afterCommit"))
     /\ screens' = IF step[2] = 0 THEN Append(screens, Shown) ELSE screens
 
-ScnInit == Init /\ step = <<0, 0>> /\ screens = <<>> /\ after = FALSE
+ScnInit == Init /\ step = <<0, 0>> /\ screens = <<>> /\ after = Has(S, "afterMount")
 \* A step with `tear` is its event, then the render the store changes under.
 Tearing == step[1] > 0 /\ step[2] = 0 /\ Has(S.steps[step[1]], "tear")
 

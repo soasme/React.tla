@@ -1,42 +1,41 @@
 ------------------------- MODULE PassiveBeforeEvent -------------------------
 (***************************************************************************)
-(* Passive effects flush before discrete events are dispatched (#83),      *)
-(* except after a default or transition commit on React 19. Continuous     *)
-(* events may arrive between a non-sync commit and its passive flush, and  *)
-(* no event may arrive between a sync commit and its passive flush.        *)
-(*                                                                         *)
-(* Mode = "mount":      click, submit and Discrete(Env) wait for passive   *)
-(*                      effects after mount.                               *)
-(* Mode = "default":    discrete click after a default commit waits on     *)
-(*                      React 18 and can run before passive on React 19.   *)
-(* Mode = "transition": discrete click after a transition commit waits on  *)
-(*                      React 18 and can run before passive on React 19.   *)
-(* Mode = "continuous": continuous move can run between a mount/default    *)
-(*                      commit and its passive effects.                    *)
-(* Mode = "sync":       neither click nor move runs between a sync commit  *)
-(*                      and its passive effects.                           *)
+(* EventsAfterPassive(element) holds discrete events (Dispatch, SubmitForm,*)
+(* and Discrete in Env) until pending passive effects flush (#83), while   *)
+(* still allowing continuous events (WithContinuousEvents) and plain Env   *)
+(* steps in the gap. By default (without EventsAfterPassive), discrete and *)
+(* continuous events may run between a non-sync commit and its passive     *)
+(* effects, as in React 18 and 19. No event runs between a sync commit and *)
+(* its passive effects.                                                    *)
 (***************************************************************************)
 EXTENDS React
 
 CONSTANT Mode
 
-App == Element("App", NoProps)
+Inner ==
+    IF Mode \in {"afterPassive", "afterPassive18"}
+    THEN WithClock(1, EventsAfterPassive(WithTasks(<<Task("boot", 0)>>, Element("App", NoProps))))
+    ELSE IF Mode = "continuous"
+    THEN EventsAfterPassive(Element("App", NoProps))
+    ELSE Element("App", NoProps)
+
+App == Inner
 
 \* committed is bumped by LayoutEffect; applied is bumped by PassiveEffect.
 \* While committed # applied, passive effects for the latest commit are pending.
 World == [committed |-> -1, applied |-> -1, sawGap |-> FALSE, sawSyncGap |-> FALSE,
           sawDiscrete |-> FALSE, sawSubmit |-> FALSE, sawMove |-> FALSE,
-          submits |-> 0, ext |-> FALSE, moved |-> FALSE, triggered |-> FALSE]
+          submits |-> 0, ext |-> FALSE, moved |-> FALSE, triggered |-> FALSE,
+          booted |-> FALSE]
 
-Children == IF Mode = "mount" THEN <<Form("f", <<>>)>> ELSE <<>>
+Children == IF Mode = "afterPassive" THEN <<Form("f", <<>>)>> ELSE <<>>
 
 Effects(state) ==
     <<LayoutEffect("l", <<state.n>>), PassiveEffect("p", <<state.n>>)>>
 
 Events(state) ==
-    CASE Mode = "mount" -> {"click"}
-      [] Mode = "default" -> IF state.n = 0 THEN {} ELSE {"click"}
-      [] Mode = "transition" -> IF state.n = 0 THEN {"go"} ELSE {"click"}
+    CASE Mode \in {"afterPassive", "afterPassive18"} -> {"click"}
+      [] Mode = "default" -> {"click"}
       [] Mode = "continuous" -> {}
       [] Mode = "sync" -> IF state.n = 0 THEN {"go"} ELSE {"click"}
 
@@ -53,19 +52,19 @@ CheckGap(w) ==
               !.sawSyncGap = @ \/ (Mode = "sync" /\ w.committed = 1 /\ w.applied # 1)]
 
 Act(type, action, ctx, w) ==
-    CASE action = <<"setup", "l">> ->
+    CASE type = "$world" /\ action = <<"task", "boot", 0>> ->
+           Nothing([w EXCEPT !.booted = TRUE])
+      [] action = <<"setup", "l">> ->
            Nothing([w EXCEPT !.committed = ctx.state.n])
       [] action = <<"setup", "p">> ->
            LET w1 == [w EXCEPT !.applied = ctx.state.n]
-           IN IF Mode = "default" /\ ctx.state.n = 0 /\ ~w.triggered
+           IN IF Mode \in {"afterPassive", "afterPassive18"} /\ ctx.state.n = 0 /\ ~w.triggered
               THEN Result([w1 EXCEPT !.triggered = TRUE], <<>>, <<Task("bump", 0)>>)
               ELSE Nothing(w1)
       [] action = <<"task", "bump", 0>> ->
            Result(w, <<Set(ctx.self, "n", 1)>>, <<>>)
       [] action = <<"event", "go">> ->
-           IF Mode = "transition"
-           THEN Result(w, <<Transition(Set(ctx.self, "n", 1))>>, <<>>)
-           ELSE Result(w, <<Set(ctx.self, "n", 1)>>, <<>>)
+           Result(w, <<Set(ctx.self, "n", 1)>>, <<>>)
       [] action = <<"event", "click">> ->
            Nothing([CheckGap(w) EXCEPT !.sawDiscrete = TRUE])
       [] action = <<"submit", "f">> ->
@@ -75,11 +74,12 @@ Act(type, action, ctx, w) ==
       [] OTHER -> Nothing(w)
 
 Changes(w) ==
-    IF Mode = "mount" /\ ~w.ext
+    IF Mode \in {"afterPassive", "afterPassive18"} /\ ~w.ext
     THEN {Discrete(Nothing([CheckGap(w) EXCEPT !.ext = TRUE]))}
     ELSE {}
 
 Small == world.submits <= 1
 NoGap == ~world.sawGap
 NoSyncGap == ~world.sawSyncGap
+BootTaskStillRuns == (Quiescent /\ tasks = <<>>) => world.booted
 =============================================================================

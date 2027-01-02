@@ -552,6 +552,39 @@ async function run(choices) {
     }
   };
   let root, onChunk = null, streamAbort = null, readyState = 'complete';
+  // Takes one action; false if the screen or the tasks do not allow it.
+  const perform = ({ event, continuous, submit, task, unmount, world: actions }) => {
+    if (actions) {
+      act(actions, world);
+    } else if (submit) {
+      const [c, k, name] = submit;
+      const form = find(container, `x-c[data-c="${c}"][data-k="${k}"]`).filter(visible)[0]
+        ?.querySelector(`form[data-form="${name}"]`);
+      if (!form) return false;
+      form.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
+    } else if (event) {
+      const [c, k, name] = event;
+      const target = find(container, `x-c[data-c="${c}"][data-k="${k}"]`).filter(visible)[0];
+      const button = target?.querySelector(`:scope > x-on[data-ev="${name}"]`);
+      if (!button) return false;
+      button.dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
+    } else if (continuous) {
+      const [c, k, name] = continuous;
+      const target = find(container, `x-c[data-c="${c}"][data-k="${k}"]`).filter(visible)[0];
+      const el = target?.querySelector(`:scope > x-on[data-ev="${name}"][data-cont="1"]`);
+      if (!el) return false;
+      el.dispatchEvent(new window.MouseEvent('mousemove', { bubbles: true }));
+    } else if (task) {
+      if (!tasks.length) return false;
+      const n = choices[widths.length] ?? 0;
+      widths.push(tasks.length);
+      tasks.splice(n, 1)[0]();
+    } else if (unmount) {
+      root.unmount();
+    }
+    return true;
+  };
+  fireAfter = scenario.afterMount ? () => perform(scenario.afterMount) : null;
   const inject = (html) => {
     const tmp = document.createElement('div');
     tmp.innerHTML = html;
@@ -615,42 +648,11 @@ async function run(choices) {
     root.render(element);
   }
   await settle();
+  fireAfter = null;
   while (startup.length) {
     startup.splice(pick(startup.length), 1)[0]();
     await settle();
   }
-  // Takes one action; false if the screen or the tasks do not allow it.
-  const perform = ({ event, continuous, submit, task, unmount, world: actions }) => {
-    if (actions) {
-      act(actions, world);
-    } else if (submit) {
-      const [c, k, name] = submit;
-      const form = find(container, `x-c[data-c="${c}"][data-k="${k}"]`).filter(visible)[0]
-        ?.querySelector(`form[data-form="${name}"]`);
-      if (!form) return false;
-      form.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
-    } else if (event) {
-      const [c, k, name] = event;
-      const target = find(container, `x-c[data-c="${c}"][data-k="${k}"]`).filter(visible)[0];
-      const button = target?.querySelector(`:scope > x-on[data-ev="${name}"]`);
-      if (!button) return false;
-      button.dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
-    } else if (continuous) {
-      const [c, k, name] = continuous;
-      const target = find(container, `x-c[data-c="${c}"][data-k="${k}"]`).filter(visible)[0];
-      const el = target?.querySelector(`:scope > x-on[data-ev="${name}"][data-cont="1"]`);
-      if (!el) return false;
-      el.dispatchEvent(new window.MouseEvent('mousemove', { bubbles: true }));
-    } else if (task) {
-      if (!tasks.length) return false;
-      const n = choices[widths.length] ?? 0;
-      widths.push(tasks.length);
-      tasks.splice(n, 1)[0]();
-    } else if (unmount) {
-      root.unmount();
-    }
-    return true;
-  };
   const screens = [];
   for (const step of scenario.steps) {
     screens.push(shown(container));

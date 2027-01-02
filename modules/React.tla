@@ -37,7 +37,7 @@ VARIABLES
     refs,      \* per instance, what was written to its refs
     eventListeners, \* who listens for events of the world, in the order they started
     passive,   \* passive effects (and what follows them) not yet run
-    passiveLane, \* "" when none, else "sync", "mount", "default" or "transition"
+    flushNow,  \* they run before anything else: the render was synchronous
     blocked,   \* the pending transition waits for something that suspended
     resume,    \* the rest of a handler that waits for its flushSync
     status,    \* "new", "mounted" or "unmounted"
@@ -45,19 +45,21 @@ VARIABLES
     clock,     \* units of time passed, under WithClock
     settled    \* per task name and arg, the outcome of a Shared task
 
-vars == <<tree, gens, world, tasks, refs, eventListeners, passive, passiveLane, blocked,
+vars == <<tree, gens, world, tasks, refs, eventListeners, passive, flushNow, blocked,
           status, log, resume, clock, settled>>
 
 LOCAL Renderer == INSTANCE ReactRender
 LOCAL Committer == INSTANCE ReactCommit
 
 LOCAL EmptyTree == [x \in {} |-> 0]
-LOCAL Wrappers == {"$quiescent", "$clock", "$tasks", "$hydrate"}
+LOCAL Wrappers == {"$quiescent", "$afterPassive", "$clock", "$tasks", "$hydrate"}
 LOCAL Step(el) == IF el.type \in Wrappers THEN Head(el.children) ELSE el
 LOCAL Layers == <<RootElement, Step(RootElement), Step(Step(RootElement)),
-                  Step(Step(Step(RootElement)))>>
+                  Step(Step(Step(RootElement))),
+                  Step(Step(Step(Step(RootElement))))>>
 LOCAL LayerOf(t) == SelectSeq(Layers, LAMBDA el : el.type = t)
 LOCAL QuietEvents == LayerOf("$quiescent") # <<>>
+LOCAL AfterPassive == LayerOf("$afterPassive") # <<>>
 LOCAL ClockNode == LayerOf("$clock")
 LOCAL Clocked == ClockNode # <<>>
 LOCAL TasksNode == LayerOf("$tasks")
@@ -67,7 +69,7 @@ LOCAL Hydrates == HydrateNode # <<>>
 LOCAL Streams == Hydrates /\ HydrateNode[1].props.stream
 LOCAL ServerWorld == HydrateNode[1].props.world
 LOCAL StreamWorld == IF Streams THEN HydrateNode[1].props.ready ELSE InitialWorld
-LOCAL Root == Step(Layers[4])
+LOCAL Root == Step(Layers[5])
 
 \* The path of the root element.
 RootPath == <<[k |-> "", i |-> 1]>>
@@ -114,19 +116,10 @@ LOCAL Unblock(plainUnblocks, nextSettled, nextTree) ==
 LOCAL PendingLane(t, lane) ==
     \E p \in DOMAIN t : ~t[p].hidden /\ \E n \in DOMAIN t[p].q : t[p].q[n].lane = lane
 
-LOCAL FlushNow == passiveLane = "sync"
-LOCAL PassiveLaneOf(p, lanes) ==
-    IF p = <<>> THEN ""
-    ELSE IF "sync" \in lanes THEN "sync"
-    ELSE IF status = "new" THEN "mount"
-    ELSE IF "transition" \in lanes THEN "transition"
-    ELSE "default"
-
 \* Nothing caught an error: React removes the whole tree.
 LOCAL Fail(walk, lanes, base, entries) ==
     LET drop(kind) == IF status = "new" THEN <<>>
                       ELSE Committer!Drop(tree, RootPath, kind)
-        p == drop("passive")
         s == Committer!RunOps([base EXCEPT !.tree = EmptyTree, !.log = Log(entries)],
                               drop("layout"), "sync")
     IN /\ tree' = EmptyTree
@@ -136,8 +129,8 @@ LOCAL Fail(walk, lanes, base, entries) ==
        /\ eventListeners' = s.eventListeners
        /\ log' = s.log
        /\ gens' = walk.gens
-       /\ passive' = p
-       /\ passiveLane' = PassiveLaneOf(p, lanes)
+       /\ passive' = drop("passive")
+       /\ flushNow' = ("sync" \in lanes)
        /\ blocked' = NotBlocked
        /\ settled' = DropSettled(s.settled, s.tasks)
        /\ status' = "unmounted"
@@ -184,7 +177,7 @@ LOCAL Commit(walk, lanes, base) ==
        /\ log' = s.log
        /\ gens' = walk.gens
        /\ passive' = later
-       /\ passiveLane' = PassiveLaneOf(later, lanes)
+       /\ flushNow' = ("sync" \in lanes)
        \* A commit is a reason to try a waiting transition again.
        /\ blocked' = NotBlocked
        /\ settled' = DropSettled(s.settled, s.tasks)
@@ -212,7 +205,7 @@ LOCAL DoRender(lanes) ==
        ELSE IF walk.abort \/ walk.delay
        THEN /\ blocked' = [on |-> TRUE, waits |-> walk.waits]
             /\ log' = Log(walk.log)
-            /\ UNCHANGED <<tree, gens, world, tasks, refs, eventListeners, passive, passiveLane,
+            /\ UNCHANGED <<tree, gens, world, tasks, refs, eventListeners, passive, flushNow,
                            status, settled>>
        ELSE Commit(done, lanes, State(tree, world, tasks, log))
 
@@ -232,7 +225,7 @@ LOCAL FlushPassive ==
           /\ settled' = DropSettled(s.settled, s.tasks)
           /\ blocked' = Unblock(FALSE, settled', tree')
     /\ passive' = <<>>
-    /\ passiveLane' = ""
+    /\ flushNow' = FALSE
     /\ UNCHANGED <<gens, status>>
 
 (* React 19 holds transitions back while an async action is in flight; the *)
@@ -375,7 +368,7 @@ LOCAL RenderPending ==
 
 LOCAL Urgent ==
     \/ resume # <<>>
-    \/ status = "mounted" /\ (PendingLane(tree, "sync") \/ (passive # <<>> /\ FlushNow))
+    \/ status = "mounted" /\ (PendingLane(tree, "sync") \/ (passive # <<>> /\ flushNow))
 
 \* What a handler or a task does: flush, or what is left when it returns.
 LOCAL Flushed(before, result, type, ctx, lane) ==
@@ -406,9 +399,9 @@ LOCAL Resume ==
           THEN resume' = <<>> /\ UNCHANGED <<tree, world, tasks, refs, eventListeners, settled, blocked>>
           ELSE /\ Flushed(before, result, r.type, r.ctx, r.lane)
                /\ blocked' = Unblock(FALSE, settled', tree')
-       /\ UNCHANGED <<gens, passive, passiveLane, status, log>>
+       /\ UNCHANGED <<gens, passive, flushNow, status, log>>
 
-LOCAL PassiveFirst == passive # <<>> /\ (FlushNow \/ PendingLane(tree, "sync"))
+LOCAL PassiveFirst == passive # <<>> /\ (flushNow \/ PendingLane(tree, "sync"))
 
 LOCAL Microtasks ==
     {n \in DOMAIN tasks :
@@ -420,7 +413,7 @@ LOCAL Busy == Urgent \/ Microtasks # {}
 \* What runs before a microtask: it is part of the JavaScript that queued it.
 LOCAL Synchronous ==
     \/ resume # <<>>
-    \/ passive # <<>> /\ FlushNow
+    \/ passive # <<>> /\ flushNow
     \/ status = "mounted" /\ PendingLane(tree, "sync")
 
 LOCAL NodeCtx(path) ==
@@ -465,7 +458,7 @@ LOCAL RunTask(n, action) ==
                            ELSE Committer!FinishAction(before, task, result)
                IN Flushed(done.s, done.result, task.type, task.ctx, "default")
     /\ blocked' = Unblock(TRUE, settled', tree')
-    /\ UNCHANGED <<gens, passive, passiveLane, status, log, clock>>
+    /\ UNCHANGED <<gens, passive, flushNow, status, log, clock>>
 
 \* A posted message is delivered to its receiving instance (or dropped if gone).
 LOCAL RunMessage(n) ==
@@ -481,7 +474,7 @@ LOCAL RunMessage(n) ==
                                             <<"message", task.name, task.arg>>, rctx)
                IN /\ Flushed(before, result, node.type, rctx, "default")
                   /\ blocked' = Unblock(TRUE, settled', tree')
-    /\ UNCHANGED <<gens, passive, passiveLane, status, log, clock>>
+    /\ UNCHANGED <<gens, passive, flushNow, status, log, clock>>
 
 \* The first step of the n-th task is delivered: the handler runs if its
 \* instance offers it, and the rest of the steps stay in the task.
@@ -504,7 +497,7 @@ LOCAL RunDomEvent(n) ==
                    result == Committer!Call(before, node.type, <<"event", step.event>>, ctx)
                IN /\ Flushed(before, result, node.type, ctx, "sync")
                   /\ blocked' = Unblock(FALSE, settled', tree')
-    /\ UNCHANGED <<gens, passive, passiveLane, status, log, clock>>
+    /\ UNCHANGED <<gens, passive, flushNow, status, log, clock>>
 
 \* The n-th task finishes (once per outcome, if it has outcomes).
 LOCAL Finish(n) ==
@@ -618,7 +611,7 @@ Tear(result, At(_)) ==
                            /\ eventListeners' = heard.eventListeners
                            /\ log' = Log(SubSeq(walk.log, 1, walk.mark))
                            /\ settled' = DropSettled(heard.settled, heard.tasks)
-                           /\ UNCHANGED <<gens, passive, passiveLane, blocked, status>>
+                           /\ UNCHANGED <<gens, passive, flushNow, blocked, status>>
                       ELSE LET done == IF stale THEN [redo EXCEPT !.log = walk.log \o @] ELSE walk
                            IN Commit([done EXCEPT !.nodes = CarryStale(@, heard.tree)],
                                      {"transition"}, heard)
@@ -640,12 +633,8 @@ Quiescent ==
           /\ ~CanHydrate
           /\ ~HiddenReady
 
-\* React 19 schedules passive effects of a default or transition commit in a
-\* later task, so an event can run before they flush; React 18 flushes them
-\* first (and mount waits on both).
-LOCAL PassiveGap == ReactMajor = 19 /\ passiveLane \in {"default", "transition"}
 LOCAL EventReady == ~Busy /\ (QuietEvents => Quiescent)
-LOCAL DiscreteReady == EventReady /\ (passive = <<>> \/ PassiveGap)
+LOCAL DiscreteReady == EventReady /\ (AfterPassive => passive = <<>>)
 
 \* The handler `event` of the instance at `path`: a discrete event.
 Dispatch(path, event) ==
@@ -661,7 +650,7 @@ Dispatch(path, event) ==
                                     node.type, <<"event", event>>, ctx)
        IN Flushed(State(tree, world, tasks, log), result, node.type, ctx, "sync")
     /\ blocked' = Unblock(FALSE, settled', tree')
-    /\ UNCHANGED <<gens, passive, passiveLane, status, log, clock>>
+    /\ UNCHANGED <<gens, passive, flushNow, status, log, clock>>
 
 \* The continuous handler `event` of the instance at `path`: ContinuousEventPriority.
 DispatchContinuous(path, event) ==
@@ -677,7 +666,7 @@ DispatchContinuous(path, event) ==
                                     node.type, <<"event", event>>, ctx)
        IN Flushed(State(tree, world, tasks, log), result, node.type, ctx, "default")
     /\ blocked' = Unblock(FALSE, settled', tree')
-    /\ UNCHANGED <<gens, passive, passiveLane, status, log, clock>>
+    /\ UNCHANGED <<gens, passive, flushNow, status, log, clock>>
 
 \* The form at `path` is submitted.
 SubmitForm(path) ==
@@ -704,7 +693,7 @@ SubmitForm(path) ==
           /\ eventListeners' = s.eventListeners
           /\ settled' = DropSettled(s.settled, s.tasks)
           /\ blocked' = Unblock(FALSE, settled', tree')
-    /\ UNCHANGED <<gens, passive, passiveLane, status, log, resume, clock>>
+    /\ UNCHANGED <<gens, passive, flushNow, status, log, resume, clock>>
 
 LOCAL Timers == {n \in DOMAIN tasks : IsTimer(tasks[n])}
 
@@ -754,7 +743,7 @@ Happen(result) ==
           /\ eventListeners' = s.eventListeners
           /\ settled' = DropSettled(s.settled, s.tasks)
           /\ blocked' = Unblock(TRUE, settled', tree')
-    /\ UNCHANGED <<gens, passive, passiveLane, status, log, clock>>
+    /\ UNCHANGED <<gens, passive, flushNow, status, log, clock>>
 
 External == \E result \in Env(world) : Happen(result)
 
@@ -774,9 +763,8 @@ Unmount ==
           /\ eventListeners' = s.eventListeners
           /\ log' = s.log
           /\ settled' = DropSettled(s.settled, s.tasks)
-    /\ LET p == Committer!Drop(tree, RootPath, "passive")
-       IN /\ passive' = p
-          /\ passiveLane' = IF p = <<>> THEN "" ELSE "sync"
+    /\ passive' = Committer!Drop(tree, RootPath, "passive")
+    /\ flushNow' = TRUE
     /\ status' = "unmounted"
     /\ UNCHANGED <<gens, blocked, resume, clock>>
 
@@ -794,7 +782,7 @@ Elapse ==
                     IF IsTimer(tasks[n]) THEN [tasks[n] EXCEPT !.left = @ - 1]
                     ELSE tasks[n]]
     /\ clock' = IF Clocked THEN clock + 1 ELSE clock
-    /\ UNCHANGED <<tree, gens, world, refs, eventListeners, passive, passiveLane, blocked,
+    /\ UNCHANGED <<tree, gens, world, refs, eventListeners, passive, flushNow, blocked,
                   status, log, resume, settled>>
 
 ----------------------------------------------------------------------------
@@ -808,7 +796,7 @@ Init ==
     /\ refs = EmptyTree
     /\ eventListeners = <<>>
     /\ passive = <<>>
-    /\ passiveLane = ""
+    /\ flushNow = FALSE
     /\ blocked = NotBlocked
     /\ status = "new"
     /\ log = <<>>
@@ -846,7 +834,7 @@ StreamBoundary(path, serverWorld) ==
                                        ![path].ssrLane = ""]
                /\ log' = Log(res.log)
                /\ UNCHANGED <<gens, world, tasks, refs, eventListeners, passive,
-                              passiveLane, blocked, status, resume, clock, settled>>
+                              flushNow, blocked, status, resume, clock, settled>>
 
 Next ==
     \/ Internal

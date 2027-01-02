@@ -4,11 +4,11 @@
 (* them in both a discrete click handler and a continuous pointermove      *)
 (* handler (#83).                                                          *)
 (*                                                                         *)
-(* - Fixed = FALSE: bounds are measured in useEffect. On mount, a discrete *)
-(*   click waits for the passive effect to flush, while a continuous move  *)
-(*   handler can fire in the gap between commit and passive flush and read *)
-(*   uninitialized bounds (NoStaleBounds fails). On React 19, a click can  *)
-(*   also hit the gap after a default-priority resize.                     *)
+(* - Fixed = FALSE: bounds are measured in useEffect. Under                *)
+(*   EventsAfterPassive, a discrete click always waits for the passive     *)
+(*   effect to flush, while a continuous move handler can still fire in    *)
+(*   the gap between commit and passive flush and read uninitialized       *)
+(*   bounds (NoStaleBounds fails).                                         *)
 (* - Fixed = TRUE: bounds are measured in useLayoutEffect, so both         *)
 (*   handlers always see the committed size.                               *)
 (***************************************************************************)
@@ -16,7 +16,7 @@ EXTENDS React
 
 CONSTANT Fixed
 
-App == Element("App", NoProps)
+App == EventsAfterPassive(Element("App", NoProps))
 
 World == [stale |-> FALSE, resized |-> FALSE, moved |-> FALSE, clicked |-> FALSE]
 

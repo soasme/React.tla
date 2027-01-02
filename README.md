@@ -231,7 +231,7 @@ Extend `React` and give a value to each constant in the `.cfg` file.
 | `ReactMajor` | `18` or `19` |
 | `StrictMode` | `TRUE` for a development build under `<StrictMode>` |
 | `Trace` | `TRUE` records renders and effects in `log`; `FALSE` checks fewer states |
-| `RootElement` | what `root.render()` gets: `Element(type, props)`, with `Hydrate`, `WithTasks`, `WithClock` or `EventsWhenQuiescent` around it |
+| `RootElement` | what `root.render()` gets: `Element(type, props)`, with `Hydrate`, `WithTasks`, `WithClock`, `EventsAfterPassive` or `EventsWhenQuiescent` around it |
 | `InitialWorld` | everything outside React: a server, a store |
 | `Render(type, props, state, world)` | `Output(children, effects, events)` (with `WithEvents(output, fn)` or `WithContinuousEvents(output, events)`), `Suspend`, `SuspendOn(name, arg)`, `Throw` or `Rerender(updates)` |
 | `InitState(type, props)` | a record with one field for each `useState` and `useReducer`, with `WithHooks` for the other hooks |
@@ -848,19 +848,25 @@ component that remounts or refetches for ever needs
   and listed in deps, and it survives hydration. The text of React's string is
   not modelled.
 * `useEffect` and `useLayoutEffect`: dependencies, cleanups, when passive
-  effects flush. Discrete events (`Dispatch`, `SubmitForm`, `Discrete` in
-  `Env`) wait for pending passive effects to flush first, except after a
-  default or transition commit on `ReactMajor = 19`.
+  effects flush. By default, discrete and continuous events stay faithful to
+  React 18 and 19 and may run between a non-sync commit and its passive
+  effects; wrap `RootElement` in `EventsAfterPassive` to hold discrete events
+  until pending passive effects flush.
 * Continuous events: `WithContinuousEvents(output, events)` attaches handlers
   at `ContinuousEventPriority` (the `"default"` lane) that may fire between
-  a non-sync commit and its passive effects unless `EventsWhenQuiescent` is
-  set ([example](examples/PointerTracker.tla)).
+  a non-sync commit and its passive effects even under `EventsAfterPassive`
+  ([example](examples/PointerTracker.tla)).
 * `flushSync` in a handler or a task: the synchronous render, its effects, and
   the rest of the handler after it.
 * `queueMicrotask`: `Microtask`.
 * Timers: `Timer`, the order they run in, late ones, `clearTimeout` and a clock.
 * Task ordering: `InOrder(task)` keeps tasks of one name in creation order;
   `WhenQuiescent(task)` waits until React has nothing left to do.
+* Event ordering after passive effects: `EventsAfterPassive(element)` around
+  `RootElement` holds discrete handler events, form submits and
+  `Discrete(result)` in `Env` until pending passive effects flush
+  (`passive = <<>>`), while still allowing continuous events and plain `Env`
+  steps in the gap ([example](examples/PointerTracker.tla)).
 * Event quiescence: `EventsWhenQuiescent(element)` around `RootElement`
   offers handler events, form submits and `Env` steps only when React is
   `Quiescent` and disables mid-transition `Tear`

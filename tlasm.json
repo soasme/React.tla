@@ -941,20 +941,16 @@
     },
     {
       "spec": "tests/models/PassiveBeforeEvent.tla",
-      "config": "tests/models/PassiveBeforeEvent18Default.cfg"
+      "config": "tests/models/PassiveBeforeEvent18.cfg"
     },
     {
       "spec": "tests/models/PassiveBeforeEvent.tla",
-      "config": "tests/models/PassiveBeforeEvent19Default.cfg",
+      "config": "tests/models/PassiveBeforeEventDefault.cfg",
       "result": "safety failure"
     },
     {
       "spec": "tests/models/PassiveBeforeEvent.tla",
-      "config": "tests/models/PassiveBeforeEvent18Trans.cfg"
-    },
-    {
-      "spec": "tests/models/PassiveBeforeEvent.tla",
-      "config": "tests/models/PassiveBeforeEvent19Trans.cfg",
+      "config": "tests/models/PassiveBeforeEventDefault18.cfg",
       "result": "safety failure"
     },
     {
