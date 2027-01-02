@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- `Silent(UseSyncExternalStore(..))` and `StoreEmit`: a store that tells its
+  subscribers only when it emits, not at every change of the snapshot. React
+  still reads the snapshot in every render, when it subscribes and before a
+  transition commits.
 - `Rerender(updates)` and `Self`: a function component can set state during
   render (derived state from props) using `Set`, `Update`, or `Reduce` on its
   own state hooks, re-running immediately up to 25 times before throwing.

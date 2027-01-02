@@ -431,6 +431,16 @@ React reads the snapshot again, so a change before it is not lost. Wrap it in
 Without `StoreSubscription` a store works as above: its effect comes before the
 others, and every change of its snapshot renders the component.
 
+That is a store that calls its listeners at every change. One that keeps its
+state in a ref and calls them by hand tells them only sometimes. Wrap the
+hook in `Silent(UseSyncExternalStore(name, deps))`: a change of the world does
+not render the subscribers any more, and a `Result` with
+`StoreEmit({"name", ..})` in its updates, for the hooks that read the store,
+does, for each one whose snapshot has changed in the world of that `Result`.
+React still reads the snapshot in every render, when it subscribes and before
+a transition commits, so a subscriber that was not told can show the new value
+there ([scenario](tests/conformance/scenarios/store-quiet.json)).
+
 While a transition renders, the world can change between two components, as an
 `Env` result. A component that reads `world` in `Render` can then show another
 value than one rendered before it. One that uses a store cannot: React renders
@@ -909,10 +919,6 @@ render that changed it is the old one until the passive effects get to the hook:
 if the store calls them before that, as a `subscribe` that writes to a shared
 store does when it subscribes again, React calls the component once more than
 the model.
-
-Of `useSyncExternalStore`, a store that changes its snapshot without telling its
-listeners is not modelled: every change of the world counts as told, also with
-`StoreSubscription`.
 
 ## How the models are checked
 

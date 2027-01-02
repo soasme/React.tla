@@ -51,6 +51,13 @@
       "spec": "tests/models/BooleanState.tla"
     },
     {
+      "spec": "tests/models/SilentStore.tla",
+      "result": "safety failure"
+    },
+    {
+      "spec": "tests/models/SilentStoreEmits.tla"
+    },
+    {
       "spec": "tests/models/TaskArgs.tla"
     },
     {

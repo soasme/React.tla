@@ -383,7 +383,8 @@ UseContext(name, context, default) ==
 \* useSyncExternalStore. getSnapshot is Apply(name, world, props), and deps,
 \* as for UseMemo, are those of the useCallback around subscribe. React
 \* subscribes by itself: Do is not called, and a change of the world that
-\* gives another snapshot renders the component at once. When subscribing
+\* gives another snapshot renders the component at once, as if the store
+\* emitted at every change; Silent says when it does not. When subscribing
 \* or unsubscribing does something, list StoreSubscription among the effects.
 UseSyncExternalStore(name, deps) == [kind |-> "store", name |-> name, deps |-> deps]
 
@@ -399,6 +400,15 @@ PerInstance(store) == [perInstance |-> TRUE] @@ store
 \* is TRUE during render and FALSE on store notifications, subscribe setup and
 \* the consistency check before a transition commits.
 WithRefs(store) == [refs |-> TRUE] @@ store
+
+(* A UseSyncExternalStore whose store tells its subscribers only when a    *)
+(* Result has StoreEmit(name), not at every change of the snapshot, as a store   *)
+(* that keeps its state in a ref and calls its listeners by hand does.     *)
+(* React reads getSnapshot in every render, after subscribing, and before  *)
+(* a transition commits, so a subscriber that was not told can still see   *)
+(* the new snapshot there.                                                  *)
+Silent(store) == [quiet |-> TRUE] @@ store
+IsSilent(store) == "quiet" \in DOMAIN store
 
 (* The subscribe of the UseSyncExternalStore called name, listed among the  *)
 (* effects of Output where the hook is called: React subscribes in a        *)
@@ -605,6 +615,10 @@ DispatchEventOn(node, name) == [node |-> node] @@ DispatchEvent(name)
 \* Patch selected fields of `world` synchronously inside Result.updates
 \* (between dispatched events), keeping any other fields written earlier.
 SetWorld(patch) == [fn |-> "$world", hook |-> "$world", patch |-> patch]
+\* The store that the UseSyncExternalStore hooks called names read calls its
+\* listeners, with the world of this Result. Each subscriber whose snapshot
+\* has changed gets an urgent render. Needed for a Silent store only.
+StoreEmit(names) == [fn |-> "$told", hook |-> "$world", names |-> names]
 
 ----------------------------------------------------------------------------
 (* Defaults for constants a component does not use: Apply <- NoUpdaters,   *)

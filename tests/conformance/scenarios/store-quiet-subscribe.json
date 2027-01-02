@@ -1,0 +1,16 @@
+{
+  "about": "A store that changes without emitting before the subscribe is read again when React subscribes, so the subscriber renders the new snapshot.",
+  "root": "Sub",
+  "stores": {"s": 0},
+  "quiet": ["s"],
+  "components": {
+    "Sub": {
+      "stores": [["x", "s", []]],
+      "effects": [
+        {"id": "l", "kind": "layout", "deps": [], "setup": [["store", "s", 1]]},
+        {"id": "x", "kind": "store"}
+      ]
+    }
+  },
+  "steps": []
+}

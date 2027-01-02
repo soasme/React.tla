@@ -20,6 +20,8 @@ NoState == [none |-> 0]
 Value(props, state, name) == IF Has(state, name) THEN state[name] ELSE props[name]
 
 SetOf(seq) == {seq[i] : i \in DOMAIN seq}
+AllStores == UNION {{Opt(Type(c), "stores", <<>>)[i] :
+                        i \in DOMAIN Opt(Type(c), "stores", <<>>)} : c \in DOMAIN S.components}
 ScnWorld == [ready |-> SetOf(Opt(S, "ready", <<>>)), stores |-> Opt(S, "stores", NoState)]
 ScnServerWorld == [ready |-> SetOf(Opt(S.server, "ready", <<>>)), stores |-> S.server.stores]
 \* server: {"stores": ...} renders on a server with these, then hydrates.
@@ -69,8 +71,11 @@ ScnInitState(c, props) ==
                         UseContext(uses[i][1], uses[i][2], S.contexts[uses[i][2]])]
         \* stores: <<field, store, deps>>, a useSyncExternalStore.
         stores == Opt(Type(c), "stores", <<>>)
+        \* quiet: the stores that tell their subscribers only on <<"notify", store>>.
         external == [i \in DOMAIN stores |->
-                        UseSyncExternalStore(stores[i][1], stores[i][3])]
+                        IF stores[i][2] \in SetOf(Opt(S, "quiet", <<>>))
+                        THEN Silent(UseSyncExternalStore(stores[i][1], stores[i][3]))
+                        ELSE UseSyncExternalStore(stores[i][1], stores[i][3])]
         \* deferred: <<field, of>> or <<field, of, initial>>, a useDeferredValue.
         lag == Opt(Type(c), "deferred", <<>>)
         deferred == [i \in DOMAIN lag |->
@@ -259,6 +264,8 @@ Act(c, result, actions, ctx, trans) ==
                   \* setHook(ref.current)
                   [] a[1] = "fromref" -> add(Set(ctx.self, a[2], ReadRef(ctx, a[3], 0)))
                   [] a[1] = "store" -> [result EXCEPT !.world.stores[a[2]] = a[3]]
+                  \* <<"notify", store>>: the store tells its subscribers.
+                  [] a[1] = "notify" -> [result EXCEPT !.updates = Append(@, StoreEmit({f[1] : f \in {g \in AllStores : g[2] = a[2]}}))]
                   \* <<"start", isPending, actions>>: startTransition of useTransition.
                   [] a[1] = "start" ->
                        LET inner == Act(c, [result EXCEPT !.updates = <<>>], a[3], ctx, FALSE)
@@ -346,9 +353,6 @@ ScnDo(c, action, ctx, w) ==
        ELSE IF action[1] = "action"
        THEN Result(w, <<Set(ctx.self, action[2], action[3] + action[4])>>, <<>>)
        ELSE Act(c, Nothing(seen), actions, ctx, FALSE)
-
-AllStores == UNION {{Opt(Type(c), "stores", <<>>)[i] :
-                        i \in DOMAIN Opt(Type(c), "stores", <<>>)} : c \in DOMAIN S.components}
 
 ScnApply(fn, value, arg) ==
     CASE fn = "getDerivedStateFromProps" ->
