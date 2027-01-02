@@ -29,6 +29,17 @@ Element(type, props) == KeyedElement(type, NoKey, props)
 \* The element of a component wrapped in React.memo.
 Memo(element) == [element EXCEPT !.memo = TRUE]
 
+(* Props that are new in every render of the owner, as `threshold={[0, 1]}`  *)
+(* or `style={{}}` written in JSX: `FreshProps(fields, props)` adds those   *)
+(* to props. Each render of the owner that makes the element gives them a    *)
+(* value that differs from the one the committed instance has, so `=` (as   *)
+(* `!==` in JS) tells the previous props from the next, and Memo does not    *)
+(* bail out. An owner that does not render keeps them, and so does an      *)
+(* element that a component passes on from its props. Compare only the      *)
+(* previous and the next props: a value is not told from one two renders    *)
+(* before.                                                                   *)
+FreshProps(fields, props) == ("$fresh" :> fields) @@ props
+
 \* `false` in JSX: nothing, but it keeps its position among its siblings.
 Hole == Element("$hole", NoProps)
 

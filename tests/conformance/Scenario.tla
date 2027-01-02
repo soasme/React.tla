@@ -137,12 +137,22 @@ ToElement(c, d, props, state) ==
     ELSE IF Has(d, "suspense") THEN
         Suspense(Opt(d, "key", NoKey), ToElements(c, d.fallback, props, state),
                  ToElements(c, d.suspense, props, state))
+    \* "pass": the element that a prop holds, the object its owner made.
+    ELSE IF Has(d, "pass") THEN Value(props, state, d.pass)
     ELSE LET given == Opt(d, "props", <<>>)
-             mine == IF given = <<>> THEN NoProps
+             \* "elements": <<prop, element>>: props that are new elements made here.
+             made == Opt(d, "elements", <<>>)
+             mine == IF given = <<>> /\ made = <<>> THEN NoProps
                      ELSE [n \in {given[i][1] : i \in 1..Len(given)} |->
                               LET i == CHOOSE i \in 1..Len(given) : given[i][1] = n
                               IN Value(props, state, given[i][2])]
-             plain == KeyedElement(d.type, Opt(d, "key", NoKey), mine)
+                          @@ [n \in {made[i][1] : i \in 1..Len(made)} |->
+                              LET i == CHOOSE i \in 1..Len(made) : made[i][1] = n
+                              IN ToElement(c, made[i][2], props, state)]
+             \* "fresh": the props that are a new object in every render of this component.
+             props2 == IF Has(d, "fresh")
+                       THEN FreshProps({d.fresh[i] : i \in DOMAIN d.fresh}, mine) ELSE mine
+             plain == KeyedElement(d.type, Opt(d, "key", NoKey), props2)
              \* "ref": a ref of this component, or "$forward" to pass on its own.
              e == IF ~Has(d, "ref") THEN plain
                   ELSE IF d.ref # "$forward" THEN WithRef(plain, d.ref)

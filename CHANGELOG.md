@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- A component that renders an element it got as a prop does not render it again
+  when only that component renders, as in React. A model that relied on the
+  render has to change.
+- `FreshProps(fields, props)` gives props a new value in every render of the owner, so
+  `!==` in `componentDidUpdate` or `shouldComponentUpdate` sees a change and
+  `Memo` does not bail out. A model that defines its own `FreshProps` has to rename it.
 - Invariants can read a ref with `RefOf(p, name, initial)`. A model that
   defines its own `RefOf` has to rename it.
 - A render can read a ref: `InitState` returns `WithReads(state, reads)`. A

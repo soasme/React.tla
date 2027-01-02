@@ -1,0 +1,142 @@
+{
+ "about": "A prop written as a literal is new in every render of its owner: componentDidUpdate sees a change and React.memo renders after each render of the owner, not after a render of the instance itself; a constant prop is no change.",
+ "root": "App",
+ "components": {
+  "App": {
+   "state": {
+    "v": 0,
+    "z": 0
+   },
+   "events": [
+    [
+     "v",
+     [
+      [
+       "add",
+       "v",
+       1
+      ]
+     ]
+    ]
+   ],
+   "children": [
+    {
+     "type": "Box",
+     "key": "a",
+     "props": [
+      [
+       "t",
+       "z"
+      ]
+     ],
+     "fresh": [
+      "t"
+     ]
+    },
+    {
+     "type": "Box",
+     "key": "b",
+     "props": [
+      [
+       "t",
+       "z"
+      ]
+     ]
+    },
+    {
+     "type": "Pure",
+     "key": "pa",
+     "memo": true,
+     "props": [
+      [
+       "t",
+       "z"
+      ]
+     ],
+     "fresh": [
+      "t"
+     ]
+    },
+    {
+     "type": "Pure",
+     "key": "pb",
+     "memo": true,
+     "props": [
+      [
+       "t",
+       "z"
+      ]
+     ]
+    }
+   ]
+  },
+  "Box": {
+   "class": {
+    "didUpdate": [
+     "t",
+     [
+      [
+       "add",
+       "m",
+       1
+      ]
+     ]
+    ]
+   },
+   "state": {
+    "m": 0,
+    "k": 0
+   },
+   "events": [
+    [
+     "k",
+     [
+      [
+       "add",
+       "k",
+       1
+      ]
+     ]
+    ]
+   ]
+  },
+  "Pure": {}
+ },
+ "steps": [
+  {
+   "event": [
+    "App",
+    "",
+    "v"
+   ]
+  },
+  {
+   "event": [
+    "Box",
+    "a",
+    "k"
+   ]
+  },
+  {
+   "event": [
+    "App",
+    "",
+    "v"
+   ]
+  },
+  {
+   "event": [
+    "Box",
+    "b",
+    "k"
+   ]
+  },
+  {
+   "event": [
+    "App",
+    "",
+    "v"
+   ]
+  }
+ ]
+}

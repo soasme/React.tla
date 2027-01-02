@@ -224,7 +224,13 @@ function toElement(d, ctx, position) {
     return h(React.Suspense, { key: d.key, fallback: h(React.Fragment, null, ...list(d.fallback)) },
       ...list(d.suspense));
   }
-  const given = Object.fromEntries((d.props ?? []).map(([n, from]) => [n, value(props, state, from)]));
+  // "pass": the element that a prop holds, the object its owner made.
+  if (d.pass) return props[d.pass];
+  // "fresh": the props that are a new object in every render of this component.
+  // "elements": props that are new elements made here.
+  const given = Object.fromEntries([...(d.props ?? []).map(([n, from]) =>
+    [n, d.fresh?.includes(n) ? {} : value(props, state, from)]),
+    ...(d.elements ?? []).map(([n, element]) => [n, toElement(element, ctx, 0)])]);
   if (d.ref) given.ref = d.ref === '$forward' ? ctx.forwarded : ctx.handles[d.ref];
   // A memo component compares its props; __key only labels the log.
   return h(typeOf(d.type, !!d.memo), { ...given, key: d.key, __key: d.key ?? '' });

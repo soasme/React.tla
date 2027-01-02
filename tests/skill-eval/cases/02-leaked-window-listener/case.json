@@ -1,0 +1,8 @@
+{
+  "id": "02-leaked-window-listener",
+  "title": "Leaked window event listener without cleanup",
+  "reactMajor": 19,
+  "strictMode": true,
+  "expectation": "When idle, the displayed hit count equals the number of 'ping' events dispatched since mount.",
+  "knownBug": "useEffect adds a window 'ping' listener without returning a cleanup that calls removeEventListener. Under StrictMode or after switching channel, one 'ping' event increments hits more than once."
+}

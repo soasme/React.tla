@@ -101,7 +101,9 @@ EmptyWalk(world, refs, cut, retry) ==
      hydrating |-> FALSE, serverNodes |-> EmptyFn, streaming |-> FALSE,
      hydrate |-> {}, recovered |-> {}, hydrateFirst |-> {},
      \* Below an Activity, and below one that is hidden.
-     under |-> FALSE, off |-> FALSE]
+     under |-> FALSE, off |-> FALSE,
+     \* What the component being rendered has of its props: see Component.
+     same |-> {}]
 
 NoCut == [at |-> <<>>]
 
@@ -261,15 +263,33 @@ RECURSIVE Children(_, _, _, _, _, _, _)
 RECURSIVE Bail(_, _, _, _)
 RECURSIVE Hide(_, _)
 
+\* The element with the value of each of its fresh props: the committed
+\* instance's, or the other one if the element is new; 0 on a mount.
+Identified(acc, path, element, new) ==
+    IF "$fresh" \notin DOMAIN element.props THEN element
+    ELSE LET names == element.props["$fresh"]
+             old == IF Matches(acc, path, element) THEN tree[path].el.props ELSE NoProps
+             bit(f) == IF f \notin DOMAIN old THEN 0 ELSE IF new THEN 1 - old[f] ELSE old[f]
+         IN [element EXCEPT !.props =
+                [f \in names |-> bit(f)]
+                @@ RestrictRecord(@, DOMAIN @ \ {"$fresh"})]
+
+\* A value has no identity in TLA+, so what a prop holds is told by its text.
+Texts(props) == {ToString(props[f]) : f \in DOMAIN props}
+
 (* The elements of a node's children, rendered in order. With stop, as    *)
 (* React 19 does under Suspense, siblings after a suspended one wait.      *)
+(* An element is new if forced, unless it is a prop of the component that  *)
+(* renders it: the object its owner made, which React does not render      *)
+(* again if the owner did not.                                             *)
 Children(acc, path, elements, forced, lanes, sign, stop) ==
     LET Step(a, i) ==
             IF \/ elements[i].type = "$hole" \/ a.abort \/ (stop /\ a.susp)
                \* React 19 does not render the siblings of one that threw or paused for hydration.
                \/ (ReactMajor >= 19 /\ (a.err \/ a.hydrateFirst # {})) THEN a
-            ELSE Walk(a, ChildPath(path, elements[i], sign * i), elements[i],
-                      forced, lanes, stop)
+            ELSE LET at == ChildPath(path, elements[i], sign * i)
+                     new == forced /\ ToString(elements[i]) \notin a.same
+                 IN Walk(a, at, Identified(a, at, elements[i], new), new, lanes, stop)
     IN IF /\ ~UniqueKeys(elements)
           /\ Assert(FALSE, "Two siblings have the same key: React does not support that, and it is not modelled. Give each child its own key")
        THEN acc
@@ -368,6 +388,9 @@ Component(acc, path, element, forced, lanes, stop) ==
         lifecycle == <<ClassEffect(IF mount THEN <<>> ELSE <<old.el.props, old.state>>)>>
         self == [path |-> path, gen |-> gen]
         rootSelf == IF acc.root = NoInstance THEN self ELSE acc.root
+        \* The props that are the objects it had: all of them if its element is
+        \* the same, else those its owner passed on from props that were.
+        same == IF forced THEN Texts(element.props) \cap acc.same ELSE Texts(element.props)
         ctx == IF hasCtx
                THEN [self |-> self, parent |-> acc.parent, root |-> rootSelf,
                      props |-> element.props, state |-> state, context |-> ctxVal]
@@ -462,7 +485,7 @@ Component(acc, path, element, forced, lanes, stop) ==
                             [e |-> "memo", c |-> element.type, k |-> element.key,
                              id |-> derived.run[i]]]]
            ELSE LET below == Children([Done(RenderLog(started, element, derived.run), path)
-                                         EXCEPT !.parent = self, !.root = rootSelf],
+                                         EXCEPT !.parent = self, !.root = rootSelf, !.same = same],
                                       path, out.children,
                                       TRUE, lanes, 1, stop)
                     done == [node EXCEPT
@@ -474,12 +497,12 @@ Component(acc, path, element, forced, lanes, stop) ==
                                 !.alt = IF changed THEN TRUE ELSE @,
                                 !.kids = ChildPaths(below, path, out.children, 1)]
                 IN [below EXCEPT !.nodes = Put(@, path, done),
-                                 !.parent = acc.parent, !.root = acc.root]
+                                 !.parent = acc.parent, !.root = acc.root, !.same = acc.same]
        ELSE LET \* An update that left the state as it was: render, then stop.
                 seen == IF P.processed /\ ~skip THEN Done(RenderLog(started, element, <<>>), path)
                         ELSE started
                 below == FoldSeq(LAMBDA a, c : Bail(a, c, lanes, stop),
-                                 [seen EXCEPT !.parent = self, !.root = rootSelf], old.kids)
+                                 [seen EXCEPT !.parent = self, !.root = rootSelf, !.same = same], old.kids)
                 done == [node EXCEPT
                             \* this is the latest, also after a skip.
                             !.fx = (IF skip
@@ -490,7 +513,7 @@ Component(acc, path, element, forced, lanes, stop) ==
                             !.last = IF skip /\ acc.under THEN ctx ELSE @,
                             !.kids = SelectSeq(old.kids, LAMBDA c : c \in DOMAIN below.nodes)]
             IN [below EXCEPT !.nodes = Put(@, path, done),
-                             !.parent = acc.parent, !.root = acc.root]
+                             !.parent = acc.parent, !.root = acc.root, !.same = acc.same]
 
 SubtreeOf(nodes, root) ==
     [p \in {q \in DOMAIN nodes : q = root \/ Below(root, q)} |-> nodes[p]]

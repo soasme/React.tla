@@ -1,0 +1,215 @@
+{
+ "about": "An element that a component gets as a prop and renders is the object its owner made: when the wrapper updates on its own, the component below does not render again and componentDidUpdate does not run; when the owner renders, it is new and a prop that is a literal is a change. The same through two wrappers.",
+ "root": "App",
+ "components": {
+  "App": {
+   "state": {
+    "v": 0,
+    "z": 0
+   },
+   "events": [
+    [
+     "v",
+     [
+      [
+       "add",
+       "v",
+       1
+      ]
+     ]
+    ]
+   ],
+   "children": [
+    {
+     "type": "W",
+     "key": "w1",
+     "elements": [
+      [
+       "kid",
+       {
+        "type": "C",
+        "key": "k1",
+        "props": [
+         [
+          "t",
+          "z"
+         ]
+        ],
+        "fresh": [
+         "t"
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "V",
+     "key": "v",
+     "elements": [
+      [
+       "kid",
+       {
+        "type": "C",
+        "key": "k2",
+        "props": [
+         [
+          "t",
+          "z"
+         ]
+        ],
+        "fresh": [
+         "t"
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "W",
+     "key": "w3",
+     "elements": [
+      [
+       "kid",
+       {
+        "type": "C",
+        "key": "k3",
+        "props": [
+         [
+          "t",
+          "z"
+         ]
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  "W": {
+   "state": {
+    "n": 0
+   },
+   "events": [
+    [
+     "n",
+     [
+      [
+       "add",
+       "n",
+       1
+      ]
+     ]
+    ]
+   ],
+   "children": [
+    {
+     "pass": "kid"
+    }
+   ]
+  },
+  "V": {
+   "state": {
+    "n": 0
+   },
+   "events": [
+    [
+     "n",
+     [
+      [
+       "add",
+       "n",
+       1
+      ]
+     ]
+    ]
+   ],
+   "children": [
+    {
+     "type": "W",
+     "key": "w2",
+     "props": [
+      [
+       "kid",
+       "kid"
+      ]
+     ]
+    }
+   ]
+  },
+  "C": {
+   "class": {
+    "didUpdate": [
+     "t",
+     [
+      [
+       "add",
+       "m",
+       1
+      ]
+     ]
+    ]
+   },
+   "state": {
+    "m": 0
+   }
+  }
+ },
+ "steps": [
+  {
+   "event": [
+    "W",
+    "w1",
+    "n"
+   ]
+  },
+  {
+   "event": [
+    "V",
+    "v",
+    "n"
+   ]
+  },
+  {
+   "event": [
+    "W",
+    "w2",
+    "n"
+   ]
+  },
+  {
+   "event": [
+    "W",
+    "w3",
+    "n"
+   ]
+  },
+  {
+   "event": [
+    "App",
+    "",
+    "v"
+   ]
+  },
+  {
+   "event": [
+    "W",
+    "w1",
+    "n"
+   ]
+  },
+  {
+   "event": [
+    "W",
+    "w2",
+    "n"
+   ]
+  },
+  {
+   "event": [
+    "App",
+    "",
+    "v"
+   ]
+  }
+ ]
+}

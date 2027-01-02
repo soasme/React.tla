@@ -1,0 +1,8 @@
+{
+  "id": "04-debounce-stale-timer",
+  "title": "Debounce timer not cleared on draft change",
+  "reactMajor": 19,
+  "strictMode": true,
+  "expectation": "Once all timers have finished and React is idle, the saved draft on the server equals the current draft in state.",
+  "knownBug": "useEffect schedules setTimeout(() => saveDraft(draft), 100) without returning clearTimeout(id), so an earlier draft's timer can fire after a newer draft was saved and overwrite it with a stale value."
+}
