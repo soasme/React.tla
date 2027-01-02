@@ -860,6 +860,10 @@
       "config": "tests/models/DomEvents18.cfg"
     },
     {
+      "spec": "tests/models/DomEvents.tla",
+      "config": "tests/models/DomEventsUnmount.cfg"
+    },
+    {
       "spec": "tests/models/ChannelMessages.tla"
     },
     {

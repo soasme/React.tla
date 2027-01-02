@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- A component that writes an element equal to one of its props renders it again
+  when only that component renders, as in React: an element that a prop holds
+  says which component made it. `PropsOf(p)` shows that `owner`, so an
+  invariant that compares it with an element written again has to change.
+- `Unmount` does not come between the steps of a `DomEvents` sequence.
 - A component that renders an element it got as a prop does not render it again
   when only that component renders, as in React. A model that relied on the
   render has to change.

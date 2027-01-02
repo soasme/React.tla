@@ -726,6 +726,7 @@ External == \E result \in Env(world) : Happen(result)
 \* root.unmount()
 Unmount ==
     /\ status = "mounted"
+    /\ ~Sequencing
     /\ ~Busy
     /\ passive = <<>>
     /\ LET layout == Committer!Drop(tree, RootPath, "layout")
