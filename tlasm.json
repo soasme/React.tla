@@ -934,6 +934,13 @@
     {
       "spec": "tests/models/RenderSetState.tla",
       "config": "tests/models/RenderSetStateLimit.cfg"
+    },
+    {
+      "spec": "tests/models/RenderSideEffect.tla"
+    },
+    {
+      "spec": "tests/models/RenderSideEffect.tla",
+      "config": "tests/models/RenderSideEffect18.cfg"
     }
   ]
 }

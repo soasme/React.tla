@@ -1,0 +1,80 @@
+{
+  "about": "Render-phase side effects: unconditional writes, ref-guarded debounce (write ref, clearTimeout, setTimeout), React 18 StrictMode mount ref reset vs React 19 reuse, and same-value setState bailout invoking Render.",
+  "root": "App",
+  "stores": {
+    "calls": 0,
+    "deb": 0,
+    "fired": 0,
+    "seenC": 0,
+    "seenLast": -1
+  },
+  "components": {
+    "App": {
+      "state": { "v": 0, "peek": 0 },
+      "refreads": [["c", 0], ["last", -1]],
+      "reads": [
+        ["rCalls", "calls"],
+        ["rDeb", "deb"],
+        ["rFired", "fired"],
+        ["rC", "seenC"],
+        ["rLast", "seenLast"]
+      ],
+      "onRender": [
+        ["addref", "c", 1],
+        ["addstore", "calls", 1],
+        ["refguard", "last", "v", [
+          ["addstore", "deb", 1],
+          ["cleartimer", "fire"],
+          ["timer", "fire", 1]
+        ]]
+      ],
+      "tasks": [
+        ["fire", [["addstore", "fired", 1]]]
+      ],
+      "effects": [
+        {
+          "id": "lay",
+          "kind": "layout",
+          "deps": ["v"],
+          "setup": [
+            ["save", "seenC", "c"],
+            ["save", "seenLast", "last"]
+          ]
+        }
+      ],
+      "events": [
+        ["peek", [["add", "peek", 1]]],
+        ["v1", [["set", "v", 1]]],
+        ["same", [["set", "v", 1]]]
+      ],
+      "children": [
+        {
+          "type": "Show",
+          "props": [
+            ["calls", "rCalls"],
+            ["deb", "rDeb"],
+            ["fired", "rFired"],
+            ["seenC", "rC"],
+            ["seenLast", "rLast"]
+          ]
+        }
+      ]
+    },
+    "Show": {
+      "effects": [
+        {
+          "id": "saw",
+          "kind": "layout",
+          "deps": ["calls", "deb", "fired", "seenC", "seenLast"]
+        }
+      ]
+    }
+  },
+  "steps": [
+    { "event": ["App", "", "peek"] },
+    { "event": ["App", "", "v1"] },
+    { "event": ["App", "", "peek"] },
+    { "event": ["App", "", "same"] },
+    { "event": ["App", "", "peek"] }
+  ]
+}

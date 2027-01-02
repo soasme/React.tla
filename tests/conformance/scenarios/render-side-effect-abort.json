@@ -1,0 +1,56 @@
+{
+  "about": "A transition aborted when a sibling suspends still keeps the render-phase ref and world writes made by the earlier sibling.",
+  "root": "App",
+  "stores": { "writes": 0 },
+  "components": {
+    "App": {
+      "state": { "v": 0, "peek": 0 },
+      "transitions": ["pending"],
+      "reads": [
+        ["rWrites", "writes"]
+      ],
+      "events": [
+        ["go", [["start", "pending", [["set", "v", 1]]], ["task", "data"]]],
+        ["peek", [["add", "peek", 1]]]
+      ],
+      "children": [
+        {
+          "type": "Show",
+          "props": [
+            ["writes", "rWrites"]
+          ]
+        },
+        {
+          "suspense": [
+            { "type": "Writer", "props": [["v", "v"]] },
+            { "type": "Gate", "props": [["v", "v"]] }
+          ],
+          "fallback": []
+        }
+      ]
+    },
+    "Writer": {
+      "refreads": [["last", -1]],
+      "onRender": [
+        ["refguard", "last", "v", [
+          ["addstore", "writes", 1]
+        ]]
+      ]
+    },
+    "Gate": {
+      "suspends": { "resource": "data", "when": ["v", 1] }
+    },
+    "Show": {
+      "effects": [
+        { "id": "saw", "kind": "layout", "deps": ["writes"] }
+      ]
+    }
+  },
+  "steps": [
+    { "event": ["App", "", "peek"] },
+    { "event": ["App", "", "go"] },
+    { "event": ["App", "", "peek"] },
+    { "task": true },
+    { "event": ["App", "", "peek"] }
+  ]
+}

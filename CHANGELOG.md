@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- `WithSideEffect(output, result)` lets `Render` write refs (`SetRef(Self, ...)`),
+  update `world`, start or cancel tasks/timers, `Resolve`, `SetWorld`, `Listen`,
+  and `Unlisten` on every render invocation, including StrictMode's second call
+  and renders React later drops (aborted transitions, interrupted `Tear`
+  renders, suspended mounts). Under StrictMode on mount, React 18 resets the
+  component's own refs between the two calls and replays the entire `Rerender`
+  loop; React 19 keeps mount refs and replays only the final pass. State updates
+  and `FlushSync` are refused inside `WithSideEffect`. React 19's post-commit
+  prerender of suspended siblings only logs and does not re-apply side effects.
+  A model that defines its own `WithSideEffect` has to rename it.
 - The render after an error renders every pending lane, as React does: a
   transition that waits beside a sync render that throws is part of the retry,
   so it can remove the component that threw

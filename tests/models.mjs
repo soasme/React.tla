@@ -70,6 +70,8 @@ for (const [spec, why] of [
   ['RerenderEmpty', 'Rerender needs at least one update'],
   ['RerenderNonStateUpdate', 'Rerender only accepts Set, Update, or Reduce'],
   ['RerenderTransition', 'Rerender updates cannot be wrapped in Transition'],
+  ['RenderSideEffectState', 'WithSideEffect only accepts world writes, SetRef, tasks, Cancel, Resolve, SetWorld, Listen, or Unlisten'],
+  ['RenderSideEffectFlush', 'FlushSync cannot be used in WithSideEffect during render'],
 ].filter(() => shard === 1)) {
   const run = check(`tests/models/${spec}.tla`);
   const ok = run.status !== 0 && (run.stdout + run.stderr).includes(why);

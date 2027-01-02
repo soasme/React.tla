@@ -135,6 +135,14 @@ Rerender(updates) ==
     [suspend |-> FALSE, error |-> FALSE, children |-> <<>>,
      effects |-> <<>>, events |-> {}, rerender |-> updates]
 
+(* Side effects performed while Render runs: ref writes (SetRef(Self, ...)), *)
+(* world changes, starting or cancelling tasks/timers, Resolve, SetWorld,    *)
+(* Listen, and Unlisten. Wraps any Render return value (Output, Suspend,     *)
+(* SuspendOn, Throw, Rerender). Runs on every invocation of Render,          *)
+(* including StrictMode's second call and renders React later drops. State   *)
+(* updates belong in Rerender, not here.                                     *)
+WithSideEffect(output, result) == ("renderEffect" :> result) @@ output
+
 (* Effects. deps is the dependency array as a sequence: <<>> runs on mount *)
 (* only. The order in the sequence is the order of the hooks.              *)
 LayoutEffect(id, deps) ==
