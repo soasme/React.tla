@@ -55,6 +55,7 @@ always current.
 | browser pointer and focus transitions for `Env` | `EXTENDS React, ReactDOM`: `InitDom`, `NoTarget`, `PointerMove`, `PointerLeave`, `FocusMove`, `DomPrune`, `PointerTransitions`, `FocusTransitions` (`SetWorld` patches `world` between events) |
 | a discrete native event (`click`, `mouseup`, `touchend`) behind an `Env` result | `Discrete(result)` |
 | `useRef` | `SetRef`, `ReadRef(ctx, name, initial)` |
+| a render that writes a ref, writes `world`, or starts/cancels tasks | `WithSideEffect(output, result)` wrapping `Output`, `Suspend`, `SuspendOn`, `Throw`, or `Rerender` (no state updates or `FlushSync`) |
 | `findDOMNode`, removed APIs | `ctx.dom` (mounted DOM node `[path, gen]` or `NoInstance`; exact `$host` node in `RefCallback`), `FindDOMNode(ctx)`, `RemovedIn(major, api, value)` |
 | `forwardRef`, `useImperativeHandle` | `WithRef(element, ref)`, `ImperativeHandle(id, ForwardedRef(props), deps)`, `Invoke(handle, method, arg)` |
 | `useMemo`, `useContext`, `useSyncExternalStore`, `useDeferredValue`, `useOptimistic`, `useId`, `useFormStatus` | `WithHooks(state, <<UseMemo(..), UseContext(..), UseId(..), UseSelf(..), UseWorld(..), PerInstance(UseSyncExternalStore(..)), WithRefs(UseSyncExternalStore(..)), ..>>)` |

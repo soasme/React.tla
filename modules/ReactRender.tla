@@ -86,11 +86,13 @@ NewNode(element, gen) ==
 (* world is what the render reads. With a cut, the world changes after the *)
 (* component at cut.at rendered; order lists what rendered, and mark is    *)
 (* how long the log was at the cut.                                        *)
-EmptyWalk(world, refs, cut, retry) ==
+EmptyWalk(world, refs, tasks, settled, eventListeners, cut, retry) ==
     [nodes |-> EmptyFn, gens |-> gens, log |-> <<>>, pre |-> <<>>,
      susp |-> FALSE, waits |-> EmptyFn, retry |-> retry, abort |-> FALSE, env |-> EmptyFn,
      parent |-> NoInstance, root |-> NoInstance,
-     world |-> world, refs |-> refs, cut |-> cut, order |-> <<>>, mark |-> 0,
+     world |-> world, refs |-> refs, tasks |-> tasks, settled |-> settled,
+     eventListeners |-> eventListeners, cut |-> cut, stopped |-> FALSE,
+     order |-> <<>>, mark |-> 0,
      \* err: a component threw and nothing has caught it yet. errored: one
      \* threw at all. failed: the boundaries that are rendering fallbacks.
      err |-> FALSE, errored |-> FALSE, failed |-> {},
@@ -108,12 +110,26 @@ EmptyWalk(world, refs, cut, retry) ==
      \* What the component being rendered has of its props: see Component.
      same |-> {}]
 
-NoCut == [at |-> <<>>]
+EnvOf(acc) ==
+    [world |-> acc.world, snapshot |-> acc.snapshot, refs |-> acc.refs,
+     tasks |-> acc.tasks, settled |-> acc.settled, eventListeners |-> acc.eventListeners]
+
+WithEnv(acc, env) ==
+    [acc EXCEPT !.world = env.world, !.snapshot = env.snapshot, !.refs = env.refs,
+                !.tasks = env.tasks, !.settled = env.settled,
+                !.eventListeners = env.eventListeners]
+
+NoCut == [at |-> <<>>, stop |-> FALSE]
 
 Done(acc, path) ==
     LET a == [acc EXCEPT !.order = Append(@, path)]
     IN IF path # a.cut.at THEN a
-       ELSE [a EXCEPT !.world = a.cut.world, !.refs = a.cut.refs, !.mark = Len(a.log)]
+       ELSE IF a.cut.stop THEN [a EXCEPT !.stopped = TRUE, !.mark = Len(a.log)]
+       ELSE [a EXCEPT !.world = a.cut.world, !.snapshot = a.cut.world,
+                      !.refs = a.cut.refs, !.tasks = a.cut.tasks,
+                      !.settled = a.cut.settled,
+                      !.eventListeners = a.cut.eventListeners,
+                      !.mark = Len(a.log)]
 
 Rendered(element) == [e |-> "render", c |-> element.type, k |-> element.key]
 
@@ -308,7 +324,7 @@ Elements(props) == {props[f] : f \in {g \in DOMAIN props : IsElement(props[g])}}
 (* again if the owner did not.                                             *)
 Children(acc, path, elements, forced, lanes, sign, stop) ==
     LET Step(a, i) ==
-            IF \/ elements[i].type = "$hole" \/ a.abort \/ (stop /\ a.susp)
+            IF \/ elements[i].type = "$hole" \/ a.abort \/ a.stopped \/ (stop /\ a.susp)
                \* React 19 does not render the siblings of one that threw or paused for hydration.
                \/ (ReactMajor >= 19 /\ (a.err \/ a.hydrateFirst # {})) THEN a
             ELSE LET at == ChildPath(path, elements[i], sign * i)
@@ -327,7 +343,7 @@ ChildPaths(acc, path, elements, sign) ==
 
 \* Instances that did not render: keep them, and look below for updates.
 Bail(acc, path, lanes, stop) ==
-    Walk(acc, path, tree[path].el, FALSE, lanes, stop)
+    IF acc.stopped THEN acc ELSE Walk(acc, path, tree[path].el, FALSE, lanes, stop)
 
 \* A committed subtree that Suspense hides keeps its state and its queues.
 Hide(acc, path) ==
@@ -361,49 +377,182 @@ PassLog(element, memos, doubleMemos) ==
            [e |-> "memo", c |-> element.type, k |-> element.key,
             id |-> memos[(i + times - 1) \div times]]]
 
-RECURSIVE RenderLoop(_, _, _, _, _)
-RenderLoop(cfg, prev, qState, passLog, n) ==
-    LET derived == Derive(cfg.hooks, cfg.el.props, prev, cfg.at,
-                          [state |-> cfg.read @@ qState, deps |-> EmptyFn, run |-> <<>>,
+RefsOf(refs, self) == IF self \in DOMAIN refs THEN refs[self] ELSE EmptyFn
+
+WriteRef(refs, u) == Put(refs, u.to, Put(RefsOf(refs, u.to), u.hook, u.arg))
+
+RenderCancelled(t, cancel) ==
+    \E c \in cancel : /\ c.name = t.name /\ c.action = t.action
+                      /\ c.pending = t.pending /\ c.arg = t.arg
+
+RenderCancelledByName(t, result) ==
+    "cancelNames" \in DOMAIN result /\ ~t.action /\ t.name \in result.cancelNames
+
+RenderCancelTasks(ts, self, result) ==
+    IF result.cancel = {} /\ "cancelNames" \notin DOMAIN result THEN ts
+    ELSE LET Hit(t) == ~IsMessage(t) /\ t.ctx.self = self
+                       /\ (\/ RenderCancelled(t, result.cancel)
+                           \/ RenderCancelledByName(t, result))
+             kept == SelectSeq(ts, LAMBDA t : ~(Hit(t) /\ (~IsShared(t) \/ IsTimer(t))))
+         IN [i \in DOMAIN kept |->
+                IF Hit(kept[i]) THEN Put(kept[i], "silent", TRUE) ELSE kept[i]]
+
+RenderResolveOne(st, u) ==
+    IF u.name \in DOMAIN st /\ u.arg \in DOMAIN st[u.name] THEN st
+    ELSE Put(st, u.name, Put(IF u.name \in DOMAIN st THEN st[u.name] ELSE EmptyFn,
+                             u.arg, [done |-> TRUE]))
+
+RenderListenerStep(ls, u, type, ctx) ==
+    IF u.fn = "$listen" THEN
+        Append(ls, (IF "node" \in DOMAIN u THEN ("node" :> u.node) ELSE EmptyFn)
+                   @@ (IF "arg" \in DOMAIN u THEN ("arg" :> u.arg) ELSE EmptyFn)
+                   @@ [name |-> u.name, type |-> type, ctx |-> ctx])
+    ELSE LET SameNode(l) == IF "node" \in DOMAIN u
+                            THEN "node" \in DOMAIN l /\ l.node = u.node
+                            ELSE "node" \notin DOMAIN l
+             SameArg(l) == IF "arg" \in DOMAIN u
+                           THEN "arg" \in DOMAIN l /\ l.arg = u.arg
+                           ELSE "arg" \notin DOMAIN l
+             mine == {n \in DOMAIN ls :
+                         /\ ls[n].name = u.name
+                         /\ ls[n].ctx.self = u.to
+                         /\ SameNode(ls[n])
+                         /\ SameArg(ls[n])}
+             same == {n \in mine : ls[n].ctx = ctx}
+             among == IF same # {} THEN same ELSE mine
+             first == CHOOSE n \in among : \A m \in among : n <= m
+         IN IF mine = {} THEN ls
+            ELSE SubSeq(ls, 1, first - 1) \o SubSeq(ls, first + 1, Len(ls))
+
+ApplyRenderEffect(env, rendered, type, ctx, hydrating) ==
+    IF "renderEffect" \notin DOMAIN rendered THEN env
+    ELSE LET r == rendered.renderEffect
+             norm(u) == IF "to" \in DOMAIN u /\ u.to = Self THEN [u EXCEPT !.to = ctx.self] ELSE u
+         IN IF ~Assert(~Flushes(r),
+                       "FlushSync cannot be used in WithSideEffect during render")
+               \/ ~Assert(\A i \in DOMAIN r.updates :
+                             r.updates[i].fn \in {"$ref", "$resolve", "$world", "$listen", "$unlisten"},
+                          "WithSideEffect only accepts world writes, SetRef, tasks, Cancel, Resolve, SetWorld, Listen, or Unlisten; use Rerender for state updates during render")
+            THEN env
+            ELSE LET ups == [i \in DOMAIN r.updates |-> norm(r.updates[i])]
+                     nextRefs == FoldSeq(WriteRef, env.refs,
+                                         SelectSeq(ups, LAMBDA u : u.fn = "$ref"))
+                     nextWorld == FoldSeq(LAMBDA w, u : u.patch @@ w, r.world,
+                                          SelectSeq(ups, LAMBDA u : u.fn = "$world"))
+                     nextSettled == FoldSeq(RenderResolveOne, env.settled,
+                                            SelectSeq(ups, LAMBDA u : u.fn = "$resolve"))
+                     nextTasks == RenderCancelTasks(env.tasks, ctx.self, r)
+                                  \o [n \in 1..Len(r.tasks) |-> [type |-> type, ctx |-> ctx] @@ r.tasks[n]]
+                     nextLs == FoldSeq(LAMBDA ls, u : RenderListenerStep(ls, u, type, ctx),
+                                       env.eventListeners,
+                                       SelectSeq(ups, LAMBDA u : u.fn \in {"$listen", "$unlisten"}))
+                 IN [world |-> nextWorld,
+                     snapshot |-> IF hydrating THEN env.snapshot ELSE nextWorld,
+                     refs |-> nextRefs,
+                     tasks |-> nextTasks,
+                     settled |-> nextSettled,
+                     eventListeners |-> nextLs]
+
+ReadRefs(reads, refs, self) ==
+    [n \in DOMAIN reads |->
+        IF self \in DOMAIN refs /\ n \in DOMAIN refs[self]
+        THEN refs[self][n]
+        ELSE reads[n]]
+
+ResetMountRefs(env, baseRefs, self) ==
+    [env EXCEPT !.refs =
+        IF self \in DOMAIN baseRefs THEN Put(@, self, baseRefs[self])
+        ELSE RestrictRecord(@, DOMAIN @ \ {self})]
+
+RenderOnce(cfg, prev, qState, env) ==
+    LET read == ReadRefs(cfg.reads, env.refs, cfg.self)
+        at == [cfg.at EXCEPT !.world = env.snapshot, !.liveWorld = env.world, !.refs = env.refs]
+        derived == Derive(cfg.hooks, cfg.el.props, prev, at,
+                          [state |-> read @@ qState, deps |-> EmptyFn, run |-> <<>>,
                            behind |-> FALSE])
         state == IF "getDerivedStateFromProps" \in cfg.methods
                  THEN Apply("getDerivedStateFromProps", cfg.next, cfg.about)
                  ELSE IF cfg.catching THEN cfg.next
                  ELSE derived.state
         renderState == IF cfg.hasCtx THEN ("context" :> cfg.ctxVal) @@ state ELSE state
-        rendered == Render(cfg.el.type, cfg.el.props, renderState, cfg.world)
+        rendered == Render(cfg.el.type, cfg.el.props, renderState, env.world)
+        ctx == IF cfg.hasCtx
+               THEN [self |-> cfg.self, parent |-> cfg.parent, root |-> cfg.root,
+                     props |-> cfg.el.props, state |-> state, context |-> cfg.ctxVal]
+               ELSE [self |-> cfg.self, parent |-> cfg.parent, root |-> cfg.root,
+                     props |-> cfg.el.props, state |-> state]
+        env1 == ApplyRenderEffect(env, rendered, cfg.el.type, ctx, cfg.hydrating)
+    IN [derived |-> derived, state |-> state, rendered |-> rendered,
+        env |-> env1, hadEffect |-> "renderEffect" \in DOMAIN rendered]
+
+RECURSIVE RenderLoop(_, _, _, _, _, _, _, _)
+RenderLoop(cfg, prev, qState, env, passLog, n, hadEffect, replaying) ==
+    LET step == RenderOnce(cfg, prev, qState, env)
+        derived == step.derived
+        state == step.state
+        rendered == step.rendered
+        env1 == step.env
+        anyEffect == hadEffect \/ step.hadEffect
         rerendering == "rerender" \in DOMAIN rendered
         doubleMemos == n = 0 /\ ReactMajor >= 19 /\ cfg.strict
     IN IF rendered.error THEN
            [error |-> TRUE, suspend |-> FALSE, rendered |-> rendered,
-            qState |-> qState, state |-> state, derived |-> derived, log |-> <<>>]
+            qState |-> qState, state |-> state, derived |-> derived,
+            env |-> env1, log |-> <<>>]
        ELSE IF rendered.suspend THEN
            [error |-> FALSE, suspend |-> TRUE, rendered |-> rendered,
             qState |-> qState, state |-> state, derived |-> derived,
+            env |-> env1,
             log |-> IF ~Trace THEN <<>>
                     ELSE passLog \o PassLog(cfg.el, derived.run, FALSE)]
        ELSE IF rerendering THEN
            IF ~ValidRerender(rendered.rerender, cfg.class, cfg.self, cfg.stateKeys) THEN
                [error |-> TRUE, suspend |-> FALSE, rendered |-> rendered,
-                qState |-> qState, state |-> state, derived |-> derived, log |-> <<>>]
+                qState |-> qState, state |-> state, derived |-> derived,
+                env |-> env1, log |-> <<>>]
            ELSE IF n >= MaxReRenders THEN
                [error |-> TRUE, suspend |-> FALSE, rendered |-> rendered,
-                qState |-> qState, state |-> state, derived |-> derived, log |-> <<>>]
-           ELSE LET nextQ == FoldSeq(LAMBDA s, u : Queue!ApplyUpdateWith(s, u, cfg.world),
+                qState |-> qState, state |-> state, derived |-> derived,
+                env |-> env1, log |-> <<>>]
+           ELSE LET nextQ == FoldSeq(LAMBDA s, u : Queue!ApplyUpdateWith(s, u, env1.world),
                                      qState, rendered.rerender)
                     nextPrev == [prev EXCEPT !.state = derived.state,
                                              !.deps = derived.deps]
                     nextLog == IF ~Trace THEN <<>>
                                ELSE passLog \o PassLog(cfg.el, derived.run, doubleMemos)
-                IN RenderLoop(cfg, nextPrev, nextQ, nextLog, n + 1)
+                IN RenderLoop(cfg, nextPrev, nextQ, env1, nextLog, n + 1, anyEffect, replaying)
        ELSE LET finalPass == IF ~Trace THEN <<>>
                              ELSE passLog \o PassLog(cfg.el, derived.run, doubleMemos)
                 fullLog == IF ~Trace THEN <<>>
                            ELSE IF ~cfg.strict THEN finalPass
                            ELSE IF ReactMajor = 18 THEN finalPass \o finalPass
                            ELSE Append(finalPass, Rendered(cfg.el))
-            IN [error |-> FALSE, suspend |-> FALSE, rendered |-> rendered,
-                qState |-> qState, state |-> state, derived |-> derived, log |-> fullLog]
+                replay ==
+                    IF ~cfg.strict \/ replaying \/ ~anyEffect THEN
+                        [rendered |-> rendered, qState |-> qState, state |-> state,
+                         derived |-> derived, env |-> env1]
+                    ELSE IF ReactMajor = 18
+                    THEN LET keptTasks == IF cfg.mount
+                                          THEN SelectSeq(env1.tasks, LAMBDA t : t.ctx.self = cfg.self)
+                                          ELSE <<>>
+                             replayEnv == IF cfg.mount
+                                          THEN [ResetMountRefs(env1, cfg.baseRefs, cfg.self)
+                                                EXCEPT !.tasks = SelectSeq(@, LAMBDA t : t.ctx.self # cfg.self)]
+                                          ELSE env1
+                             second == RenderLoop(cfg, cfg.initPrev, cfg.initQ, replayEnv,
+                                                  <<>>, 0, FALSE, TRUE)
+                         IN IF keptTasks = <<>> THEN second
+                            ELSE [second EXCEPT !.env.tasks = keptTasks \o @]
+                    ELSE RenderOnce(cfg, prev, qState, env1) @@ [qState |-> qState]
+            IN [error |-> FALSE, suspend |-> FALSE, rendered |-> replay.rendered,
+                qState |-> replay.qState, state |-> replay.state,
+                derived |-> replay.derived, env |-> replay.env, log |-> fullLog]
+
+BailRender(cfg, prev, qState, env) ==
+    LET first == RenderOnce(cfg, prev, qState, env)
+    IN IF cfg.strict /\ first.hadEffect
+       THEN RenderOnce(cfg, prev, qState, first.env).env
+       ELSE first.env
 
 (* A component. forced: its parent rendered, so it was given a new element.*)
 Component(acc, path, element, forced, lanes, stop) ==
@@ -498,8 +647,11 @@ Component(acc, path, element, forced, lanes, stop) ==
                          [kind |-> "layout", tag |-> "callback", id |-> P.callbacks[i],
                           deps |-> <<>>, go |-> TRUE, ctx |-> bailCtx, old |-> bailCtx,
                           oldDeps |-> <<>>]]
-        cfg == [el |-> element, hooks |-> hooks, read |-> read, at |-> at,
+        cfg == [el |-> element, hooks |-> hooks, read |-> read, reads |-> reads, at |-> at,
                 world |-> acc.world, class |-> class, self |-> self,
+                parent |-> acc.parent, root |-> rootSelf,
+                hydrating |-> acc.hydrating, mount |-> mount, baseRefs |-> acc.refs,
+                initPrev |-> old, initQ |-> P.state,
                 stateKeys |-> DOMAIN queued, strict |-> StrictMode /\ ~acc.server,
                 hasCtx |-> hasCtx, ctxVal |-> ctxVal, methods |-> methods,
                 catching |-> catching, about |-> about, next |-> next]
@@ -531,7 +683,7 @@ Component(acc, path, element, forced, lanes, stop) ==
           /\ Assert(FALSE, "useDeferredValue is not modelled in a hidden Activity")
        THEN acc
        ELSE IF need /\ ~skip THEN
-           LET res == RenderLoop(cfg, old, P.state, <<>>, 0)
+           LET res == RenderLoop(cfg, old, P.state, EnvOf(acc), <<>>, 0, FALSE, FALSE)
                finalRendered == res.rendered
                finalState == res.state
                finalDerived == res.derived
@@ -581,13 +733,13 @@ Component(acc, path, element, forced, lanes, stop) ==
                                    !.parent = acc.parent, !.root = rootSelf,
                                    !.stale = IF called THEN {} ELSE @,
                                    !.last = IF acc.under THEN ctx ELSE @]
-               logged == [started EXCEPT !.log = IF Trace THEN @ \o res.log ELSE @]
+               logged == [WithEnv(started, res.env) EXCEPT !.log = IF Trace THEN @ \o res.log ELSE @]
            IN IF /\ acc.off /\ (res.error \/ res.suspend)
                  /\ Assert(FALSE, "A component that throws or suspends is not modelled in a hidden Activity")
               THEN acc
-              ELSE IF res.error THEN [started EXCEPT !.err = TRUE, !.errored = TRUE]
+              ELSE IF res.error THEN [WithEnv(started, res.env) EXCEPT !.err = TRUE, !.errored = TRUE]
               ELSE IF res.suspend THEN
-                  [started EXCEPT !.susp = TRUE,
+                  [WithEnv(started, res.env) EXCEPT !.susp = TRUE,
                        !.waits = IF "wait" \in DOMAIN finalRendered
                                  THEN AddWait(@, finalRendered.wait.name, finalRendered.wait.arg)
                                  ELSE @,
@@ -607,7 +759,11 @@ Component(acc, path, element, forced, lanes, stop) ==
                    IN [below EXCEPT !.nodes = Put(@, path, done),
                                     !.parent = acc.parent, !.root = acc.root, !.same = acc.same]
        ELSE LET \* An update that left the state as it was: render, then stop.
-                seen == IF P.processed /\ ~skip THEN Done(RenderLog(started, element, <<>>), path)
+                bailEnv == IF P.processed /\ ~skip
+                           THEN BailRender(cfg, old, P.state, EnvOf(acc))
+                           ELSE EnvOf(acc)
+                seen == IF P.processed /\ ~skip
+                        THEN Done(RenderLog(WithEnv(started, bailEnv), element, <<>>), path)
                         ELSE started
                 below == FoldSeq(LAMBDA a, c : Bail(a, c, lanes, stop),
                                  [seen EXCEPT !.parent = self, !.root = rootSelf, !.same = same], old.kids)
@@ -679,13 +835,13 @@ Boundary(acc, path, element, forced, lanes, stop) ==
                                    !.waits = acc.waits,
                                    !.log = acc.log \o @, !.pre = acc.pre \o @]
               ELSE
-                  LET spare == Children([probe EXCEPT !.nodes = acc.nodes, !.log = <<>>, !.pre = <<>>],
+                  LET spare == Children([WithEnv(probe, EnvOf(first)) EXCEPT !.nodes = acc.nodes, !.log = <<>>, !.pre = <<>>],
                                         path, element.fallback, TRUE, lanes, -1, FALSE)
                       others == ChildPaths(spare, path, element.fallback, -1)
                       node == [shown EXCEPT !.showing = "fallback", !.kids = others,
                                             !.content = <<>>, !.fallback = others,
                                             !.waits = first.waits]
-                  IN [acc EXCEPT !.nodes = Put(spare.nodes, path, node),
+                  IN [WithEnv(acc, EnvOf(spare)) EXCEPT !.nodes = Put(spare.nodes, path, node),
                                  !.gens = spare.gens,
                                  !.err = @ \/ first.err \/ spare.err,
                                  !.errored = @ \/ first.errored \/ spare.errored,
@@ -748,7 +904,7 @@ Boundary(acc, path, element, forced, lanes, stop) ==
                                                       !.hidden = FALSE, !.deps = acc.env,
                                                       !.ssrTried = TRUE, !.waits = hfirst.waits,
                                                       !.ssrLane = IF acc.ssrLane # "" THEN acc.ssrLane ELSE @]
-                              IN [acc EXCEPT !.nodes = Put(@, path, node),
+                              IN [WithEnv(acc, EnvOf(hfirst)) EXCEPT !.nodes = Put(@, path, node),
                                              !.err = @ \/ hfirst.err,
                                              !.errored = @ \/ hfirst.errored,
                                              !.log = @ \o hfirst.log]
@@ -791,7 +947,7 @@ Boundary(acc, path, element, forced, lanes, stop) ==
                                                    !.noReplay = acc.noReplay \cup @ \cup {path},
                                                    !.log = acc.log \o @, !.pre = acc.pre \o @]
                             ELSE
-                                LET cspare == Children([cprobe EXCEPT !.nodes = acc.nodes,
+                                LET cspare == Children([WithEnv(cprobe, EnvOf(cfirst)) EXCEPT !.nodes = acc.nodes,
                                                                       !.log = <<>>, !.pre = <<>>],
                                                        path, element.fallback, TRUE, lanes, -1, FALSE)
                                     cothers == ChildPaths(cspare, path, element.fallback, -1)
@@ -801,7 +957,7 @@ Boundary(acc, path, element, forced, lanes, stop) ==
                                                            !.ssrTree = EmptyFn, !.ssrTried = FALSE,
                                                            !.ssrLane = ""]
                                     cafter == IF ReactMajor = 18 THEN <<>> ELSE call.log
-                                IN [acc EXCEPT !.nodes = Put(cspare.nodes, path, cnode),
+                                IN [WithEnv(acc, EnvOf(cspare)) EXCEPT !.nodes = Put(cspare.nodes, path, cnode),
                                                !.gens = cspare.gens,
                                                !.err = @ \/ cfirst.err \/ cspare.err,
                                                !.errored = @ \/ cfirst.errored \/ cspare.errored,
@@ -835,14 +991,14 @@ Boundary(acc, path, element, forced, lanes, stop) ==
               ELSE IF "transition" \in lanes /\ ~mount /\ old.showing = "content"
                       /\ old.content # <<>> THEN
                   \* A transition never hides what is on screen: it waits.
-                  LET spare == Children([probe EXCEPT !.nodes = EmptyFn], path,
+                  LET spare == Children([WithEnv(probe, EnvOf(first)) EXCEPT !.nodes = EmptyFn], path,
                                         element.fallback, TRUE, lanes, -1, FALSE)
-                  IN [started EXCEPT !.abort = TRUE, !.waits = first.waits,
+                  IN [WithEnv(started, EnvOf(spare)) EXCEPT !.abort = TRUE, !.waits = first.waits,
                                      !.log = acc.log \o first.log \o spare.log,
                                      !.errored = @ \/ first.errored]
               ELSE
                   LET kept == IF mount THEN <<>> ELSE old.content
-                      hidden == FoldSeq(Hide, [probe EXCEPT !.nodes = acc.nodes], kept)
+                      hidden == FoldSeq(Hide, [WithEnv(probe, EnvOf(first)) EXCEPT !.nodes = acc.nodes], kept)
                       spare == Children([hidden EXCEPT !.log = <<>>], path, element.fallback,
                                         fresh \/ old.showing = "content", lanes, -1, FALSE)
                       others == ChildPaths(spare, path, element.fallback, -1)
@@ -861,7 +1017,7 @@ Boundary(acc, path, element, forced, lanes, stop) ==
                             /\ p = kept[n] \/ Below(kept[n], p)
                         /\ Assert(FALSE, "An Activity in content that Suspense hides is not modelled")
                      THEN acc ELSE
-                     [acc EXCEPT !.nodes = Put(spare.nodes, path, node),
+                     [WithEnv(acc, EnvOf(spare)) EXCEPT !.nodes = Put(spare.nodes, path, node),
                                  !.gens = spare.gens,
                                  !.err = @ \/ first.err \/ spare.err,
                                  !.errored = @ \/ first.errored \/ spare.errored,
@@ -1005,7 +1161,7 @@ Caught(acc, path, element, forced, lanes, stop) ==
                /\ Assert(FALSE, "An error boundary needs getDerivedStateFromError: componentDidCatch alone is not modelled")
        THEN first
        ELSE IF "getDerivedStateFromError" \notin init["$class"] THEN first
-       ELSE LET second == Component([acc EXCEPT !.err = FALSE, !.errored = TRUE,
+       ELSE LET second == Component([WithEnv(acc, EnvOf(first)) EXCEPT !.err = FALSE, !.errored = TRUE,
                                                 !.log = first.log, !.failed = @ \cup {path}],
                                     path, element, forced, lanes, stop)
             IN [second EXCEPT !.failed = acc.failed, !.err = acc.err \/ second.err]
@@ -1046,35 +1202,37 @@ Concealed(nodes) ==
                                         ELSE [@[n] EXCEPT !.ctx = node.last]]]
     IN [p \in DOMAIN nodes |-> settle(p)]
 
-RenderTree(root, lanes, world, refs, cut) ==
-    LET walk == Walk(EmptyWalk(world, refs, cut, {}), Root, root, FALSE, lanes, FALSE)
+RenderTree(root, lanes, world, refs, tasks, settled, eventListeners, cut) ==
+    LET walk == Walk(EmptyWalk(world, refs, tasks, settled, eventListeners, cut, {}),
+                     Root, root, FALSE, lanes, FALSE)
     IN [walk EXCEPT !.nodes = Concealed(@)]
 
-RetryTree(root, retry, world, refs) ==
-    LET walk == Walk(EmptyWalk(world, refs, NoCut, retry), Root, root, FALSE, {}, FALSE)
+RetryTree(root, retry, world, refs, tasks, settled, eventListeners) ==
+    LET walk == Walk(EmptyWalk(world, refs, tasks, settled, eventListeners, NoCut, retry),
+                     Root, root, FALSE, {}, FALSE)
     IN [walk EXCEPT !.nodes = Concealed(@)]
 
 (* Server rendering and hydration *)
 ServerRender(root, world) ==
-    LET walk == Walk([EmptyWalk(world, EmptyFn, NoCut, {}) EXCEPT !.server = TRUE],
+    LET walk == Walk([EmptyWalk(world, EmptyFn, <<>>, EmptyFn, <<>>, NoCut, {}) EXCEPT !.server = TRUE],
                      Root, root, FALSE, {"default"}, FALSE)
     IN [walk EXCEPT !.log = @ \o walk.pre, !.pre = <<>>]
 
-HydrationRender(root, world, snapshot, serverNodes, streaming) ==
-    Walk([EmptyWalk(world, EmptyFn, NoCut, {}) EXCEPT
+HydrationRender(root, world, refs, tasks, settled, eventListeners, snapshot, serverNodes, streaming) ==
+    Walk([EmptyWalk(world, refs, tasks, settled, eventListeners, NoCut, {}) EXCEPT
               !.snapshot = snapshot, !.hydrating = TRUE,
               !.serverNodes = serverNodes, !.streaming = streaming],
          Root, root, FALSE, {"default"}, FALSE)
 
-HydrateTree(root, paths, world, refs, snapshot, streaming, ssrLane) ==
-    LET walk == Walk([EmptyWalk(world, refs, NoCut, {}) EXCEPT
+HydrateTree(root, paths, world, refs, tasks, settled, eventListeners, snapshot, streaming, ssrLane) ==
+    LET walk == Walk([EmptyWalk(world, refs, tasks, settled, eventListeners, NoCut, {}) EXCEPT
                           !.snapshot = snapshot, !.streaming = streaming,
                           !.hydrate = paths, !.ssrLane = ssrLane],
                      Root, root, FALSE, {}, FALSE)
     IN [walk EXCEPT !.nodes = Concealed(@)]
 
 StreamRender(path, element, env, world) ==
-    LET base == [EmptyWalk(world, EmptyFn, NoCut, {}) EXCEPT !.server = TRUE, !.env = env]
+    LET base == [EmptyWalk(world, EmptyFn, <<>>, EmptyFn, <<>>, NoCut, {}) EXCEPT !.server = TRUE, !.env = env]
         walk == Boundary(base, path, element, TRUE, {"default"}, FALSE)
     IN [walk EXCEPT !.log = @ \o walk.pre, !.pre = <<>>]
 =============================================================================

@@ -233,7 +233,7 @@ Extend `React` and give a value to each constant in the `.cfg` file.
 | `Trace` | `TRUE` records renders and effects in `log`; `FALSE` checks fewer states |
 | `RootElement` | what `root.render()` gets: `Element(type, props)`, with `Hydrate`, `WithTasks`, `WithClock` or `EventsWhenQuiescent` around it |
 | `InitialWorld` | everything outside React: a server, a store |
-| `Render(type, props, state, world)` | `Output(children, effects, events)` (or `WithEvents(output, fn)`), `Suspend`, `SuspendOn(name, arg)`, `Throw` or `Rerender(updates)` |
+| `Render(type, props, state, world)` | `Output(children, effects, events)` (or `WithEvents(output, fn)`), `Suspend`, `SuspendOn(name, arg)`, `Throw` or `Rerender(updates)`, any wrapped with `WithSideEffect(output, result)` |
 | `InitState(type, props)` | a record with one field for each `useState` and `useReducer`, with `WithHooks` for the other hooks |
 | `Do(type, action, ctx, world)` | what an effect, cleanup, handler or finished task does |
 | `Apply(fn, value, arg)` | your functional updaters, reducers, memos and snapshots; `NoUpdaters` if none |

@@ -126,6 +126,15 @@ function act(actions, ctx, lane) {
     else if (kind === 'add') ctx.set[hook]((old) => old + n);
     else if (kind === 'mul') ctx.set[hook]((old) => old * n);
     else if (kind === 'setref') ctx.refs[hook] = n;
+    else if (kind === 'addref') ctx.refs[hook] = (ctx.refs[hook] ?? 0) + n;
+    else if (kind === 'addstore') setStore(hook, (stores[hook] ?? 0) + n);
+    else if (kind === 'refguard') {
+      const v = value(ctx.props, ctx.state, n);
+      if ((ctx.refs[hook] ?? -1) !== v) {
+        ctx.refs[hook] = v;
+        act(rest, ctx);
+      }
+    }
     else if (kind === 'snap') ctx.set[hook](value(ctx.props, ctx.state, n));
     else if (kind === 'keep') ctx.refs[hook] = value(ctx.props, ctx.state, n);
     else if (kind === 'save') setStore(hook, ctx.refs[n] ?? 0);
@@ -366,6 +375,7 @@ function component(name) {
     }
     // reads: [field, store], read while rendering.
     const read = Object.fromEntries((c.reads ?? []).map(([field, store]) => [field, stores[store]]));
+    if (c.onRender) act(c.onRender, ctx);
     tearAfter(name, __key);
     if (c.rerender) {
       const [op, lhs, rhs] = c.rerender.when;

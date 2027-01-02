@@ -202,24 +202,65 @@ RerenderUpdates(c, props, state, actions) ==
              [] a[1] = "snap" -> Set(Self, a[2], Value(props, state, a[3]))
              [] a[1] = "dispatch" -> Reduce(Self, a[2], Reducers(c)[a[2]][1], a[3])]
 
+NoRefVals == [x \in {} |-> 0]
+
+RECURSIVE RenderAct(_, _, _, _, _, _)
+RenderAct(c, res, actions, props, state, refVals) ==
+    IF actions = <<>> THEN [res |-> res, refVals |-> refVals]
+    ELSE LET a == Head(actions)
+             cur(name) == IF name \in DOMAIN refVals THEN refVals[name] ELSE state[name]
+             putRef(name, v) == [res |-> [res EXCEPT !.updates =
+                                             Append(@, SetRef(Self, name, v))],
+                                 refVals |-> (name :> v) @@ refVals]
+             done ==
+                CASE a[1] = "setref" -> putRef(a[2], a[3])
+                  [] a[1] = "addref" -> putRef(a[2], cur(a[2]) + a[3])
+                  [] a[1] = "keep" -> putRef(a[2], Value(props, state, a[3]))
+                  [] a[1] = "store" ->
+                       [res |-> [res EXCEPT !.world.stores[a[2]] = a[3]],
+                        refVals |-> refVals]
+                  [] a[1] = "addstore" ->
+                       [res |-> [res EXCEPT !.world.stores[a[2]] = @ + a[3]],
+                        refVals |-> refVals]
+                  [] a[1] = "refguard" ->
+                       LET v == Value(props, state, a[3])
+                       IN IF cur(a[2]) = v THEN [res |-> res, refVals |-> refVals]
+                          ELSE LET s1 == putRef(a[2], v)
+                               IN RenderAct(c, s1.res, a[4], props, state, s1.refVals)
+                  [] a[1] = "timer" ->
+                       [res |-> [res EXCEPT !.tasks = Append(@, Timer(a[2], 0, a[3]))],
+                        refVals |-> refVals]
+                  [] a[1] = "cleartimer" ->
+                       [res |-> CancelNamed(res, {a[2]}), refVals |-> refVals]
+                  [] a[1] = "task" ->
+                       [res |-> [res EXCEPT !.tasks = Append(@, Task(a[2], 0))],
+                        refVals |-> refVals]
+                  [] a[1] = "micro" ->
+                       [res |-> [res EXCEPT !.tasks = Append(@, Microtask(a[2], 0))],
+                        refVals |-> refVals]
+         IN RenderAct(c, done.res, Tail(actions), props, state, done.refVals)
+
 ScnRender(c, props, state, w) ==
     IF /\ Has(Type(c), "throws")
        /\ Value(props, state, Type(c).throws[1]) = Type(c).throws[2]
     THEN Throw
     ELSE IF Suspends(c, props, state, w) THEN Suspend
-    ELSE IF /\ Has(Type(c), "rerender")
-            /\ RerenderMatch(Type(c).rerender.when, props, state)
-    THEN Rerender(RerenderUpdates(c, props, state, Type(c).rerender.actions))
     ELSE LET d == Type(c)
-             fx == Opt(d, "effects", <<>>)
-             events == Opt(d, "events", <<>>)
-             \* reads: <<field, store>>, read from the world while rendering.
-             reads == Opt(d, "reads", <<>>)
-             seen == [f \in {reads[i][1] : i \in DOMAIN reads} |->
-                         w.stores[reads[CHOOSE i \in DOMAIN reads : reads[i][1] = f][2]]]
-         IN Output(Children(c, props, IF reads = <<>> THEN state ELSE state @@ seen),
-                   [i \in 1..Len(fx) |-> ToEffect(fx[i], props, state)],
-                   {events[i][1] : i \in 1..Len(events)})
+             base == IF /\ Has(d, "rerender")
+                        /\ RerenderMatch(d.rerender.when, props, state)
+                     THEN Rerender(RerenderUpdates(c, props, state, d.rerender.actions))
+                     ELSE LET fx == Opt(d, "effects", <<>>)
+                              events == Opt(d, "events", <<>>)
+                              \* reads: <<field, store>>, read from the world while rendering.
+                              reads == Opt(d, "reads", <<>>)
+                              seen == [f \in {reads[i][1] : i \in DOMAIN reads} |->
+                                          w.stores[reads[CHOOSE i \in DOMAIN reads : reads[i][1] = f][2]]]
+                          IN Output(Children(c, props, IF reads = <<>> THEN state ELSE state @@ seen),
+                                    [i \in 1..Len(fx) |-> ToEffect(fx[i], props, state)],
+                                    {events[i][1] : i \in 1..Len(events)})
+         IN IF Has(d, "onRender")
+            THEN WithSideEffect(base, RenderAct(c, Nothing(w), d.onRender, props, state, NoRefVals).res)
+            ELSE base
 
 Named(pairs, name) ==
     IF \E i \in 1..Len(pairs) : pairs[i][1] = name
@@ -242,6 +283,10 @@ Act(c, result, actions, ctx, trans) ==
                   [] a[1] = "dispatch" -> add(Reduce(ctx.self, a[2], Reducers(c)[a[2]][1], a[3]))
                   [] a[1] = "setref" -> [result EXCEPT !.updates =
                                              Append(@, SetRef(ctx.self, a[2], a[3]))]
+                  [] a[1] = "addref" -> [result EXCEPT !.updates =
+                                             Append(@, SetRef(ctx.self, a[2],
+                                                              ReadRef(ctx, a[2], 0) + a[3]))]
+                  [] a[1] = "addstore" -> [result EXCEPT !.world.stores[a[2]] = @ + a[3]]
                   \* ref.current = n, with the n of the render
                   [] a[1] = "keep" -> [result EXCEPT !.updates =
                                            Append(@, SetRef(ctx.self, a[2],

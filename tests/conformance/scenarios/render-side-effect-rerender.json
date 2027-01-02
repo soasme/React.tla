@@ -1,0 +1,54 @@
+{
+  "about": "Under StrictMode with a render-phase setState (Rerender), React 18 replays the entire re-render loop while React 19 replays only the final pass.",
+  "root": "App",
+  "stores": { "calls": 0, "seenC": 0 },
+  "components": {
+    "App": {
+      "state": { "p": 0, "prev": 0, "peek": 0 },
+      "refreads": [["c", 0]],
+      "reads": [
+        ["rCalls", "calls"],
+        ["rC", "seenC"]
+      ],
+      "onRender": [
+        ["addref", "c", 1],
+        ["addstore", "calls", 1]
+      ],
+      "rerender": {
+        "when": ["neqField", "prev", "p"],
+        "actions": [["snap", "prev", "p"]]
+      },
+      "effects": [
+        {
+          "id": "lay",
+          "kind": "layout",
+          "deps": ["p"],
+          "setup": [["save", "seenC", "c"]]
+        }
+      ],
+      "events": [
+        ["bump", [["add", "p", 1]]],
+        ["peek", [["add", "peek", 1]]]
+      ],
+      "children": [
+        {
+          "type": "Show",
+          "props": [
+            ["calls", "rCalls"],
+            ["seenC", "rC"]
+          ]
+        }
+      ]
+    },
+    "Show": {
+      "effects": [
+        { "id": "saw", "kind": "layout", "deps": ["calls", "seenC"] }
+      ]
+    }
+  },
+  "steps": [
+    { "event": ["App", "", "peek"] },
+    { "event": ["App", "", "bump"] },
+    { "event": ["App", "", "peek"] }
+  ]
+}

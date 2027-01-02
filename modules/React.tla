@@ -118,8 +118,11 @@ LOCAL PendingLane(t, lane) ==
 LOCAL Fail(walk, lanes, base, entries) ==
     LET drop(kind) == IF status = "new" THEN <<>>
                       ELSE Committer!Drop(tree, RootPath, kind)
-        s == Committer!RunOps([base EXCEPT !.tree = EmptyTree, !.log = Log(entries)],
-                              drop("layout"), "sync")
+        seeded == [base EXCEPT !.tree = EmptyTree, !.world = walk.world,
+                               !.tasks = walk.tasks, !.refs = walk.refs,
+                               !.eventListeners = walk.eventListeners,
+                               !.settled = walk.settled, !.log = Log(entries)]
+        s == Committer!RunOps(seeded, drop("layout"), "sync")
     IN /\ tree' = EmptyTree
        /\ world' = s.world
        /\ tasks' = s.tasks
@@ -164,9 +167,12 @@ LOCAL Commit(walk, lanes, base) ==
                  \o (IF atOnce THEN <<>> ELSE replay)
                  \o (IF walk.pre = <<>> THEN <<>>
                      ELSE <<[run |-> "renders", log |-> walk.pre]>>)
-        s == Committer!RunOps([base EXCEPT !.tree = new,
-                                           !.log = Log(walk.before \o entries)],
-                              layout, "sync")
+        seeded == [base EXCEPT !.tree = new, !.world = walk.world,
+                               !.tasks = walk.tasks, !.refs = walk.refs,
+                               !.eventListeners = walk.eventListeners,
+                               !.settled = walk.settled,
+                               !.log = Log(walk.before \o entries)]
+        s == Committer!RunOps(seeded, layout, "sync")
     IN /\ tree' = Committer!Settle(s.tree)
        /\ world' = s.world
        /\ tasks' = s.tasks
@@ -181,12 +187,15 @@ LOCAL Commit(walk, lanes, base) ==
        /\ settled' = DropSettled(s.settled, s.tasks)
        /\ status' = "mounted"
 
-LOCAL Clean(lanes) == Renderer!RenderTree(Root, lanes, world, refs, Renderer!NoCut)
-LOCAL CleanRetry(paths) == Renderer!RetryTree(Root, paths, world, refs)
+LOCAL CleanFrom(lanes, w, r, ts, st, ls) ==
+    Renderer!RenderTree(Root, lanes, w, r, ts, st, ls, Renderer!NoCut)
+LOCAL Clean(lanes) == CleanFrom(lanes, world, refs, tasks, settled, eventListeners)
+LOCAL CleanRetry(paths) ==
+    Renderer!RetryTree(Root, paths, world, refs, tasks, settled, eventListeners)
 LOCAL CleanHydrate(paths) ==
-    Renderer!HydrateTree(Root, paths, world, refs, ServerWorld, Streams, "")
-LOCAL CleanHydrateAt(paths, lane) ==
-    Renderer!HydrateTree(Root, paths, world, refs, ServerWorld, Streams, lane)
+    Renderer!HydrateTree(Root, paths, world, refs, tasks, settled, eventListeners, ServerWorld, Streams, "")
+LOCAL CleanHydrateAtFrom(paths, lane, w, r, ts, st, ls) ==
+    Renderer!HydrateTree(Root, paths, w, r, ts, st, ls, ServerWorld, Streams, lane)
 
 (* React 19 holds transitions back while an async action is in flight; the *)
 (* catch-up of a deferred value is not one.                                *)
@@ -202,14 +211,22 @@ LOCAL DoRender(attempted) ==
     LET first == Clean(attempted)
         lanes == IF first.errored THEN RetryLanes(attempted) ELSE attempted
         \* The log has both renders; Commit has nothing left to repeat.
-        walk == [IF first.errored THEN [Clean(lanes) EXCEPT !.log = first.log \o @] ELSE first
+        walk == [IF first.errored
+                 THEN [CleanFrom(lanes, first.world, first.refs, first.tasks,
+                                 first.settled, first.eventListeners)
+                       EXCEPT !.log = first.log \o @]
+                 ELSE first
                  EXCEPT !.errored = FALSE]
         stale == /\ "transition" \in lanes /\ ~walk.abort /\ ~walk.err
                  /\ \E p \in DOMAIN walk.nodes :
-                       Committer!Stale(p, walk.nodes[p], world, refs)
-        done == IF stale THEN [walk EXCEPT !.log = @ \o @] ELSE walk
+                       Committer!Stale(p, walk.nodes[p], walk.world, walk.refs)
+        redo == CleanFrom(lanes, walk.world, walk.refs, walk.tasks,
+                          walk.settled, walk.eventListeners)
+        done == IF stale THEN [redo EXCEPT !.log = walk.log \o @] ELSE walk
     IN IF walk.hydrateFirst # {} THEN
-           LET hwalk == CleanHydrateAt(walk.hydrateFirst, Renderer!BumpedLane(lanes))
+           LET hwalk == CleanHydrateAtFrom(walk.hydrateFirst, Renderer!BumpedLane(lanes),
+                                           walk.world, walk.refs, walk.tasks,
+                                           walk.settled, walk.eventListeners)
            IN IF /\ hwalk.errored
                  /\ Assert(FALSE, "A component that throws is not modelled under Hydrate")
               THEN FALSE
@@ -217,8 +234,14 @@ LOCAL DoRender(attempted) ==
        ELSE IF walk.abort \/ walk.delay
        THEN /\ blocked' = [on |-> TRUE, waits |-> walk.waits]
             /\ log' = Log(walk.log)
-            /\ UNCHANGED <<tree, gens, world, tasks, refs, eventListeners, passive, flushNow,
-                           status, settled>>
+            /\ tree' = IF walk.world = world /\ walk.refs = refs THEN tree
+                       ELSE Committer!Notify(tree, walk.world, walk.refs)
+            /\ world' = walk.world
+            /\ tasks' = walk.tasks
+            /\ refs' = walk.refs
+            /\ eventListeners' = walk.eventListeners
+            /\ settled' = DropSettled(walk.settled, walk.tasks)
+            /\ UNCHANGED <<gens, passive, flushNow, status>>
        ELSE Commit(done, lanes, State(tree, world, tasks, log))
 
 LOCAL DoRenderRetry(paths) ==
@@ -270,10 +293,14 @@ LOCAL HydrateRoot ==
        ELSE IF /\ server.susp
                /\ Assert(FALSE, "A component suspended outside Suspense in server rendering")
        THEN FALSE
-       ELSE LET first == Renderer!HydrationRender(Root, world, ServerWorld, server.nodes, Streams)
+       ELSE LET first == Renderer!HydrationRender(Root, world, refs, tasks, settled, eventListeners,
+                                                  ServerWorld, server.nodes, Streams)
                 differs == Renderer!Html(server.nodes, RootPath)
                                # Renderer!Html(first.nodes, RootPath)
-                client == IF differs THEN Clean({"default"}) ELSE first
+                client == IF differs
+                          THEN CleanFrom({"default"}, first.world, first.refs, first.tasks,
+                                         first.settled, first.eventListeners)
+                          ELSE first
             IN IF /\ first.errored \/ client.errored
                   /\ Assert(FALSE, "A component that throws is not modelled under Hydrate")
                THEN FALSE ELSE
@@ -553,16 +580,24 @@ LOCAL OutsideCtx ==
     [self |-> NoInstance, parent |-> NoInstance, root |-> NoInstance,
      props |-> NoProps, state |-> NoProps]
 
-\* The state after an Env result: its world, updates, tasks and refs.
-LOCAL Outside(result) ==
-    LET mine == [result EXCEPT !.updates =
-                    [n \in DOMAIN @ |->
-                        IF @[n].fn = "$emit" THEN [@[n] EXCEPT !.from = "world"]
-                        ELSE @[n]]]
+\* The state after an Env result applied onto `base` (merging changed record
+\* fields of `result.world` when `base.world` already differs from `world`).
+LOCAL OutsideFrom(base, result) ==
+    LET mergedWorld == IF base.world = world THEN result.world
+                       ELSE LET changed == {k \in DOMAIN result.world :
+                                               result.world[k] # world[k]}
+                            IN [k \in DOMAIN base.world |->
+                                    IF k \in changed THEN result.world[k] ELSE base.world[k]]
+        mine == [result EXCEPT !.world = mergedWorld,
+                    !.updates =
+                        [n \in DOMAIN @ |->
+                            IF @[n].fn = "$emit" THEN [@[n] EXCEPT !.from = "world"]
+                            ELSE @[n]]]
         lane == IF "discrete" \in DOMAIN result THEN "sync" ELSE "default"
-        s == Committer!Absorb(State(tree, world, tasks, log), mine, Outsider,
-                              OutsideCtx, lane)
+        s == Committer!Absorb(base, mine, Outsider, OutsideCtx, lane)
     IN [s EXCEPT !.tree = Committer!Notify(@, s.world, s.refs)]
+
+LOCAL Outside(result) == OutsideFrom(State(tree, world, tasks, log), result)
 
 \* The tree without the updates that no one hears of.
 LOCAL Unstale(t) == [p \in DOMAIN t |-> [t[p] EXCEPT !.stale = {}]]
@@ -593,17 +628,32 @@ Tear(result, At(_)) ==
     /\ TransitionReady
     /\ ~blocked.on
     /\ LET clean == Clean(TransitionLanes)
-           heard == Outside(result)
-       IN /\ heard.world # world
+           outer == Outside(result)
+       IN /\ outer.world # world
           /\ ~clean.abort
           /\ \E n \in DOMAIN clean.order :
                 LET at == clean.order[n]
-                    cut == [at |-> at, world |-> heard.world, refs |-> heard.refs]
-                    walk == Renderer!RenderTree(Root, TransitionLanes, world, refs, cut)
+                    stopCut == [at |-> at, stop |-> TRUE]
+                    pre == Renderer!RenderTree(Root, TransitionLanes, world, refs,
+                                               tasks, settled, eventListeners, stopCut)
+                    preState == [tree |-> IF pre.world = world /\ pre.refs = refs THEN tree
+                                          ELSE Committer!Notify(tree, pre.world, pre.refs),
+                                 world |-> pre.world, tasks |-> pre.tasks,
+                                 refs |-> pre.refs, eventListeners |-> pre.eventListeners,
+                                 log |-> log, settled |-> pre.settled]
+                    heard == OutsideFrom(preState, result)
+                    cut == [at |-> at, stop |-> FALSE,
+                            world |-> heard.world, refs |-> heard.refs,
+                            tasks |-> heard.tasks, settled |-> heard.settled,
+                            eventListeners |-> heard.eventListeners]
+                    walk == Renderer!RenderTree(Root, TransitionLanes, world, refs,
+                                                tasks, settled, eventListeners, cut)
                     redo == Renderer!RenderTree(Root, TransitionLanes,
-                                                heard.world, heard.refs, Renderer!NoCut)
+                                                walk.world, walk.refs, walk.tasks,
+                                                walk.settled, walk.eventListeners,
+                                                Renderer!NoCut)
                     stale == \E p \in DOMAIN walk.nodes :
-                                 Committer!Stale(p, walk.nodes[p], heard.world, heard.refs)
+                                 Committer!Stale(p, walk.nodes[p], walk.world, walk.refs)
                 IN /\ n < Len(clean.order)
                    /\ At(clean.nodes[at])
                    /\ IF Unstale(heard.tree) # Unstale(tree)
@@ -612,7 +662,7 @@ Tear(result, At(_)) ==
                            /\ tasks' = heard.tasks
                            /\ refs' = heard.refs
                            /\ eventListeners' = heard.eventListeners
-                           /\ log' = Log(SubSeq(walk.log, 1, walk.mark))
+                           /\ log' = Log(pre.log)
                            /\ settled' = DropSettled(heard.settled, heard.tasks)
                            /\ UNCHANGED <<gens, passive, flushNow, blocked, status>>
                       ELSE LET done == IF stale THEN [redo EXCEPT !.log = walk.log \o @] ELSE walk
