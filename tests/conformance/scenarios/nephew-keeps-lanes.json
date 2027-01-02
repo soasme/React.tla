@@ -1,0 +1,36 @@
+{
+ "name": "nephew-keeps-lanes",
+ "about": "A descendant under an idle branch is not cloned when another branch renders, so a later same-value setState still renders once.",
+ "root": "App",
+ "components": {
+  "App": {
+   "children": [
+    { "type": "BranchA" },
+    { "type": "BranchB" }
+   ]
+  },
+  "BranchA": {
+   "children": [
+    { "type": "LeafA" }
+   ]
+  },
+  "LeafA": {
+   "state": { "n": 0 },
+   "events": [
+    ["bump", [["add", "n", 1]]],
+    ["same", [["add", "n", 0]]]
+   ]
+  },
+  "BranchB": {
+   "state": { "f": 0 },
+   "events": [
+    ["one", [["set", "f", 1]]]
+   ]
+  }
+ },
+ "steps": [
+  { "event": ["LeafA", "", "bump"] },
+  { "event": ["BranchB", "", "one"] },
+  { "event": ["LeafA", "", "same"] }
+ ]
+}

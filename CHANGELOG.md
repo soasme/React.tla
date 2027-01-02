@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- When a descendant renders or processes work, clear the pending-lanes flag on
+  its cloned ancestors and their idle direct children, so a later same-value
+  `setState` does not render as in React 18.3.1 and 19.3.1.
 - `EventsAfterPassive(element)` around `RootElement` holds discrete events
   (`Dispatch`, `SubmitForm`, and `Discrete(result)` in `Env`) until pending
   passive effects flush, while still allowing continuous events and plain `Env`

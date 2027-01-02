@@ -1,0 +1,31 @@
+{
+ "name": "sibling-clears-lanes",
+ "about": "A direct child whose sibling renders is cloned by their parent, so a later same-value setState renders nothing.",
+ "root": "App",
+ "components": {
+  "App": {
+   "children": [
+    { "type": "Child1" },
+    { "type": "Child2" }
+   ]
+  },
+  "Child1": {
+   "state": { "n": 0 },
+   "events": [
+    ["bump", [["add", "n", 1]]],
+    ["same", [["add", "n", 0]]]
+   ]
+  },
+  "Child2": {
+   "state": { "f": 0 },
+   "events": [
+    ["one", [["set", "f", 1]]]
+   ]
+  }
+ },
+ "steps": [
+  { "event": ["Child1", "", "bump"] },
+  { "event": ["Child2", "", "one"] },
+  { "event": ["Child1", "", "same"] }
+ ]
+}

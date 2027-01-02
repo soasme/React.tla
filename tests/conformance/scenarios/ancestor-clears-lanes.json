@@ -1,0 +1,28 @@
+{
+ "name": "ancestor-clears-lanes",
+ "about": "A component whose child renders is cloned on the way, so a later same-value setState of its own renders nothing.",
+ "root": "App",
+ "components": {
+  "App": {
+   "state": { "n": 0 },
+   "events": [
+    ["bump", [["add", "n", 1]]],
+    ["same", [["add", "n", 0]]]
+   ],
+   "children": [
+    { "type": "Child" }
+   ]
+  },
+  "Child": {
+   "state": { "f": 0 },
+   "events": [
+    ["one", [["set", "f", 1]]]
+   ]
+  }
+ },
+ "steps": [
+  { "event": ["App", "", "bump"] },
+  { "event": ["Child", "", "one"] },
+  { "event": ["App", "", "same"] }
+ ]
+}

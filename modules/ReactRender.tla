@@ -66,8 +66,9 @@ NewNode(element, gen) ==
      \* The lanes of the updates that changed nothing when they were made and
      \* that React has still in the queue: see Enqueue.
      stale |-> {},
-     \* alt: the other fiber may hold lanes. A render that changed state sets it and
-     \* a clone by the parent clears it: see Component.
+     \* alt: the other fiber may hold lanes. A render that changed state sets it;
+     \* cloning the fiber (by its parent, or on the way to an updated descendant)
+     \* clears it, along with idle direct children: see Component, Children, BailKids.
      reattach |-> FALSE, alt |-> FALSE, showing |-> "content",
      content |-> <<>>, fallback |-> <<>>, waits |-> EmptyFn,
      parent |-> NoInstance, root |-> NoInstance,
@@ -106,7 +107,10 @@ EmptyWalk(world, refs, cut, retry) ==
      \* Below an Activity, and below one that is hidden.
      under |-> FALSE, off |-> FALSE,
      \* What the component being rendered has of its props: see Component.
-     same |-> {}]
+     same |-> {},
+     \* Walk accumulators for fiber cloning: worked is TRUE if the subtree
+     \* rendered or processed work; idle lists direct children with ~worked.
+     worked |-> FALSE, idle |-> <<>>]
 
 NoCut == [at |-> <<>>]
 
@@ -301,6 +305,12 @@ Identified(acc, path, element, new) ==
 \* The elements that props hold.
 Elements(props) == {props[f] : f \in {g \in DOMAIN props : IsElement(props[g])}}
 
+\* Clear alt on direct children that did not work when their parent cloned them.
+ClearIdle(nodes, idle) ==
+    FoldSeq(LAMBDA ns, p :
+                IF p \in DOMAIN ns THEN Put(ns, p, [ns[p] EXCEPT !.alt = FALSE]) ELSE ns,
+            nodes, idle)
+
 (* The elements of a node's children, rendered in order. With stop, as    *)
 (* React 19 does under Suspense, siblings after a suspended one wait.      *)
 (* An element is new if forced, unless it is a prop of the component that  *)
@@ -313,11 +323,17 @@ Children(acc, path, elements, forced, lanes, sign, stop) ==
                \/ (ReactMajor >= 19 /\ (a.err \/ a.hydrateFirst # {})) THEN a
             ELSE LET at == ChildPath(path, elements[i], sign * i)
                      new == forced /\ elements[i] \notin a.same
-                 IN Walk(a, at, Identified(a, at, elements[i], new), new, lanes, stop)
+                     sub == Walk([a EXCEPT !.worked = FALSE],
+                                 at, Identified(a, at, elements[i], new), new, lanes, stop)
+                 IN [sub EXCEPT !.worked = a.worked \/ sub.worked,
+                                !.idle = IF sub.worked THEN a.idle ELSE Append(a.idle, at)]
     IN IF /\ ~UniqueKeys(elements)
           /\ Assert(FALSE, "Two siblings have the same key: React does not support that, and it is not modelled. Give each child its own key")
        THEN acc
-       ELSE FoldSeq(Step, acc, [i \in 1..Len(elements) |-> i])
+       ELSE LET res == FoldSeq(Step, [acc EXCEPT !.worked = FALSE, !.idle = <<>>],
+                               [i \in 1..Len(elements) |-> i])
+            IN [res EXCEPT !.nodes = IF forced \/ res.worked THEN ClearIdle(@, res.idle) ELSE @,
+                           !.idle = acc.idle]
 
 ChildPaths(acc, path, elements, sign) ==
     SelectSeq([i \in 1..Len(elements) |->
@@ -328,6 +344,15 @@ ChildPaths(acc, path, elements, sign) ==
 \* Instances that did not render: keep them, and look below for updates.
 Bail(acc, path, lanes, stop) ==
     Walk(acc, path, tree[path].el, FALSE, lanes, stop)
+
+BailKids(acc, kids, lanes, stop) ==
+    LET Step(a, c) ==
+            LET sub == Bail([a EXCEPT !.worked = FALSE], c, lanes, stop)
+            IN [sub EXCEPT !.worked = a.worked \/ sub.worked,
+                           !.idle = IF sub.worked THEN a.idle ELSE Append(a.idle, c)]
+        res == FoldSeq(Step, [acc EXCEPT !.worked = FALSE, !.idle = <<>>], kids)
+    IN [res EXCEPT !.nodes = IF res.worked THEN ClearIdle(@, res.idle) ELSE @,
+                   !.idle = acc.idle]
 
 \* A committed subtree that Suspense hides keeps its state and its queues.
 Hide(acc, path) ==
@@ -585,13 +610,14 @@ Component(acc, path, element, forced, lanes, stop) ==
            IN IF /\ acc.off /\ (res.error \/ res.suspend)
                  /\ Assert(FALSE, "A component that throws or suspends is not modelled in a hidden Activity")
               THEN acc
-              ELSE IF res.error THEN [started EXCEPT !.err = TRUE, !.errored = TRUE]
+              ELSE IF res.error THEN [started EXCEPT !.err = TRUE, !.errored = TRUE, !.worked = TRUE]
               ELSE IF res.suspend THEN
                   [started EXCEPT !.susp = TRUE,
                        !.waits = IF "wait" \in DOMAIN finalRendered
                                  THEN AddWait(@, finalRendered.wait.name, finalRendered.wait.arg)
                                  ELSE @,
-                       !.log = IF ~Trace THEN @ ELSE @ \o res.log]
+                       !.log = IF ~Trace THEN @ ELSE @ \o res.log,
+                       !.worked = TRUE]
               ELSE LET below == Children([Done(logged, path)
                                             EXCEPT !.parent = self, !.root = rootSelf, !.same = same],
                                          path, out.children,
@@ -606,12 +632,13 @@ Component(acc, path, element, forced, lanes, stop) ==
                                    !.alt = changed \/ (@ /\ ~forced),
                                    !.kids = ChildPaths(below, path, out.children, 1)]
                    IN [below EXCEPT !.nodes = Put(@, path, done),
-                                    !.parent = acc.parent, !.root = acc.root, !.same = acc.same]
+                                    !.parent = acc.parent, !.root = acc.root, !.same = acc.same,
+                                    !.worked = TRUE]
        ELSE LET \* An update that left the state as it was: render, then stop.
                 seen == IF P.processed /\ ~skip THEN Done(RenderLog(started, element, <<>>), path)
                         ELSE started
-                below == FoldSeq(LAMBDA a, c : Bail(a, c, lanes, stop),
-                                 [seen EXCEPT !.parent = self, !.root = rootSelf, !.same = same], old.kids)
+                below == BailKids([seen EXCEPT !.parent = self, !.root = rootSelf, !.same = same],
+                                  old.kids, lanes, stop)
                 node == [old EXCEPT !.el = element, !.state = initState, !.base = bailBase, !.opt = opt,
                                     !.deps = IF hasCtx THEN ("$context" :> ctxVal) ELSE @,
                                     !.q = bailQ, !.hidden = FALSE, !.fresh = FALSE,
@@ -625,10 +652,11 @@ Component(acc, path, element, forced, lanes, stop) ==
                                     THEN [n \in DOMAIN @ |->
                                              [@[n] EXCEPT !.go = FALSE, !.ctx = bailCtx]]
                                     ELSE Quiet(@)) \o callbacks,
-                            !.alt = @ /\ ~P.processed /\ ~forced,
+                            !.alt = @ /\ ~P.processed /\ ~forced /\ ~skip /\ ~below.worked,
                             !.kids = SelectSeq(old.kids, LAMBDA c : c \in DOMAIN below.nodes)]
             IN [below EXCEPT !.nodes = Put(@, path, done),
-                             !.parent = acc.parent, !.root = acc.root, !.same = acc.same]
+                             !.parent = acc.parent, !.root = acc.root, !.same = acc.same,
+                             !.worked = P.processed \/ skip \/ below.worked]
 
 SubtreeOf(nodes, root) ==
     [p \in {q \in DOMAIN nodes : q = root \/ Below(root, q)} |-> nodes[p]]
@@ -678,7 +706,8 @@ Boundary(acc, path, element, forced, lanes, stop) ==
                                             !.waits = EmptyFn]
                   IN [first EXCEPT !.nodes = Put(@, path, node), !.susp = acc.susp,
                                    !.waits = acc.waits,
-                                   !.log = acc.log \o @, !.pre = acc.pre \o @]
+                                   !.log = acc.log \o @, !.pre = acc.pre \o @,
+                                   !.worked = TRUE]
               ELSE
                   LET spare == Children([probe EXCEPT !.nodes = acc.nodes, !.log = <<>>, !.pre = <<>>],
                                         path, element.fallback, TRUE, lanes, -1, FALSE)
@@ -691,7 +720,8 @@ Boundary(acc, path, element, forced, lanes, stop) ==
                                  !.err = @ \/ first.err \/ spare.err,
                                  !.errored = @ \/ first.errored \/ spare.errored,
                                  !.log = @ \o first.log,
-                                 !.pre = @ \o first.pre \o spare.log \o spare.pre]
+                                 !.pre = @ \o first.pre \o spare.log \o spare.pre,
+                                 !.worked = TRUE]
        ELSE IF acc.hydrating /\ mount THEN
            LET hasServer == path \in DOMAIN acc.serverNodes /\ acc.serverNodes[path].type = "$suspense"
                ssr == IF ~hasServer THEN "aborted"
@@ -705,16 +735,17 @@ Boundary(acc, path, element, forced, lanes, stop) ==
                                      !.content = <<>>, !.fallback = <<>>,
                                      !.waits = EmptyFn, !.ssr = ssr,
                                      !.ssrTree = stree, !.ssrTried = FALSE]
-           IN [started EXCEPT !.nodes = Put(@, path, node)]
+           IN [started EXCEPT !.nodes = Put(@, path, node), !.worked = TRUE]
        ELSE IF ~mount /\ old.showing = "dehydrated" THEN
            LET bumped == BumpedLane(lanes)
            IN IF path \notin acc.hydrate /\ ~fresh THEN
-                  [started EXCEPT !.nodes = Put(@, path, old)]
+                  [started EXCEPT !.nodes = Put(@, path, old), !.worked = FALSE]
               ELSE IF path \notin acc.hydrate /\ old.ssr \in {"ready", "streaming"}
                       /\ bumped # "" /\ old.ssrLane # bumped THEN
                   IF ReactMajor >= 19 THEN
                       [started EXCEPT !.nodes = Put(@, path, old),
-                                      !.hydrateFirst = @ \cup {path}]
+                                      !.hydrateFirst = @ \cup {path},
+                                      !.worked = TRUE]
                   ELSE LET peek == Children(probe, path, element.children, TRUE, lanes, 1, FALSE)
                            peekFb == IF peek.susp
                                      THEN Children([probe EXCEPT !.nodes = acc.nodes, !.log = <<>>],
@@ -722,12 +753,13 @@ Boundary(acc, path, element, forced, lanes, stop) ==
                                      ELSE <<>>
                        IN [started EXCEPT !.nodes = Put(@, path, old),
                                           !.hydrateFirst = @ \cup {path},
-                                          !.log = @ \o peek.log \o peekFb]
+                                          !.log = @ \o peek.log \o peekFb,
+                                          !.worked = TRUE]
               ELSE IF path \in acc.hydrate /\ old.ssr = "streaming" THEN
                   LET node == [old EXCEPT !.el = element, !.fresh = FALSE,
                                           !.hidden = FALSE, !.deps = acc.env,
                                           !.ssrLane = IF acc.ssrLane # "" THEN acc.ssrLane ELSE @]
-                  IN [started EXCEPT !.nodes = Put(@, path, node)]
+                  IN [started EXCEPT !.nodes = Put(@, path, node), !.worked = TRUE]
               ELSE
                   LET tryReady == path \in acc.hydrate /\ old.ssr = "ready"
                       hprobe == [started EXCEPT !.susp = FALSE, !.waits = EmptyFn,
@@ -752,12 +784,14 @@ Boundary(acc, path, element, forced, lanes, stop) ==
                               IN [acc EXCEPT !.nodes = Put(@, path, node),
                                              !.err = @ \/ hfirst.err,
                                              !.errored = @ \/ hfirst.errored,
-                                             !.log = @ \o hfirst.log]
+                                             !.log = @ \o hfirst.log,
+                                             !.worked = TRUE]
                           ELSE [hfirst EXCEPT !.nodes = Put(@, path, hnode),
                                               !.susp = acc.susp, !.waits = acc.waits,
                                               !.hydrating = acc.hydrating,
                                               !.serverNodes = acc.serverNodes,
-                                              !.log = acc.log \o @, !.pre = acc.pre \o @]
+                                              !.log = acc.log \o @, !.pre = acc.pre \o @,
+                                              !.worked = TRUE]
                   IN IF tryReady /\ (hfirst.susp \/ matched) THEN keptReady
                      ELSE
                          LET recov == (old.ssr = "aborted")
@@ -790,7 +824,8 @@ Boundary(acc, path, element, forced, lanes, stop) ==
                                                    !.snapshot = acc.snapshot,
                                                    !.recovered = acc.recovered \cup @ \cup nextRecov,
                                                    !.noReplay = acc.noReplay \cup @ \cup {path},
-                                                   !.log = acc.log \o @, !.pre = acc.pre \o @]
+                                                   !.log = acc.log \o @, !.pre = acc.pre \o @,
+                                                   !.worked = TRUE]
                             ELSE
                                 LET cspare == Children([cprobe EXCEPT !.nodes = acc.nodes,
                                                                       !.log = <<>>, !.pre = <<>>],
@@ -812,7 +847,8 @@ Boundary(acc, path, element, forced, lanes, stop) ==
                                                !.noReplay = @ \cup cfirst.noReplay \cup cspare.noReplay \cup {path},
                                                !.hydrateFirst = @ \cup cfirst.hydrateFirst \cup cspare.hydrateFirst,
                                                !.log = @ \o cfirst.log \o cspare.log,
-                                               !.pre = @ \o cafter]
+                                               !.pre = @ \o cafter,
+                                               !.worked = TRUE]
        ELSE
            LET \* React 19 also tries again when a context above has a new value.
                moved == ReactMajor >= 19 /\ ~mount /\ old.showing = "fallback" /\ acc.env # old.deps
@@ -832,7 +868,8 @@ Boundary(acc, path, element, forced, lanes, stop) ==
                                             !.waits = EmptyFn]
                   IN [first EXCEPT !.nodes = Put(@, path, node), !.susp = acc.susp,
                                    !.waits = IF first.abort THEN first.waits ELSE acc.waits,
-                                   !.log = acc.log \o @, !.pre = acc.pre \o @]
+                                   !.log = acc.log \o @, !.pre = acc.pre \o @,
+                                   !.worked = mount \/ fresh \/ old.showing = "fallback" \/ first.worked]
               ELSE IF "transition" \in lanes /\ ~mount /\ old.showing = "content"
                       /\ old.content # <<>> THEN
                   \* A transition never hides what is on screen: it waits.
@@ -840,7 +877,8 @@ Boundary(acc, path, element, forced, lanes, stop) ==
                                         element.fallback, TRUE, lanes, -1, FALSE)
                   IN [started EXCEPT !.abort = TRUE, !.waits = first.waits,
                                      !.log = acc.log \o first.log \o spare.log,
-                                     !.errored = @ \/ first.errored]
+                                     !.errored = @ \/ first.errored,
+                                     !.worked = TRUE]
               ELSE
                   LET kept == IF mount THEN <<>> ELSE old.content
                       hidden == FoldSeq(Hide, [probe EXCEPT !.nodes = acc.nodes], kept)
@@ -871,7 +909,8 @@ Boundary(acc, path, element, forced, lanes, stop) ==
                                  !.hydrateFirst = @ \cup first.hydrateFirst \cup spare.hydrateFirst,
                                  !.delay = @ \/ first.delay \/ spare.delay,
                                  !.log = @ \o first.log \o spare.log,
-                                 !.pre = @ \o after]
+                                 !.pre = @ \o after,
+                                 !.worked = mount \/ fresh \/ old.showing = "content" \/ first.worked \/ spare.worked]
 
 (* A DOM element: nothing renders, and its ref is the only effect it has.  *)
 (* A new one comes only with a render of the component that owns it.        *)
@@ -889,7 +928,8 @@ DomNode(acc, path, element, forced, lanes, stop) ==
                                    THEN Effects(old, <<element.props.ref>>, element.props.ctx)
                                    ELSE Quiet(@),
                             !.kids = ChildPaths(below, path, element.children, 1)]
-    IN [below EXCEPT !.nodes = Put(@, path, node)]
+    IN [below EXCEPT !.nodes = Put(@, path, node),
+                       !.worked = mount \/ fresh \/ below.worked]
 
 TextNode(acc, path, element) ==
     LET mount == ~Matches(acc, path, element)
@@ -898,7 +938,8 @@ TextNode(acc, path, element) ==
         old == IF mount THEN NewNode(element, gen) ELSE tree[path]
         started == IF mount THEN [acc EXCEPT !.gens = Put(@, path, gen)] ELSE acc
     IN [started EXCEPT !.nodes = Put(@, path,
-            [old EXCEPT !.el = element, !.hidden = FALSE, !.fresh = FALSE])]
+            [old EXCEPT !.el = element, !.hidden = FALSE, !.fresh = FALSE]),
+            !.worked = mount]
 
 (* A context provider: its value holds for what is below it. *)
 Provide(acc, path, element, forced, lanes, stop) ==
@@ -912,7 +953,8 @@ Provide(acc, path, element, forced, lanes, stop) ==
         below == Children(inside, path, element.children, fresh, lanes, 1, stop)
         node == [old EXCEPT !.el = element, !.hidden = FALSE, !.fresh = FALSE,
                             !.kids = ChildPaths(below, path, element.children, 1)]
-    IN [below EXCEPT !.nodes = Put(@, path, node), !.env = acc.env]
+    IN [below EXCEPT !.nodes = Put(@, path, node), !.env = acc.env,
+                       !.worked = mount \/ fresh \/ below.worked]
 
 (* A form holds its own pending status, so a change of it renders only    *)
 (* what reads it, not the component the form is in.                       *)
@@ -932,7 +974,8 @@ FormNode(acc, path, element, forced, lanes, stop) ==
                             !.q = P.queue, !.hidden = FALSE, !.fresh = FALSE,
                             !.kids = ChildPaths(below, path, element.children, 1)]
     IN IF Assert(ReactMajor >= 19, "Form needs ReactMajor = 19: React 18 has no form actions")
-       THEN [below EXCEPT !.nodes = Put(@, path, node), !.env = acc.env] ELSE acc
+       THEN [below EXCEPT !.nodes = Put(@, path, node), !.env = acc.env,
+                          !.worked = mount \/ fresh \/ P.processed \/ below.worked] ELSE acc
 
 (* The committed instances below path, copied as they are.                *)
 RECURSIVE Copy(_, _)
@@ -975,9 +1018,11 @@ ActivityNode(acc, path, element, forced, lanes, stop) ==
        THEN acc
        ELSE IF hide /\ "offscreen" \notin lanes
        THEN FoldSeq(Copy, [started EXCEPT !.nodes =
-                               Put(@, path, [node EXCEPT !.owed = owed])], old.kids)
+                               Put(@, path, [node EXCEPT !.owed = owed]),
+                               !.worked = mount \/ fresh], old.kids)
        ELSE [below EXCEPT !.nodes = Put(@, path, shown), !.under = acc.under,
-                          !.off = acc.off]
+                          !.off = acc.off,
+                          !.worked = mount \/ fresh \/ old.owed # "" \/ below.worked]
 
 (* A portal renders what it holds in place; only the DOM differs. *)
 PortalNode(acc, path, element, forced, lanes, stop) ==
@@ -992,7 +1037,8 @@ PortalNode(acc, path, element, forced, lanes, stop) ==
                             !.kids = ChildPaths(below, path, element.children, 1)]
     IN IF /\ Assert(~acc.server, "createPortal cannot be rendered on a server")
           /\ Assert(~acc.off, "createPortal is not modelled in a hidden Activity")
-       THEN [below EXCEPT !.nodes = Put(@, path, node)] ELSE acc
+       THEN [below EXCEPT !.nodes = Put(@, path, node),
+                          !.worked = mount \/ fresh \/ below.worked] ELSE acc
 
 (* A component, and if something below it threw and it is an error         *)
 (* boundary, the component again with its error state.                     *)
