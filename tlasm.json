@@ -936,6 +936,13 @@
       "config": "tests/models/RenderSetStateLimit.cfg"
     },
     {
+      "spec": "tests/models/HostObjectRef.tla"
+    },
+    {
+      "spec": "tests/models/HostObjectRef.tla",
+      "config": "tests/models/HostObjectRef18.cfg"
+    },
+    {
       "spec": "tests/models/PassiveBeforeEvent.tla"
     },
     {

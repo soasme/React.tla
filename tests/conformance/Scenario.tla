@@ -128,6 +128,13 @@ ToElement(c, d, props, state) ==
                   ELSE Opt(d, "key", NoKey),
                   Callback(c, d.host, props, state),
                   ToElements(c, Opt(d, "children", <<>>), props, state))
+    ELSE IF Has(d, "hostRef") THEN
+        KeyedHost(IF Has(d, "hostKey") THEN ToString(Value(props, state, d.hostKey))
+                  ELSE Opt(d, "key", NoKey),
+                  IF d.hostRef = "$forward" THEN ForwardedRef(props)
+                  ELSE IF d.hostRef = "" THEN NoRef
+                  ELSE RefObject(d.hostRef),
+                  ToElements(c, Opt(d, "children", <<>>), props, state))
     ELSE IF Has(d, "activity") THEN
         Activity(Value(props, state, d.activity), ToElements(c, d.children, props, state))
     ELSE IF Has(d, "portal") THEN
@@ -245,6 +252,17 @@ Act(c, result, actions, ctx, trans) ==
                   [] a[1] = "dispatch" -> add(Reduce(ctx.self, a[2], Reducers(c)[a[2]][1], a[3]))
                   [] a[1] = "setref" -> [result EXCEPT !.updates =
                                              Append(@, SetRef(ctx.self, a[2], a[3]))]
+                  [] a[1] = "copyRef" ->
+                       [result EXCEPT !.updates =
+                            Append(@, SetRef(ctx.self, a[2], ReadRef(ctx, a[3], NoInstance)))]
+                  [] a[1] = "saveHas" ->
+                       [result EXCEPT !.world.stores[a[2]] =
+                            IF ReadRef(ctx, a[3], NoInstance) # NoInstance THEN 1 ELSE 0]
+                  [] a[1] = "saveSame" ->
+                       LET x == ReadRef(ctx, a[3], NoInstance)
+                           y == ReadRef(ctx, a[4], NoInstance)
+                       IN [result EXCEPT !.world.stores[a[2]] =
+                               IF x = NoInstance THEN 0 ELSE IF x = y THEN 1 ELSE 2]
                   \* ref.current = n, with the n of the render
                   [] a[1] = "keep" -> [result EXCEPT !.updates =
                                            Append(@, SetRef(ctx.self, a[2],

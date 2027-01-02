@@ -361,16 +361,22 @@ identity, writes it in one of these effects. Written as
 every layout cleanup and setup of that component reads the new value in the
 commit. Written in a layout effect, those listed before it read the old one.
 
-`Host(ref, children)` is a DOM element with a ref callback, where `ref` is
-`RefCallback(id, deps)` with the `deps` of its `useCallback`, or
-`EveryRender(RefCallback(id, <<>>))` for a function written inline. `Do` gets
-`<<"setup", id>>` when it attaches and `<<"cleanup", id>>` when it detaches.
-For a callback that returns a cleanup, use `RefCallbackWithCleanup`. That is
-React 19 only, and the check fails with a message under `ReactMajor = 18`.
+`Host(ref, children)` is a DOM element with a ref, where `ref` is a
+`RefCallback(id, deps)` (with the `deps` of its `useCallback`, or
+`EveryRender(RefCallback(id, <<>>))` for a function written inline), a
+`RefCallbackWithCleanup` (React 19 only; fails under `ReactMajor = 18`), a
+`RefObject(name)` for `useRef` (`<div ref={ref}>`), `ForwardedRef(props)`, or
+`NoRef`. For a callback, `Do` gets `<<"setup", id>>` when it attaches and
+`<<"cleanup", id>>` when it detaches. For an object ref, attach writes the
+element's node `[path |-> ..., gen |-> ...]` (kept across StrictMode replay and
+Suspense or Activity reshow, and changed on remount or rekey) and detach writes
+`NoInstance`; read it with `ReadRef(ctx, name, NoInstance)` or
+`RefOf(p, name, NoInstance)`.
 
 `KeyedHost(key, ref, children)` is one with a `key`, a string. A changed key is
-a new DOM node: in one commit the old node's ref callback gets its `cleanup`
-and the new node's its `setup`, also when it is the same callback.
+a new DOM node: in one commit the old node's ref is detached and the new one's
+attached, also when it is the same callback or ref object. Switching an unkeyed
+`Host` between a ref callback and a ref object fails the check.
 
 A `useMemo` goes in `InitState`, and its value is a field of the state that
 `Render` and `Do` read:

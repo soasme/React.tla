@@ -1,0 +1,97 @@
+{
+  "about": "Object refs on host elements: insertion sees null on mount, layout and passive see the node, StrictMode replays with the same node (React 19 passive cleanup sees null, React 18 sees the node), and remounting gives a new node identity.",
+  "root": "App",
+  "stores": {
+    "iSetup": -1,
+    "lSetup": -1,
+    "lSame": -1,
+    "pSetup": -1,
+    "lClean": -1,
+    "pClean": -1,
+    "markedSame": -1
+  },
+  "components": {
+    "App": {
+      "state": { "n": 0, "show": 1, "peek": 0 },
+      "holds": ["el", "saved", "marked"],
+      "reads": [
+        ["a", "iSetup"],
+        ["b", "lSetup"],
+        ["c", "lSame"],
+        ["d", "pSetup"],
+        ["e", "lClean"],
+        ["f", "pClean"],
+        ["g", "markedSame"]
+      ],
+      "effects": [
+        {
+          "id": "ins",
+          "kind": "insertion",
+          "deps": ["n", "show"],
+          "setup": [["saveHas", "iSetup", "el"]]
+        },
+        {
+          "id": "lay",
+          "kind": "layout",
+          "deps": ["n", "show"],
+          "setup": [
+            ["saveHas", "lSetup", "el"],
+            ["saveSame", "lSame", "el", "saved"],
+            ["copyRef", "saved", "el"]
+          ],
+          "cleanup": [["saveHas", "lClean", "el"]]
+        },
+        {
+          "id": "pas",
+          "kind": "passive",
+          "deps": ["n", "show"],
+          "setup": [["saveHas", "pSetup", "el"]],
+          "cleanup": [["saveHas", "pClean", "el"]]
+        }
+      ],
+      "events": [
+        ["peek", [["add", "peek", 1]]],
+        ["mark", [["copyRef", "marked", "el"]]],
+        ["check", [["saveSame", "markedSame", "el", "marked"], ["add", "peek", 1]]],
+        ["bump", [["add", "n", 1]]],
+        ["hide", [["set", "show", 0]]],
+        ["show", [["set", "show", 1]]]
+      ],
+      "children": [
+        { "hostRef": "el", "if": ["show", 1] },
+        {
+          "type": "Show",
+          "props": [
+            ["iSetup", "a"],
+            ["lSetup", "b"],
+            ["lSame", "c"],
+            ["pSetup", "d"],
+            ["lClean", "e"],
+            ["pClean", "f"],
+            ["markedSame", "g"]
+          ]
+        }
+      ]
+    },
+    "Show": {
+      "effects": [
+        {
+          "id": "saw",
+          "kind": "layout",
+          "deps": ["iSetup", "lSetup", "lSame", "pSetup", "lClean", "pClean", "markedSame"]
+        }
+      ]
+    }
+  },
+  "steps": [
+    { "event": ["App", "", "peek"] },
+    { "event": ["App", "", "mark"] },
+    { "event": ["App", "", "bump"] },
+    { "event": ["App", "", "check"] },
+    { "event": ["App", "", "hide"] },
+    { "event": ["App", "", "check"] },
+    { "event": ["App", "", "show"] },
+    { "event": ["App", "", "check"] },
+    { "unmount": true }
+  ]
+}

@@ -194,6 +194,11 @@ RefCallback(id, deps) == [LayoutEffect(id, deps) EXCEPT !.tag = "ref"]
 \* React 19 only: ReactMajor = 18 fails the check.
 RefCallbackWithCleanup(id, deps) == [RefCallback(id, deps) EXCEPT !.tag = "ref+cleanup"]
 
+\* An object ref from useRef, ref={ref}, on a Host or KeyedHost.
+\* Attach writes the node [path |-> ..., gen |-> ...] (kept on StrictMode
+\* replay or Suspense/Activity reshow, new on remount); detach writes NoInstance.
+RefObject(name) == [tag |-> "ref+name", name |-> name]
+
 (* createPortal(children, container, key). The children are part of this   *)
 (* tree: effects, context, errors and Suspense follow it as for any other. *)
 (* Which container they are in is not modelled; the key names it.          *)
@@ -223,9 +228,10 @@ Provider(context, value, children) ==
     [KeyedElement("$provider", NoKey, [context |-> context, value |-> value])
         EXCEPT !.children = children]
 
-\* A DOM element with a ref callback, such as <div ref={ref}>{children}</div>.
-\* A new key is a new node: the old one's ref is detached and the new one's
-\* attached in the same commit.
+\* A DOM element, such as <div ref={ref}>{children}</div>. `ref` may be a
+\* RefCallback, RefCallbackWithCleanup, RefObject(name), ForwardedRef(props),
+\* or NoRef. A new key is a new node: the old one's ref is detached and the
+\* new one's attached in the same commit.
 KeyedHost(key, ref, children) ==
     [KeyedElement("$host", key, [ref |-> ref]) EXCEPT !.children = children]
 Host(ref, children) == KeyedHost(NoKey, ref, children)

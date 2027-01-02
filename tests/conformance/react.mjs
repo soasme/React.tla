@@ -127,6 +127,12 @@ function act(actions, ctx, lane) {
     else if (kind === 'add') ctx.set[hook]((old) => old + n);
     else if (kind === 'mul') ctx.set[hook]((old) => old * n);
     else if (kind === 'setref') ctx.refs[hook] = n;
+    else if (kind === 'copyRef') ctx.handles[hook].current = ctx.handles[n].current;
+    else if (kind === 'saveHas') setStore(hook, ctx.handles[n].current !== null ? 1 : 0);
+    else if (kind === 'saveSame') {
+      const a = ctx.handles[n].current, b = ctx.handles[rest].current;
+      setStore(hook, a === null ? 0 : a === b ? 1 : 2);
+    }
     else if (kind === 'snap') ctx.set[hook](value(ctx.props, ctx.state, n));
     else if (kind === 'keep') ctx.refs[hook] = value(ctx.props, ctx.state, n);
     else if (kind === 'save') setStore(hook, ctx.refs[n] ?? 0);
@@ -220,6 +226,13 @@ function toElement(d, ctx, position) {
     // `hostKey`: the hook or prop whose value is the key.
     const own = d.hostKey ? String(value(props, state, d.hostKey)) : d.key;
     return h('x-h', { key: own === undefined ? position : `key ${own}`, ref: ctx.callbacks[d.host] },
+      ...list(d.children ?? []));
+  }
+  if ('hostRef' in d) {
+    const own = d.hostKey ? String(value(props, state, d.hostKey)) : d.key;
+    const ref = d.hostRef === '$forward' ? ctx.forwarded
+      : d.hostRef ? ctx.handles[d.hostRef] : null;
+    return h('x-h', { key: own === undefined ? position : `key ${own}`, ref },
       ...list(d.children ?? []));
   }
   if (d.suspense) {

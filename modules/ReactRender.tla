@@ -123,15 +123,25 @@ Owned(element, owner) ==
     LET all(es) == [i \in DOMAIN es |-> Owned(es[i], owner)]
         below == [element EXCEPT !.children = all(@), !.fallback = all(@)]
     IN IF element.type = "$form" THEN [below EXCEPT !.props = @ @@ owner]
+       ELSE IF element.type = "$host" THEN
+           LET raw == IF "$ref" \in DOMAIN element.props
+                      THEN [self |-> owner.ctx.self, name |-> element.props["$ref"]]
+                      ELSE element.props.ref
+               ref == IF raw = NoRef \/ "self" \in DOMAIN raw
+                      THEN [LayoutEffect("$ref", <<raw>>) EXCEPT !.tag = "ref+object"]
+                      ELSE IF "tag" \in DOMAIN raw /\ raw.tag = "ref+name"
+                      THEN [LayoutEffect("$ref", <<[self |-> owner.ctx.self, name |-> raw.name]>>)
+                            EXCEPT !.tag = "ref+object"]
+                      ELSE raw
+           IN IF Assert(ReactMajor >= 19 \/ ref.tag # "ref+cleanup",
+                        "RefCallbackWithCleanup needs ReactMajor = 19: React 18 ignores the cleanup a ref callback returns")
+              THEN [below EXCEPT !.props = [ref |-> ref] @@ owner]
+              ELSE below
        ELSE IF "$ref" \in DOMAIN element.props
        THEN [below EXCEPT !.props =
                 ("ref" :> [self |-> owner.ctx.self, name |-> element.props["$ref"]])
                 @@ RestrictRecord(@, DOMAIN @ \ {"$ref"})]
-       ELSE IF element.type # "$host" THEN below
-       ELSE IF Assert(ReactMajor >= 19 \/ element.props.ref.tag # "ref+cleanup",
-                      "RefCallbackWithCleanup needs ReactMajor = 19: React 18 ignores the cleanup a ref callback returns")
-            THEN [below EXCEPT !.props = [ref |-> @.ref] @@ owner]
-            ELSE below
+       ELSE below
 
 \* An element that a prop holds is the object the render of its owner made: it
 \* is told from an equal one that another component writes by the path of the
@@ -889,7 +899,11 @@ DomNode(acc, path, element, forced, lanes, stop) ==
                                    THEN Effects(old, <<element.props.ref>>, element.props.ctx)
                                    ELSE Quiet(@),
                             !.kids = ChildPaths(below, path, element.children, 1)]
-    IN [below EXCEPT !.nodes = Put(@, path, node)]
+    IN IF ~mount /\ fresh
+          /\ ~Assert((old.fx[1].tag = "ref+object") = (element.props.ref.tag = "ref+object"),
+                     "A Host cannot switch between a ref callback and a ref object; use KeyedHost")
+       THEN acc
+       ELSE [below EXCEPT !.nodes = Put(@, path, node)]
 
 TextNode(acc, path, element) ==
     LET mount == ~Matches(acc, path, element)

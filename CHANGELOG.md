@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- `RefObject(name)` lets `Host` and `KeyedHost` take a `useRef` object ref
+  (`<div ref={ref}>`), as well as `ForwardedRef(props)` and `NoRef`. Attach
+  writes the element's node `[path |-> ..., gen |-> ...]` (preserved across
+  StrictMode replay and Suspense/Activity reshow, changed on remount or rekey)
+  and detach writes `NoInstance`. Switching an unkeyed `Host` between a ref
+  callback and a ref object fails the check. A model that defines its own
+  `RefObject` has to rename it.
 - `EventsAfterPassive(element)` around `RootElement` holds discrete events
   (`Dispatch`, `SubmitForm`, and `Discrete(result)` in `Env`) until pending
   passive effects flush, while still allowing continuous events and plain `Env`

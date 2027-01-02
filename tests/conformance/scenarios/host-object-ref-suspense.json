@@ -1,0 +1,63 @@
+{
+  "about": "A host object ref detaches when Suspense hides its content and re-attaches with the same node identity when Suspense shows it again.",
+  "root": "App",
+  "stores": { "markedSame": -1 },
+  "components": {
+    "App": {
+      "state": { "v": 0, "peek": 0 },
+      "reads": [["g", "markedSame"]],
+      "events": [
+        ["wait", [["set", "v", 1], ["task", "data"]]],
+        ["peek", [["add", "peek", 1]]]
+      ],
+      "children": [
+        {
+          "suspense": [
+            { "type": "Inner" },
+            { "type": "Data", "props": [["v", "v"]] }
+          ],
+          "fallback": []
+        },
+        { "type": "Show", "props": [["markedSame", "g"]] }
+      ]
+    },
+    "Inner": {
+      "holds": ["el", "marked"],
+      "events": [
+        ["mark", [["copyRef", "marked", "el"]]],
+        ["check", [["saveSame", "markedSame", "el", "marked"]]]
+      ],
+      "effects": [
+        {
+          "id": "lay",
+          "kind": "layout",
+          "deps": [],
+          "setup": [["copyRef", "marked", "el"]],
+          "cleanup": [["saveSame", "markedSame", "el", "marked"]]
+        },
+        {
+          "id": "pas",
+          "kind": "passive",
+          "deps": [],
+          "setup": [["saveSame", "markedSame", "el", "marked"]]
+        }
+      ],
+      "children": [{ "hostRef": "el" }]
+    },
+    "Data": {
+      "suspends": { "resource": "data", "when": ["v", 1] }
+    },
+    "Show": {
+      "effects": [{ "id": "saw", "kind": "layout", "deps": ["markedSame"] }]
+    }
+  },
+  "steps": [
+    { "event": ["Inner", "", "mark"] },
+    { "event": ["App", "", "wait"] },
+    { "event": ["App", "", "peek"] },
+    { "task": true },
+    { "event": ["Inner", "", "check"] },
+    { "event": ["App", "", "peek"] },
+    { "unmount": true }
+  ]
+}

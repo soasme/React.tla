@@ -1,0 +1,58 @@
+{
+  "about": "Under React 19 Activity, a host object ref stays null while hidden, attaches when visible, detaches when hidden again, and re-attaches with the same node identity when shown again.",
+  "versions": [19],
+  "root": "App",
+  "stores": { "elHas": -1, "markedSame": -1 },
+  "components": {
+    "App": {
+      "state": { "mode": "hidden", "peek": 0 },
+      "reads": [["h", "elHas"], ["g", "markedSame"]],
+      "events": [
+        ["show", [["set", "mode", "visible"]]],
+        ["hide", [["set", "mode", "hidden"]]],
+        ["peek", [["add", "peek", 1]]]
+      ],
+      "children": [
+        { "activity": "mode", "children": [{ "type": "Inner" }] },
+        { "type": "Show", "props": [["elHas", "h"], ["markedSame", "g"]] }
+      ]
+    },
+    "Inner": {
+      "holds": ["el", "marked"],
+      "effects": [
+        {
+          "id": "lay",
+          "kind": "layout",
+          "deps": [],
+          "setup": [
+            ["saveHas", "elHas", "el"],
+            ["saveSame", "markedSame", "el", "marked"],
+            ["copyRef", "marked", "el"]
+          ],
+          "cleanup": [["saveHas", "elHas", "el"]]
+        },
+        {
+          "id": "pas",
+          "kind": "passive",
+          "deps": [],
+          "setup": [["saveHas", "elHas", "el"]],
+          "cleanup": [["saveHas", "elHas", "el"]]
+        }
+      ],
+      "children": [{ "hostRef": "el" }]
+    },
+    "Show": {
+      "effects": [{ "id": "saw", "kind": "layout", "deps": ["elHas", "markedSame"] }]
+    }
+  },
+  "steps": [
+    { "event": ["App", "", "peek"] },
+    { "event": ["App", "", "show"] },
+    { "event": ["App", "", "peek"] },
+    { "event": ["App", "", "hide"] },
+    { "event": ["App", "", "peek"] },
+    { "event": ["App", "", "show"] },
+    { "event": ["App", "", "peek"] },
+    { "unmount": true }
+  ]
+}

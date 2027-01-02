@@ -66,7 +66,7 @@ render that made the closure (for a class component, its current `this.props`,
 | `<form action={...}>`, React 19 | `Form(name, children)` |
 | children, keys, `React.memo`, `false` | `Element`, `KeyedElement`, `Memo`, `Hole` |
 | a prop that is a new object or function in every render of its owner | `FreshProps(fields, props)` |
-| `<Context.Provider>`, `<Suspense>`, a DOM ref callback | `Provider`, `Suspense`, `Host(RefCallback(id, deps), children)`, `KeyedHost(key, ref, children)` |
+| `<Context.Provider>`, `<Suspense>`, a DOM ref | `Provider`, `Suspense`, `Host(RefCallback(id, deps), children)`, `Host(RefObject(name), children)`, `Host(ForwardedRef(props), children)`, `Host(NoRef, children)`, `KeyedHost(key, ref, children)` |
 | `createPortal` | `Portal(key, children)` |
 | `<Activity mode={mode}>`, React 19 | `Activity(mode, children)` |
 | a class, an error boundary | `ClassState(state, methods)`, `WithCallback(update, id)` for `this.setState(next, cb)`, `WithContext(state, context, default)` for `contextType` |
