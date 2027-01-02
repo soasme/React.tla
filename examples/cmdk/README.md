@@ -12,6 +12,8 @@ No code of the project is copied here, only short quotes in the comments. The wr
 | `CmdkControlled.tla` | the same with `<Command value onValueChange>` and a parent that never accepts the value | violated |
 | `CmdkFixed.tla` | the same with the six changes of the write-up, `loop` on | holds (6 of 6) |
 | `CmdkControlledFixed.tla` | controlled, the parent accepts the value, the same changes | holds (6 of 6) |
+| `CmdkSort.tla` | `sort()` of the groups after a search, which finds each group's element in the DOM by `data-value` | violated (`BestFirst`) |
+| `CmdkSortFixed.tla` | the same, looking for the group's value | holds |
 
 The `*Fixed` and `*Controlled*` files only extend `Cmdk.tla` and set constants in their `.cfg`.
 `Events` in the `.cfg` is the set of changes the parent may make to the item list (`add`, `addInfer`,
