@@ -9,6 +9,18 @@
   and detach writes `NoInstance`. Switching an unkeyed `Host` between a ref
   callback and a ref object fails the check. A model that defines its own
   `RefObject` has to rename it.
+- `EventsAfterPassive(element)` around `RootElement` holds discrete events
+  (`Dispatch`, `SubmitForm`, and `Discrete(result)` in `Env`) until pending
+  passive effects flush, while still allowing continuous events and plain `Env`
+  steps in the gap. By default, discrete and continuous events stay faithful to
+  React 18 and 19 and may run between a non-sync commit and its passive effects.
+  Continuous events added with `WithContinuousEvents(output, events)` run at
+  `ContinuousEventPriority` (`"default"` lane) via `DispatchContinuous`. A
+  model that defines its own `EventsAfterPassive`, `WithContinuousEvents`,
+  `ContinuousEventsOf` or `DispatchContinuous` has to rename it.
+- A class component now reads its current `this.props`, `this.state`, and
+  `this.context` (or the last committed values after unmount) in its `Task`s,
+  listeners, and ref callbacks, matching React.
 - The render after an error renders every pending lane, as React does: a
   transition that waits beside a sync render that throws is part of the retry,
   so it can remove the component that threw

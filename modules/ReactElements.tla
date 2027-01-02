@@ -95,14 +95,27 @@ WithTasks(tasks, element) ==
 (* RootElement <- EventsWhenQuiescent(element): offer handler events,      *)
 (* form submits and Env steps only when React is Quiescent (no pending     *)
 (* renders, retries or passive effects), and disable mid-transition Tear.  *)
-(* Composes with WithClock, WithTasks and Hydrate in any order.            *)
+(* Composes with EventsAfterPassive, WithClock, WithTasks and Hydrate in   *)
+(* any order.                                                              *)
 EventsWhenQuiescent(element) ==
     [KeyedElement("$quiescent", NoKey, NoProps) EXCEPT !.children = <<element>>]
+
+(* RootElement <- EventsAfterPassive(element): hold discrete handler       *)
+(* events (Dispatch), form submits (SubmitForm) and Discrete(result) in    *)
+(* Env until pending passive effects flush (passive = <<>>), while still   *)
+(* allowing continuous events (WithContinuousEvents) and plain Env steps   *)
+(* in the gap. Composes with EventsWhenQuiescent, WithClock, WithTasks and *)
+(* Hydrate in any order.                                                   *)
+EventsAfterPassive(element) ==
+    [KeyedElement("$afterPassive", NoKey, NoProps) EXCEPT !.children = <<element>>]
 
 ----------------------------------------------------------------------------
 (* What Render returns. *)
 
-\* events: the names of the handlers this render attaches.
+\* events: the names of the discrete handlers this render attaches (click,
+\* submit, keydown). By default they may fire between a non-sync commit and
+\* its passive effects as in React 18 and 19; wrap RootElement in
+\* EventsAfterPassive to wait for pending passive effects to flush first.
 Output(children, effects, events) ==
     [suspend |-> FALSE, error |-> FALSE, children |-> children,
      effects |-> effects, events |-> events]
@@ -112,6 +125,13 @@ Output(children, effects, events) ==
 \* events \cup Apply(fn, world, ctx), where ctx has self, parent, root, props,
 \* state, live refs (for ReadRef), and context for a class using WithContext.
 WithEvents(output, fn) == ("eventFn" :> fn) @@ output
+
+\* Output that also attaches continuous event handlers (mousemove, pointermove,
+\* scroll, touchmove). Continuous events run at ContinuousEventPriority (the
+\* "default" lane) and may fire between a non-sync commit and its passive
+\* effects even under EventsAfterPassive (only EventsWhenQuiescent holds
+\* them until Quiescent).
+WithContinuousEvents(output, events) == ("continuous" :> events) @@ output
 
 \* The component reads something that is not ready (use(), React.lazy).
 Suspend == [suspend |-> TRUE, error |-> FALSE, children |-> <<>>,
@@ -437,8 +457,11 @@ Cancel(result, tasks) == [result EXCEPT !.cancel = tasks]
 
 (* An Env result that a discrete event of the browser causes, such as a    *)
 (* click or the end of a touch: its updates, and those of its listeners,   *)
-(* are urgent, as a handler's are. Without it they have the default        *)
-(* priority, as those of a storage event, a timer or a message.            *)
+(* are urgent, as a handler's are. Under EventsAfterPassive it waits for   *)
+(* pending passive effects to flush first. Without Discrete, updates have  *)
+(* the default priority, as those of a storage event, a timer or a         *)
+(* message, and may run before passive effects flush even under            *)
+(* EventsAfterPassive.                                                     *)
 Discrete(result) == [discrete |-> TRUE] @@ result
 
 \* Asynchronous work (a fetch, a timer) that finishes later, in any order.

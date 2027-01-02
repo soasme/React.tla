@@ -52,12 +52,14 @@ LOCAL Renderer == INSTANCE ReactRender
 LOCAL Committer == INSTANCE ReactCommit
 
 LOCAL EmptyTree == [x \in {} |-> 0]
-LOCAL Wrappers == {"$quiescent", "$clock", "$tasks", "$hydrate"}
+LOCAL Wrappers == {"$quiescent", "$afterPassive", "$clock", "$tasks", "$hydrate"}
 LOCAL Step(el) == IF el.type \in Wrappers THEN Head(el.children) ELSE el
 LOCAL Layers == <<RootElement, Step(RootElement), Step(Step(RootElement)),
-                  Step(Step(Step(RootElement)))>>
+                  Step(Step(Step(RootElement))),
+                  Step(Step(Step(Step(RootElement))))>>
 LOCAL LayerOf(t) == SelectSeq(Layers, LAMBDA el : el.type = t)
 LOCAL QuietEvents == LayerOf("$quiescent") # <<>>
+LOCAL AfterPassive == LayerOf("$afterPassive") # <<>>
 LOCAL ClockNode == LayerOf("$clock")
 LOCAL Clocked == ClockNode # <<>>
 LOCAL TasksNode == LayerOf("$tasks")
@@ -67,7 +69,7 @@ LOCAL Hydrates == HydrateNode # <<>>
 LOCAL Streams == Hydrates /\ HydrateNode[1].props.stream
 LOCAL ServerWorld == HydrateNode[1].props.world
 LOCAL StreamWorld == IF Streams THEN HydrateNode[1].props.ready ELSE InitialWorld
-LOCAL Root == Step(Layers[4])
+LOCAL Root == Step(Layers[5])
 
 \* The path of the root element.
 RootPath == <<[k |-> "", i |-> 1]>>
@@ -118,7 +120,8 @@ LOCAL PendingLane(t, lane) ==
 LOCAL Fail(walk, lanes, base, entries) ==
     LET drop(kind) == IF status = "new" THEN <<>>
                       ELSE Committer!Drop(tree, RootPath, kind)
-        s == Committer!RunOps([base EXCEPT !.tree = EmptyTree, !.log = Log(entries)],
+        s == Committer!RunOps([base EXCEPT !.tree = EmptyTree, !.log = Log(entries),
+                                            !.refs = Committer!KeepClasses(base.refs, tree, EmptyTree)],
                               drop("layout"), "sync")
     IN /\ tree' = EmptyTree
        /\ world' = s.world
@@ -165,7 +168,8 @@ LOCAL Commit(walk, lanes, base) ==
                  \o (IF walk.pre = <<>> THEN <<>>
                      ELSE <<[run |-> "renders", log |-> walk.pre]>>)
         s == Committer!RunOps([base EXCEPT !.tree = new,
-                                           !.log = Log(walk.before \o entries)],
+                                           !.log = Log(walk.before \o entries),
+                                           !.refs = Committer!KeepClasses(base.refs, tree, new)],
                               layout, "sync")
     IN /\ tree' = Committer!Settle(s.tree)
        /\ world' = s.world
@@ -443,6 +447,11 @@ EventsOf(p) ==
          IN IF node.eventFn = <<>> THEN node.events
             ELSE node.events \cup Apply(node.eventFn[1], world, LiveCtx(p))
 
+\* The continuous events currently offered by the visible instance at `p`.
+ContinuousEventsOf(p) ==
+    IF p \notin DOMAIN tree \/ tree[p].hidden THEN {}
+    ELSE tree[p].continuous
+
 \* A sequence of DOM events is in flight: the browser does nothing else.
 LOCAL Sequencing == \E n \in DOMAIN tasks : IsDomEvents(tasks[n])
 
@@ -637,11 +646,12 @@ Quiescent ==
           /\ ~HiddenReady
 
 EventReady == ~Busy /\ (QuietEvents => Quiescent)
+LOCAL DiscreteReady == EventReady /\ (AfterPassive => passive = <<>>)
 
 \* The handler `event` of the instance at `path`: a discrete event.
 Dispatch(path, event) ==
     /\ status = "mounted"
-    /\ EventReady
+    /\ DiscreteReady
     /\ ~Sequencing
     /\ path \in DOMAIN tree
     /\ ~tree[path].hidden
@@ -654,10 +664,26 @@ Dispatch(path, event) ==
     /\ blocked' = Unblock(FALSE, settled', tree')
     /\ UNCHANGED <<gens, passive, flushNow, status, log, clock>>
 
+\* The continuous handler `event` of the instance at `path`: ContinuousEventPriority.
+DispatchContinuous(path, event) ==
+    /\ status = "mounted"
+    /\ EventReady
+    /\ ~Sequencing
+    /\ path \in DOMAIN tree
+    /\ ~tree[path].hidden
+    /\ event \in ContinuousEventsOf(path)
+    /\ LET node == tree[path]
+           ctx == NodeCtx(path)
+           result == Committer!Call(State(tree, world, tasks, log),
+                                    node.type, <<"event", event>>, ctx)
+       IN Flushed(State(tree, world, tasks, log), result, node.type, ctx, "default")
+    /\ blocked' = Unblock(FALSE, settled', tree')
+    /\ UNCHANGED <<gens, passive, flushNow, status, log, clock>>
+
 \* The form at `path` is submitted.
 SubmitForm(path) ==
     /\ status = "mounted"
-    /\ EventReady
+    /\ DiscreteReady
     /\ ~Sequencing
     /\ path \in DOMAIN tree
     /\ tree[path].type = "$form"
@@ -718,7 +744,7 @@ FinishTask(n) ==
 \* The world changes by itself: `result` is one of those Env offers.
 Happen(result) ==
     /\ status # "new"
-    /\ EventReady
+    /\ IF "discrete" \in DOMAIN result THEN DiscreteReady ELSE EventReady
     /\ ~Sequencing
     /\ UNCHANGED resume
     /\ LET s == Outside(result)
@@ -740,8 +766,9 @@ Unmount ==
     /\ ~Busy
     /\ passive = <<>>
     /\ LET layout == Committer!Drop(tree, RootPath, "layout")
-           s == Committer!RunOps(State(EmptyTree, world, tasks, log),
-                       layout, "sync")
+           s == Committer!RunOps([State(EmptyTree, world, tasks, log) EXCEPT
+                                      !.refs = Committer!KeepClasses(refs, tree, EmptyTree)],
+                                 layout, "sync")
        IN /\ tree' = EmptyTree
           /\ world' = s.world
           /\ tasks' = s.tasks
@@ -824,7 +851,8 @@ StreamBoundary(path, serverWorld) ==
 
 Next ==
     \/ Internal
-    \/ EventReady /\ \E p \in DOMAIN tree : \E e \in EventsOf(p) : Dispatch(p, e)
+    \/ DiscreteReady /\ \E p \in DOMAIN tree : \E e \in EventsOf(p) : Dispatch(p, e)
+    \/ EventReady /\ \E p \in DOMAIN tree : \E e \in ContinuousEventsOf(p) : DispatchContinuous(p, e)
     \/ \E p \in DOMAIN tree : SubmitForm(p)
     \/ \E n \in DOMAIN tasks : FinishTask(n)
     \/ External

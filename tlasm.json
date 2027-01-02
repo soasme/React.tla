@@ -941,6 +941,55 @@
     {
       "spec": "tests/models/HostObjectRef.tla",
       "config": "tests/models/HostObjectRef18.cfg"
+    },
+    {
+      "spec": "tests/models/PassiveBeforeEvent.tla"
+    },
+    {
+      "spec": "tests/models/PassiveBeforeEvent.tla",
+      "config": "tests/models/PassiveBeforeEvent18.cfg"
+    },
+    {
+      "spec": "tests/models/PassiveBeforeEvent.tla",
+      "config": "tests/models/PassiveBeforeEventDefault.cfg",
+      "result": "safety failure"
+    },
+    {
+      "spec": "tests/models/PassiveBeforeEvent.tla",
+      "config": "tests/models/PassiveBeforeEventDefault18.cfg",
+      "result": "safety failure"
+    },
+    {
+      "spec": "tests/models/PassiveBeforeEvent.tla",
+      "config": "tests/models/PassiveBeforeEventContinuous.cfg",
+      "result": "safety failure"
+    },
+    {
+      "spec": "tests/models/PassiveBeforeEvent.tla",
+      "config": "tests/models/PassiveBeforeEventSync.cfg"
+    },
+    {
+      "spec": "examples/PointerTracker.tla",
+      "result": "safety failure"
+    },
+    {
+      "spec": "examples/PointerTracker.tla",
+      "config": "examples/PointerTrackerFixed.cfg"
+    },
+    {
+      "spec": "tests/models/ClassLiveThis.tla"
+    },
+    {
+      "spec": "tests/models/ClassLiveThis.tla",
+      "config": "tests/models/ClassLiveThis18.cfg"
+    },
+    {
+      "spec": "examples/ClassObserver.tla",
+      "result": "safety failure"
+    },
+    {
+      "spec": "examples/ClassObserver.tla",
+      "config": "examples/ClassObserverFixed.cfg"
     }
   ]
 }

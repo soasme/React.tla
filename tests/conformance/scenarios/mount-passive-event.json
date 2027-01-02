@@ -1,0 +1,59 @@
+{
+  "about": "On React 19, a discrete click queued in a microtask after the mount commit runs before the mount's passive effects flush. (React 18 flushes them first when the mount is quick, after when it is slow.)",
+  "versions": [
+    19
+  ],
+  "root": "App",
+  "afterMount": {
+    "event": [
+      "App",
+      "",
+      "hit"
+    ]
+  },
+  "components": {
+    "App": {
+      "state": {
+        "c": 0,
+        "seen": 0
+      },
+      "events": [
+        [
+          "hit",
+          [
+            [
+              "fromref",
+              "seen",
+              "p"
+            ],
+            [
+              "add",
+              "c",
+              1
+            ]
+          ]
+        ]
+      ],
+      "effects": [
+        {
+          "id": "l",
+          "kind": "layout",
+          "deps": []
+        },
+        {
+          "id": "p",
+          "kind": "passive",
+          "deps": [],
+          "setup": [
+            [
+              "setref",
+              "p",
+              1
+            ]
+          ]
+        }
+      ]
+    }
+  },
+  "steps": []
+}

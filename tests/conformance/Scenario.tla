@@ -8,7 +8,7 @@ EXTENDS React, Json, TLC
 
 CONSTANT S
 
-VARIABLES step, screens
+VARIABLES step, screens, after
 
 Has(r, f) == f \in DOMAIN r
 Opt(r, f, default) == IF Has(r, f) THEN r[f] ELSE default
@@ -220,13 +220,16 @@ ScnRender(c, props, state, w) ==
     ELSE LET d == Type(c)
              fx == Opt(d, "effects", <<>>)
              events == Opt(d, "events", <<>>)
+             cont == Opt(d, "continuous", <<>>)
              \* reads: <<field, store>>, read from the world while rendering.
              reads == Opt(d, "reads", <<>>)
              seen == [f \in {reads[i][1] : i \in DOMAIN reads} |->
                          w.stores[reads[CHOOSE i \in DOMAIN reads : reads[i][1] = f][2]]]
-         IN Output(Children(c, props, IF reads = <<>> THEN state ELSE state @@ seen),
-                   [i \in 1..Len(fx) |-> ToEffect(fx[i], props, state)],
-                   {events[i][1] : i \in 1..Len(events)})
+             out == Output(Children(c, props, IF reads = <<>> THEN state ELSE state @@ seen),
+                           [i \in 1..Len(fx) |-> ToEffect(fx[i], props, state)],
+                           {events[i][1] : i \in 1..Len(events)})
+         IN IF cont = <<>> THEN out
+            ELSE WithContinuousEvents(out, {cont[i][1] : i \in 1..Len(cont)})
 
 Named(pairs, name) ==
     IF \E i \in 1..Len(pairs) : pairs[i][1] = name
@@ -277,6 +280,8 @@ Act(c, result, actions, ctx, trans) ==
                   \* setHook(ref.current)
                   [] a[1] = "fromref" -> add(Set(ctx.self, a[2], ReadRef(ctx, a[3], 0)))
                   [] a[1] = "store" -> [result EXCEPT !.world.stores[a[2]] = a[3]]
+                  [] a[1] = "storefrom" ->
+                       [result EXCEPT !.world.stores[a[2]] = Value(ctx.props, ctx.state, a[3])]
                   \* <<"start", isPending, actions>>: startTransition of useTransition.
                   [] a[1] = "start" ->
                        LET inner == Act(c, [result EXCEPT !.updates = <<>>], a[3], ctx, FALSE)
@@ -349,7 +354,8 @@ ScnDo(c, action, ctx, w) ==
             ELSE CASE action[1] \in {"setup", "cleanup"} -> Opt(effect(action[2]), part, <<>>)
               \* listens: what an event of the world, or an DispatchEvent, makes it do.
               [] action[1] = "event" ->
-                   Named(Opt(d, "listens", <<>>) \o Opt(d, "events", <<>>), action[2])
+                   Named(Opt(d, "listens", <<>>) \o Opt(d, "events", <<>>)
+                         \o Opt(d, "continuous", <<>>), action[2])
               [] action[1] = "task" -> Named(Opt(d, "tasks", <<>>), action[2])
         seen == IF action[1] = "task" THEN [w EXCEPT !.ready = @ \cup {action[2]}] ELSE w
     \* The action of useActionState adds its argument to the state.
@@ -429,6 +435,10 @@ Perform(a) ==
        /\ \E p \in Instances(a.event[1]) :
               /\ tree[p].key = a.event[2]
               /\ Dispatch(p, a.event[3])
+    \/ /\ Has(a, "continuous")
+       /\ \E p \in Instances(a.continuous[1]) :
+              /\ tree[p].key = a.continuous[2]
+              /\ DispatchContinuous(p, a.continuous[3])
     \/ /\ Has(a, "submit")
        /\ \E p \in DOMAIN tree :
               /\ tree[p].type = "$form"
@@ -473,6 +483,31 @@ NoSequence == \A n \in DOMAIN tasks : ~IsDomEvents(tasks[n])
 Timing ==
     /\ step[2] = 0
     /\ Elapse \/ \E n \in DOMAIN tasks : IsTimer(tasks[n]) /\ FinishTask(n)
+    /\ UNCHANGED <<step, screens, after>>
+
+\* afterCommit (per step) and afterMount (on mount) run in a microtask
+\* queued by the commit's layout effect.
+AfterAction == IF step[1] = 0 THEN S.afterMount ELSE S.steps[step[1]].afterCommit
+AfterNoMicrotasks ==
+    \A n \in DOMAIN tasks : ~IsMicrotask(tasks[n]) /\ ~IsAwait(tasks[n])
+AfterNoSync ==
+    \A p \in DOMAIN tree : tree[p].hidden \/ \A n \in DOMAIN tree[p].q : tree[p].q[n].lane # "sync"
+AfterCanPreempt ==
+    /\ after
+    /\ step[2] = 0
+    /\ status = "mounted"
+    /\ passive # <<>>
+    /\ ~flushNow
+    /\ resume = <<>>
+    /\ AfterNoMicrotasks
+    /\ AfterNoSync
+
+AfterStep ==
+    /\ after
+    /\ step[2] = 0
+    /\ AfterCanPreempt \/ Quiescent
+    /\ Perform(AfterAction)
+    /\ after' = FALSE
     /\ UNCHANGED <<step, screens>>
 
 \* An early first step comes right after the first commit, before anything else.
@@ -480,14 +515,16 @@ Early == /\ step = <<0, 0>> /\ Len(S.steps) > 0 /\ Has(S.steps[1], "early")
          /\ status = "mounted" /\ EventReady
 
 Script ==
+    /\ ~after
     /\ step[2] = 0 => (Quiescent \/ Early) /\ NoTimers /\ NoSequence /\ step[1] < Len(S.steps)
     /\ LET i == IF step[2] = 0 THEN step[1] + 1 ELSE step[1]
            n == step[2] + 1
        IN /\ Perform(Actions(S.steps[i])[n])
           /\ step' = <<i, IF n = Len(Actions(S.steps[i])) THEN 0 ELSE n>>
+          /\ after' = (step'[2] = 0 /\ Has(S.steps[i], "afterCommit"))
     /\ screens' = IF step[2] = 0 THEN Append(screens, Shown) ELSE screens
 
-ScnInit == Init /\ step = <<0, 0>> /\ screens = <<>>
+ScnInit == Init /\ step = <<0, 0>> /\ screens = <<>> /\ after = Has(S, "afterMount")
 \* A step with `tear` is its event, then the render the store changes under.
 Tearing == step[1] > 0 /\ step[2] = 0 /\ Has(S.steps[step[1]], "tear")
 
@@ -499,26 +536,27 @@ Startup ==
     /\ Starting
     /\ status = "new" \/ Quiescent
     /\ \E n \in DOMAIN tasks : tasks[n].type = "$world" /\ FinishTask(n)
-    /\ UNCHANGED <<step, screens>>
+    /\ UNCHANGED <<step, screens, after>>
 
 \* The events of a step come one after the other before the next step.
 Sequence ==
     /\ \E n \in DOMAIN tasks : IsDomEvents(tasks[n]) /\ FinishTask(n)
-    /\ UNCHANGED <<step, screens>>
+    /\ UNCHANGED <<step, screens, after>>
 
 ScnNext == IF Early THEN Script ELSE
            \/ Startup
            \/ Sequence
-           \/ /\ step[2] = 0 /\ Internal /\ UNCHANGED <<step, screens>>
+           \/ AfterStep
+           \/ /\ step[2] = 0 /\ ~AfterCanPreempt /\ Internal /\ UNCHANGED <<step, screens, after>>
               \* The transition renders only as the script says.
               /\ ~(Tearing /\ world.stores[S.steps[step[1]].tear.store[1]]
                               # S.steps[step[1]].tear.store[2]
                   /\ passive = <<>>)
-           \/ /\ Tearing /\ Torn(S.steps[step[1]]) /\ UNCHANGED <<step, screens>>
+           \/ /\ Tearing /\ Torn(S.steps[step[1]]) /\ UNCHANGED <<step, screens, after>>
            \/ Timing
            \/ ~Starting /\ Script
 
 Report ==
-    Quiescent /\ NoTimers /\ NoSequence /\ step = <<Len(S.steps), 0>> => PrintT(<<"LOG",
+    ~after /\ Quiescent /\ NoTimers /\ NoSequence /\ step = <<Len(S.steps), 0>> => PrintT(<<"LOG",
         ToJson(Append(log, [e |-> "ui", screens |-> Append(screens, Shown)]))>>)
 =============================================================================

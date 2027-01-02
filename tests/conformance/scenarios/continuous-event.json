@@ -1,0 +1,92 @@
+{
+  "about": "Continuous events batch together at default priority. When a continuous event is followed by a discrete event in the same tick, React 18 renders the discrete update first and the continuous update after, while React 19 renders both together.",
+  "root": "App",
+  "components": {
+    "App": {
+      "state": {
+        "m": 0,
+        "c": 0
+      },
+      "events": [
+        [
+          "click",
+          [
+            [
+              "add",
+              "c",
+              1
+            ]
+          ]
+        ]
+      ],
+      "continuous": [
+        [
+          "move",
+          [
+            [
+              "add",
+              "m",
+              1
+            ]
+          ]
+        ]
+      ],
+      "effects": [
+        {
+          "id": "l",
+          "kind": "layout",
+          "deps": [
+            "m",
+            "c"
+          ]
+        },
+        {
+          "id": "p",
+          "kind": "passive",
+          "deps": [
+            "m",
+            "c"
+          ]
+        }
+      ]
+    }
+  },
+  "steps": [
+    {
+      "now": [
+        {
+          "continuous": [
+            "App",
+            "",
+            "move"
+          ]
+        },
+        {
+          "continuous": [
+            "App",
+            "",
+            "move"
+          ]
+        }
+      ]
+    },
+    {
+      "now": [
+        {
+          "continuous": [
+            "App",
+            "",
+            "move"
+          ]
+        },
+        {
+          "event": [
+            "App",
+            "",
+            "click"
+          ]
+        }
+      ]
+    }
+  ]
+}
