@@ -1,0 +1,28 @@
+{
+  "about": "A function component derives state from props by calling setState during render and returning null; React re-runs the render before children, effects, or commit.",
+  "root": "App",
+  "components": {
+    "App": {
+      "state": {"v": 0},
+      "events": [["bump", [["add", "v", 1]]]],
+      "children": [{"type": "Child", "props": [["v", "v"]]}]
+    },
+    "Child": {
+      "state": {"prev": 0, "der": 0},
+      "memos": [["m", ["der"], ["der"]]],
+      "effects": [
+        {"id": "l", "kind": "layout", "deps": ["der"]},
+        {"id": "p", "kind": "passive", "deps": ["der"]}
+      ],
+      "rerender": {
+        "when": ["neqField", "v", "prev"],
+        "actions": [["snap", "prev", "v"], ["set", "der", 10]]
+      },
+      "children": [{"type": "Leaf", "props": [["der", "der"]]}]
+    },
+    "Leaf": {
+      "effects": [{"id": "l", "kind": "layout", "deps": ["der"]}]
+    }
+  },
+  "steps": [{"event": ["App", "", "bump"]}]
+}

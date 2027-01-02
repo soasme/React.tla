@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- `Rerender(updates)` and `Self`: a function component can set state during
+  render (derived state from props) using `Set`, `Update`, or `Reduce` on its
+  own state hooks, re-running immediately up to 25 times before throwing.
+  Function components now keep per-hook update queues, so skipping a lower
+  priority update on one hook no longer rebases other hooks' state. A model
+  that defines its own `Self` has to rename it.
 - A component that writes an element equal to one of its props renders it again
   when only that component renders, as in React: an element that a prop holds
   says which component made it. `PropsOf(p)` shows that `owner`, so an

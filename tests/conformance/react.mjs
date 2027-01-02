@@ -367,6 +367,19 @@ function component(name) {
     // reads: [field, store], read while rendering.
     const read = Object.fromEntries((c.reads ?? []).map(([field, store]) => [field, stores[store]]));
     tearAfter(name, __key);
+    if (c.rerender) {
+      const [op, lhs, rhs] = c.rerender.when;
+      const lv = value(props, state, lhs);
+      const match = op === 'eq' ? lv === rhs
+        : op === 'neq' ? lv !== rhs
+        : op === 'lt' ? lv < rhs
+        : op === 'neqField' ? lv !== value(props, state, rhs)
+        : false;
+      if (match) {
+        act(c.rerender.actions, ctx);
+        return null;
+      }
+    }
     const list = c.by && value(props, state, c.by) === 1 ? c.alt : c.children ?? [];
     return h('x-c', { 'data-c': name, 'data-k': __key, 'data-s': JSON.stringify(state) },
       ...(c.events ?? []).map(([event, actions]) =>

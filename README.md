@@ -251,7 +251,7 @@ Extend `React` and give a value to each constant in the `.cfg` file.
 | `Trace` | `TRUE` records renders and effects in `log`; `FALSE` checks fewer states |
 | `RootElement` | what `root.render()` gets: `Element(type, props)`, with `Hydrate`, `WithTasks`, `WithClock` or `EventsWhenQuiescent` around it |
 | `InitialWorld` | everything outside React: a server, a store |
-| `Render(type, props, state, world)` | `Output(children, effects, events)` (or `WithEvents(output, fn)`), `Suspend` or `SuspendOn(name, arg)` |
+| `Render(type, props, state, world)` | `Output(children, effects, events)` (or `WithEvents(output, fn)`), `Suspend`, `SuspendOn(name, arg)`, `Throw` or `Rerender(updates)` |
 | `InitState(type, props)` | a record with one field for each `useState` and `useReducer`, with `WithHooks` for the other hooks |
 | `Do(type, action, ctx, world)` | what an effect, cleanup, handler or finished task does |
 | `Apply(fn, value, arg)` | your functional updaters, reducers, memos and snapshots; `NoUpdaters` if none |
@@ -681,6 +681,22 @@ that listen then, and no later one). `WithTasks` goes around `Hydrate`.
 `UseDeferredValue(name, of)` is `useDeferredValue` of the state or prop field
 `of`. `UseDeferredValueFrom(name, of, initial)` passes `initialValue` too. That
 is React 19 only, and the check fails with a message under `ReactMajor = 18`.
+
+### Setting state during render
+
+A function component may return `Rerender(updates)` to derive state from props
+during render (the `if (page !== prevPage) { setPrevPage(page); setSelected(0); return null }`
+pattern), with `Self` (or `state.me` from `UseSelf`) as the target of `Set`,
+`Update`, `Reduce`, or `WithWorld`. React discards that pass's output, applies
+`updates` in order to the component's own state hooks, and re-runs `Render`
+immediately up to 25 times before throwing (`RE_RENDER_LIMIT`, caught by an
+error boundary above or unmounting the root). Render-phase updates are
+discarded if a later pass suspends or throws. Function components keep one
+update queue per hook, so skipping a transition on one hook does not rebase
+other hooks' `baseState` ([example](examples/DerivedSelection.tla)). Classes,
+empty sequences, updates targeting another component, non-state updates
+(`SetRef`, `AddOptimistic`, `Invoke`), `Transition`, `WithCallback`, and
+unknown hook names fail the check with a message.
 
 ### Class components
 
