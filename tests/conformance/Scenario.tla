@@ -481,7 +481,7 @@ AfterCanPreempt ==
     /\ AfterNoSync
     /\ IF Has(AfterAction, "continuous")
        THEN passiveLane # "sync"
-       ELSE ReactMajor = 19 /\ passiveLane = "transition"
+       ELSE ReactMajor = 19 /\ passiveLane \in {"default", "transition"}
 
 AfterStep ==
     /\ after

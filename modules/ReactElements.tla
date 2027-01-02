@@ -104,7 +104,7 @@ EventsWhenQuiescent(element) ==
 
 \* events: the names of the discrete handlers this render attaches (click,
 \* submit, keydown). They wait for pending passive effects to flush first,
-\* except after a transition commit on ReactMajor = 19.
+\* except after a default or transition commit on ReactMajor = 19.
 Output(children, effects, events) ==
     [suspend |-> FALSE, error |-> FALSE, children |-> children,
      effects |-> effects, events |-> events]
@@ -440,7 +440,7 @@ Cancel(result, tasks) == [result EXCEPT !.cancel = tasks]
 (* An Env result that a discrete event of the browser causes, such as a    *)
 (* click or the end of a touch: its updates, and those of its listeners,   *)
 (* are urgent, as a handler's are, and it waits for pending passive        *)
-(* effects to flush first (except after a transition commit on             *)
+(* effects to flush first (except after a default or transition commit on  *)
 (* ReactMajor = 19). Without it they have the default priority, as those   *)
 (* of a storage event, a timer or a message, and may run before passive    *)
 (* effects flush.                                                          *)

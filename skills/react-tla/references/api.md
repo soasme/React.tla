@@ -36,7 +36,7 @@ always current.
 | `useEffect`, `useLayoutEffect` | `PassiveEffect(id, deps)`, `LayoutEffect(id, deps)`, `EveryRender(effect)` |
 | `useInsertionEffect` | `InsertionEffect(id, deps)`, among the effects; its `Do` can only `SetRef` |
 | `useEffectEvent`, React 19.2 | `UseEffectEvent` among the effects; its body, where `Do` calls it, reads `EffectEventCtx(ctx).props` and `.state` |
-| a discrete event handler (`click`, `submit`, `keydown`) | a name in `events`, or `WithEvents(output, fn)` when offered by the current `world`; `<<"event", name>>`. Waits for pending passive effects to flush first, except after a transition commit on `ReactMajor = 19` |
+| a discrete event handler (`click`, `submit`, `keydown`) | a name in `events`, or `WithEvents(output, fn)` when offered by the current `world`; `<<"event", name>>`. Waits for pending passive effects to flush first, except after a default or transition commit on `ReactMajor = 19` |
 | a continuous event handler (`mousemove`, `pointermove`, `scroll`) | `WithContinuousEvents(output, events)`; `<<"event", name>>`. Runs in the `"default"` lane and may fire between a non-sync commit and its passive effects unless `EventsWhenQuiescent` is set |
 | `flushSync(fn)`, in a handler or a task | `FlushSync(result of fn, then)`; the rest of the handler runs on `<<"flushed", then>>` |
 | `await`, `.then` | `Task(name, arg)`; the rest runs on `<<"task", name, arg>>` |

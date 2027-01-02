@@ -1,5 +1,8 @@
 {
-  "about": "After a transition commit, React 18 flushes passive effects before a microtask can dispatch a discrete click. React 19 lets the click run before the passive flush, then flushes passive effects before rendering the click's update.",
+  "about": "On React 19, a discrete click queued in a microtask after a transition commit runs before that commit's passive effects flush, and React flushes them before rendering the click's update. (React 18 flushes them first when the commit is quick, after when it is slow.)",
+  "versions": [
+    19
+  ],
   "root": "App",
   "components": {
     "App": {

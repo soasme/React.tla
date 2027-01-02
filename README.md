@@ -847,7 +847,7 @@ component that remounts or refetches for ever needs
 * `useEffect` and `useLayoutEffect`: dependencies, cleanups, when passive
   effects flush. Discrete events (`Dispatch`, `SubmitForm`, `Discrete` in
   `Env`) wait for pending passive effects to flush first, except after a
-  transition commit on `ReactMajor = 19`.
+  default or transition commit on `ReactMajor = 19`.
 * Continuous events: `WithContinuousEvents(output, events)` attaches handlers
   at `ContinuousEventPriority` (the `"default"` lane) that may fire between
   a non-sync commit and its passive effects unless `EventsWhenQuiescent` is

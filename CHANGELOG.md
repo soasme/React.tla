@@ -4,8 +4,8 @@
 
 - Discrete events (`Dispatch`, `SubmitForm`, and `Discrete(result)` in `Env`)
   now wait for pending passive effects to flush first, except after a
-  transition commit on `ReactMajor = 19`. Continuous events added with
-  `WithContinuousEvents(output, events)` run at `ContinuousEventPriority`
+  default or transition commit on `ReactMajor = 19`. Continuous events added
+  with `WithContinuousEvents(output, events)` run at `ContinuousEventPriority`
   (`"default"` lane) via `DispatchContinuous` and may fire between a non-sync
   commit and its passive effects unless `EventsWhenQuiescent` is set.
   `flushNow` is replaced by `passiveLane`. A model that defines its own

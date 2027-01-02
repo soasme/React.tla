@@ -37,7 +37,7 @@ VARIABLES
     refs,      \* per instance, what was written to its refs
     eventListeners, \* who listens for events of the world, in the order they started
     passive,   \* passive effects (and what follows them) not yet run
-    passiveLane, \* "" when none, else "sync", "default" or "transition"
+    passiveLane, \* "" when none, else "sync", "mount", "default" or "transition"
     blocked,   \* the pending transition waits for something that suspended
     resume,    \* the rest of a handler that waits for its flushSync
     status,    \* "new", "mounted" or "unmounted"
@@ -118,6 +118,7 @@ LOCAL FlushNow == passiveLane = "sync"
 LOCAL PassiveLaneOf(p, lanes) ==
     IF p = <<>> THEN ""
     ELSE IF "sync" \in lanes THEN "sync"
+    ELSE IF status = "new" THEN "mount"
     ELSE IF "transition" \in lanes THEN "transition"
     ELSE "default"
 
@@ -639,9 +640,10 @@ Quiescent ==
           /\ ~CanHydrate
           /\ ~HiddenReady
 
-\* React 19 schedules passive effects of a transition commit in a later task,
-\* so an event can run before they flush; React 18 flushes them first.
-LOCAL PassiveGap == ReactMajor = 19 /\ passiveLane = "transition"
+\* React 19 schedules passive effects of a default or transition commit in a
+\* later task, so an event can run before they flush; React 18 flushes them
+\* first (and mount waits on both).
+LOCAL PassiveGap == ReactMajor = 19 /\ passiveLane \in {"default", "transition"}
 LOCAL EventReady == ~Busy /\ (QuietEvents => Quiescent)
 LOCAL DiscreteReady == EventReady /\ (passive = <<>> \/ PassiveGap)
 

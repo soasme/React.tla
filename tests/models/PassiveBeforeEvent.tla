@@ -1,12 +1,14 @@
 ------------------------- MODULE PassiveBeforeEvent -------------------------
 (***************************************************************************)
 (* Passive effects flush before discrete events are dispatched (#83),      *)
-(* except after a transition commit on React 19. Continuous events may     *)
-(* arrive between a non-sync commit and its passive flush, and no event    *)
-(* may arrive between a sync commit and its passive flush.                 *)
+(* except after a default or transition commit on React 19. Continuous     *)
+(* events may arrive between a non-sync commit and its passive flush, and  *)
+(* no event may arrive between a sync commit and its passive flush.        *)
 (*                                                                         *)
-(* Mode = "discrete":   click, submit and Discrete(Env) wait for passive   *)
-(*                      effects after mount and default commits.           *)
+(* Mode = "mount":      click, submit and Discrete(Env) wait for passive   *)
+(*                      effects after mount.                               *)
+(* Mode = "default":    discrete click after a default commit waits on     *)
+(*                      React 18 and can run before passive on React 19.   *)
 (* Mode = "transition": discrete click after a transition commit waits on  *)
 (*                      React 18 and can run before passive on React 19.   *)
 (* Mode = "continuous": continuous move can run between a mount/default    *)
@@ -26,13 +28,14 @@ World == [committed |-> -1, applied |-> -1, sawGap |-> FALSE, sawSyncGap |-> FAL
           sawDiscrete |-> FALSE, sawSubmit |-> FALSE, sawMove |-> FALSE,
           submits |-> 0, ext |-> FALSE, moved |-> FALSE, triggered |-> FALSE]
 
-Children == IF Mode = "discrete" THEN <<Form("f", <<>>)>> ELSE <<>>
+Children == IF Mode = "mount" THEN <<Form("f", <<>>)>> ELSE <<>>
 
 Effects(state) ==
     <<LayoutEffect("l", <<state.n>>), PassiveEffect("p", <<state.n>>)>>
 
 Events(state) ==
-    CASE Mode = "discrete" -> {"click"}
+    CASE Mode = "mount" -> {"click"}
+      [] Mode = "default" -> IF state.n = 0 THEN {} ELSE {"click"}
       [] Mode = "transition" -> IF state.n = 0 THEN {"go"} ELSE {"click"}
       [] Mode = "continuous" -> {}
       [] Mode = "sync" -> IF state.n = 0 THEN {"go"} ELSE {"click"}
@@ -54,7 +57,7 @@ Act(type, action, ctx, w) ==
            Nothing([w EXCEPT !.committed = ctx.state.n])
       [] action = <<"setup", "p">> ->
            LET w1 == [w EXCEPT !.applied = ctx.state.n]
-           IN IF Mode = "discrete" /\ ctx.state.n = 0 /\ ~w.triggered
+           IN IF Mode = "default" /\ ctx.state.n = 0 /\ ~w.triggered
               THEN Result([w1 EXCEPT !.triggered = TRUE], <<>>, <<Task("bump", 0)>>)
               ELSE Nothing(w1)
       [] action = <<"task", "bump", 0>> ->
@@ -72,7 +75,7 @@ Act(type, action, ctx, w) ==
       [] OTHER -> Nothing(w)
 
 Changes(w) ==
-    IF Mode = "discrete" /\ ~w.ext
+    IF Mode = "mount" /\ ~w.ext
     THEN {Discrete(Nothing([CheckGap(w) EXCEPT !.ext = TRUE]))}
     ELSE {}
 

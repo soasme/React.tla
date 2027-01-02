@@ -941,6 +941,15 @@
     },
     {
       "spec": "tests/models/PassiveBeforeEvent.tla",
+      "config": "tests/models/PassiveBeforeEvent18Default.cfg"
+    },
+    {
+      "spec": "tests/models/PassiveBeforeEvent.tla",
+      "config": "tests/models/PassiveBeforeEvent19Default.cfg",
+      "result": "safety failure"
+    },
+    {
+      "spec": "tests/models/PassiveBeforeEvent.tla",
       "config": "tests/models/PassiveBeforeEvent18Trans.cfg"
     },
     {
