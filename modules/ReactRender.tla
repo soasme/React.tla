@@ -66,6 +66,8 @@ NewNode(element, gen) ==
      \* The lanes of the updates that changed nothing when they were made and
      \* that React has still in the queue: see Enqueue.
      stale |-> {},
+     \* alt: the other fiber may hold lanes. A render that changed state sets it and
+     \* a clone by the parent clears it: see Component.
      reattach |-> FALSE, alt |-> FALSE, showing |-> "content",
      content |-> <<>>, fallback |-> <<>>, waits |-> EmptyFn,
      parent |-> NoInstance, root |-> NoInstance,
@@ -601,7 +603,7 @@ Component(acc, path, element, forced, lanes, stop) ==
                                    !.events = out.events,
                                    !.eventFn = IF "eventFn" \in DOMAIN out THEN <<out.eventFn>> ELSE <<>>,
                                    !.continuous = IF "continuous" \in DOMAIN out THEN out.continuous ELSE {},
-                                   !.alt = IF changed THEN TRUE ELSE @,
+                                   !.alt = changed \/ (@ /\ ~forced),
                                    !.kids = ChildPaths(below, path, out.children, 1)]
                    IN [below EXCEPT !.nodes = Put(@, path, done),
                                     !.parent = acc.parent, !.root = acc.root, !.same = acc.same]
@@ -623,7 +625,7 @@ Component(acc, path, element, forced, lanes, stop) ==
                                     THEN [n \in DOMAIN @ |->
                                              [@[n] EXCEPT !.go = FALSE, !.ctx = bailCtx]]
                                     ELSE Quiet(@)) \o callbacks,
-                            !.alt = IF P.processed THEN FALSE ELSE @,
+                            !.alt = @ /\ ~P.processed /\ ~forced,
                             !.kids = SelectSeq(old.kids, LAMBDA c : c \in DOMAIN below.nodes)]
             IN [below EXCEPT !.nodes = Put(@, path, done),
                              !.parent = acc.parent, !.root = acc.root, !.same = acc.same]

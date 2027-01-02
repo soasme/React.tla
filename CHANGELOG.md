@@ -2,15 +2,18 @@
 
 ## Unreleased
 
-- Discrete events (`Dispatch`, `SubmitForm`, and `Discrete(result)` in `Env`)
-  now wait for pending passive effects to flush first, except after a
-  default or transition commit on `ReactMajor = 19`. Continuous events added
-  with `WithContinuousEvents(output, events)` run at `ContinuousEventPriority`
-  (`"default"` lane) via `DispatchContinuous` and may fire between a non-sync
-  commit and its passive effects unless `EventsWhenQuiescent` is set.
-  `flushNow` is replaced by `passiveLane`. A model that defines its own
-  `WithContinuousEvents`, `ContinuousEventsOf`, `DispatchContinuous` or
-  `passiveLane` has to rename it.
+- `EventsAfterPassive(element)` around `RootElement` holds discrete events
+  (`Dispatch`, `SubmitForm`, and `Discrete(result)` in `Env`) until pending
+  passive effects flush, while still allowing continuous events and plain `Env`
+  steps in the gap. By default, discrete and continuous events stay faithful to
+  React 18 and 19 and may run between a non-sync commit and its passive effects.
+  Continuous events added with `WithContinuousEvents(output, events)` run at
+  `ContinuousEventPriority` (`"default"` lane) via `DispatchContinuous`. A
+  model that defines its own `EventsAfterPassive`, `WithContinuousEvents`,
+  `ContinuousEventsOf` or `DispatchContinuous` has to rename it.
+- A child that its parent renders again, or a `Memo` child that bails out, no
+  longer renders when a later `setState` sets the value it already has, as in
+  React 18.3.1 and 19.3.1.
 - `Rerender(updates)` and `Self`: a function component can set state during
   render (derived state from props) using `Set`, `Update`, or `Reduce` on its
   own state hooks, re-running immediately up to 25 times before throwing.
