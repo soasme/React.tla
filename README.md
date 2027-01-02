@@ -810,7 +810,10 @@ component that remounts or refetches for ever needs
   mounts, updates, deletions and hidden trees.
 * `useState`: queues, functional updates, automatic batching, and the bailout
   when the value does not change. Such an update stays queued as in React: a
-  later render of a lower priority skips it and is followed by one more.
+  later render of a lower priority skips it and is followed by one more. When
+  the parent renders a child again, or a `Memo` child bails out, the child's
+  earlier updates no longer count as pending, so setting the value it has does
+  not render it.
 * `useReducer`: dispatches queue like updates and always render. `Apply` gets
   the old state and the action, so a reducer that reads props or other state is
   not covered.
