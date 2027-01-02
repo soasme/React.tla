@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- The render after an error renders every pending lane, as React does: a
+  transition that waits beside a sync render that throws is part of the retry,
+  so it can remove the component that threw
+  ([#119](https://github.com/soasme/React.tla/issues/119)).
 - `Rerender(updates)` and `Self`: a function component can set state during
   render (derived state from props) using `Set`, `Update`, or `Reduce` on its
   own state hooks, re-running immediately up to 25 times before throwing.
