@@ -1,0 +1,25 @@
+{
+  "about": "A sync render throws while a transition waits: the render after the error renders both lanes, so the transition removes the component that threw and nothing breaks.",
+  "root": "App",
+  "components": {
+    "App": {
+      "state": {"t": 0, "show": 1},
+      "events": [["go", [["set", "t", 1], ["transition", [["set", "show", 0]]]]]],
+      "effects": [{"id": "l", "kind": "layout", "deps": ["t", "show"]}],
+      "children": [
+        {"type": "Bad", "props": [["t", "t"]], "if": ["show", 1]},
+        {"type": "Side"}
+      ]
+    },
+    "Bad": {
+      "throws": ["t", 1],
+      "effects": [{"id": "l", "kind": "layout", "deps": []}, {"id": "p", "kind": "passive", "deps": []}]
+    },
+    "Side": {
+      "effects": [{"id": "l", "kind": "layout", "deps": []}, {"id": "p", "kind": "passive", "deps": []}]
+    }
+  },
+  "steps": [
+    {"event": ["App", "", "go"]}
+  ]
+}

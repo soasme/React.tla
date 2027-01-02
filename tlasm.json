@@ -297,8 +297,7 @@
       "result": "safety failure"
     },
     {
-      "spec": "examples/ZombieProp.tla",
-      "result": "safety failure"
+      "spec": "examples/ZombieProp.tla"
     },
     {
       "spec": "examples/ZombiePropFixed.tla"
@@ -942,6 +941,21 @@
     {
       "spec": "tests/models/RenderSetState.tla",
       "config": "tests/models/RenderSetStateLimit.cfg"
+    },
+    {
+      "spec": "tests/models/ClassLiveThis.tla"
+    },
+    {
+      "spec": "tests/models/ClassLiveThis.tla",
+      "config": "tests/models/ClassLiveThis18.cfg"
+    },
+    {
+      "spec": "examples/ClassObserver.tla",
+      "result": "safety failure"
+    },
+    {
+      "spec": "examples/ClassObserver.tla",
+      "config": "examples/ClassObserverFixed.cfg"
     }
   ]
 }

@@ -6,6 +6,13 @@
   subscribers only when it emits, not at every change of the snapshot. React
   still reads the snapshot in every render, when it subscribes and before a
   transition commits.
+- A class component now reads its current `this.props`, `this.state`, and
+  `this.context` (or the last committed values after unmount) in its `Task`s,
+  listeners, and ref callbacks, matching React.
+- The render after an error renders every pending lane, as React does: a
+  transition that waits beside a sync render that throws is part of the retry,
+  so it can remove the component that threw
+  ([#119](https://github.com/soasme/React.tla/issues/119)).
 - Conformance: a scenario can start with an `early` step, taken right after the
   first commit, before React flushes its passive effects. Two scenarios check
   that StrictMode's replay comes before such a step in React 18 when the tree

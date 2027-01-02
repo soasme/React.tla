@@ -126,8 +126,8 @@ for (const strict of [false, true]) {
   });
 
   test(`${tag}: ReduxZombie transition: setId in a transition and the removal in one click: React retries all lanes`, async () => {
-    // The model (Mode = "transition") says the tree is removed. React does not: the sync render
-    // throws in the selector, and React renders again with every pending lane, the transition too.
+    // The sync render throws in the selector, and React renders again with every pending lane,
+    // the transition too (the model of Mode = "transition" does the same).
     const store = itemsStore();
     let setId;
     const App = () => { const [id, s] = useState(1); setId = s; return h(Item, { id }); };

@@ -266,6 +266,8 @@ Act(c, result, actions, ctx, trans) ==
                   [] a[1] = "store" -> [result EXCEPT !.world.stores[a[2]] = a[3]]
                   \* <<"notify", store>>: the store tells its subscribers.
                   [] a[1] = "notify" -> [result EXCEPT !.updates = Append(@, StoreEmit({f[1] : f \in {g \in AllStores : g[2] = a[2]}}))]
+                  [] a[1] = "storefrom" ->
+                       [result EXCEPT !.world.stores[a[2]] = Value(ctx.props, ctx.state, a[3])]
                   \* <<"start", isPending, actions>>: startTransition of useTransition.
                   [] a[1] = "start" ->
                        LET inner == Act(c, [result EXCEPT !.updates = <<>>], a[3], ctx, FALSE)
