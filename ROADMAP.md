@@ -316,6 +316,10 @@ closure is not itself proof that the P0–P2 gates are met.
 
 ## Not planned (current scope)
 
+* React Server Components and the Flight wire protocol. React does not ship a
+  standalone, bundler-free RSC runtime or router in `react` and `react-dom`,
+  and client-server action races are already expressible with `Action`, `Task`,
+  `world` and `Env`; see [docs/server-components.md](docs/server-components.md).
 * `useDebugValue` and `<Profiler>` unless a property needs their behaviour.
 * React before 18, untested minor and patch versions without conformance
   evidence, experimental APIs before a stable release.
