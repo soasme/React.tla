@@ -375,7 +375,6 @@ FinishAction(s, task, result) ==
 
 (* The instances whose external store now gives another snapshot than the  *)
 (* one they rendered get an urgent render.                                 *)
-\* The stores of an instance for which that is so.
 SnapshotArg(h, self, props, refs, inRender) ==
     IF "refs" \in DOMAIN h
     THEN [self |-> self, props |-> props,
@@ -384,7 +383,9 @@ SnapshotArg(h, self, props, refs, inRender) ==
     THEN [self |-> self, props |-> props]
     ELSE props
 
-Moved(path, node, world, refs) ==
+\* The stores of an instance that now give another snapshot, among those that
+\* Asked accepts.
+Moved(path, node, world, refs, Asked(_)) ==
     IF \/ node.type \in {"$suspense", "$host", "$provider", "$text", "$portal", "$form",
                          "$activity"}
        \/ node.off
@@ -395,15 +396,17 @@ Moved(path, node, world, refs) ==
          IN {hooks[i].name : i \in
                 {j \in DOMAIN hooks :
                     /\ hooks[j].kind = "store"
+                    /\ Asked(hooks[j])
                     /\ Apply(hooks[j].name, world,
                              SnapshotArg(hooks[j], self, node.el.props, refs, FALSE))
                        # node.state[hooks[j].name]}}
 
 \* What React reads before a transition commits, subscribed or not.
-Stale(path, node, world, refs) == Moved(path, node, world, refs) # {}
+Stale(path, node, world, refs) == Moved(path, node, world, refs, LAMBDA h : TRUE) # {}
 
 (* A store tells its listeners. With a StoreSubscription the instance is   *)
-(* one only between the setup and the cleanup.                             *)
+(* one only between the setup and the cleanup. A Silent store tells them    *)
+(* only when a Result has StoreEmit.                                            *)
 Heard(node, name) ==
     \/ name \in node.subs
     \/ ~\E n \in DOMAIN node.fx : node.fx[n].tag = "subscribe" /\ node.fx[n].id = name
@@ -416,12 +419,23 @@ Force(self) ==
 \* compare the arg of a user's update, which may be of any kind, with 0.
 Forced(q) == \E n \in DOMAIN q : q[n].hook = "$store" /\ q[n].lane = "sync"
 
-Notify(t, world, refs) ==
+\* The stores that Asked accepts, of the instances that Here accepts.
+Told(t, world, refs, Here(_), Asked(_)) ==
     [p \in DOMAIN t |->
         LET f == Force([path |-> p, gen |-> t[p].gen])
-        IN IF (\E name \in Moved(p, t[p], world, refs) : Heard(t[p], name)) /\ ~Forced(t[p].q)
+        IN IF Here(p) /\ (\E name \in Moved(p, t[p], world, refs, Asked) : Heard(t[p], name))
+              /\ ~Forced(t[p].q)
            THEN [t[p] EXCEPT !.q = Append(@, f)]
            ELSE t[p]]
+
+\* The world changed: the stores that tell their listeners at every change do.
+Notify(t, world, refs) ==
+    Told(t, world, refs, LAMBDA p : TRUE, LAMBDA h : ~IsSilent(h))
+
+\* React reads the snapshot again, as the hook `name` of `self` subscribes: it
+\* asks that hook only.
+Reread(t, world, refs, self, name) ==
+    Told(t, world, refs, LAMBDA p : p = self.path, LAMBDA h : h.name = name)
 
 \* Do, with the instance's refs and DOM node as they are now.
 Call(s, type, action, ctx) ==
@@ -484,11 +498,12 @@ Absorb(s, result, type, ctx, lane) ==
     LET dispatched == SelectSeq(result.updates, LAMBDA u : u.fn = "$action")
         d == FoldSeq(StartAction, [s |-> s, updates |-> <<>>, tasks |-> <<>>], dispatched)
         calls == SelectSeq(result.updates,
-                           LAMBDA u : u.fn \in {"$invoke", "$listen", "$unlisten", "$emit", "$world"})
+                           LAMBDA u : u.fn \in {"$invoke", "$listen", "$unlisten", "$emit", "$world",
+                                                    "$told"})
         plain == SelectSeq(result.updates,
                            LAMBDA u : u.fn \notin {"$ref", "$action", "$invoke",
                                                    "$listen", "$unlisten", "$emit",
-                                                   "$world", "$resolve"})
+                                                   "$world", "$told", "$resolve"})
         queued == EnqueueAll(s.tree,
                       IF dispatched = <<>> THEN plain ELSE plain \o d.updates, lane, result.world)
         nextRefs == FoldSeq(WriteRef, IF dispatched = <<>> THEN s.refs ELSE d.s.refs,
@@ -534,6 +549,8 @@ Called(s, u, type, ctx, lane) ==
               ELSE [s EXCEPT !.eventListeners =
                         SubSeq(@, 1, first - 1) \o SubSeq(@, first + 1, Len(@))]
       [] u.fn = "$emit" -> Emitted(s, u, lane)
+      [] u.fn = "$told" ->
+           [s EXCEPT !.tree = Told(@, s.world, s.refs, LAMBDA p : TRUE, LAMBDA h : h.name \in u.names)]
       [] u.fn = "$world" ->
            LET w == u.patch @@ s.world
            IN [s EXCEPT !.world = w,
@@ -637,7 +654,7 @@ RunSubscription(s, op, lane) ==
         after == Absorb(before, Call(before, op.type, <<op.run, op.id>>, op.ctx),
                         op.type, op.ctx, lane)
     \* React reads the snapshot again: it may have changed since the render.
-    IN IF setup THEN [after EXCEPT !.tree = Notify(@, after.world, after.refs)] ELSE after
+    IN IF setup THEN [after EXCEPT !.tree = Reread(@, after.world, after.refs, self, op.id)] ELSE after
 
 RunOp(s, op, lane) ==
     IF op.run = "renders" THEN [s EXCEPT !.log = @ \o op.log]
@@ -658,7 +675,7 @@ RunOp(s, op, lane) ==
     \* React checks the snapshot again when it subscribes: after hydration it
     \* may differ from the server's.
     ELSE IF op.tag = "store" /\ op.run = "setup"
-    THEN [s EXCEPT !.tree = Notify(@, s.world, s.refs),
+    THEN [s EXCEPT !.tree = Reread(@, s.world, s.refs, op.ctx.self, op.id),
                    !.log = Trail(@, [e |-> Phase(op), c |-> op.type, k |-> op.key,
                                      id |-> op.id, d |-> op.deps])]
     ELSE LET callCtx == IF IsRef(op)

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- `Silent(UseSyncExternalStore(..))` and `StoreEmit`: a store that tells its
+  subscribers only when it emits, not at every change of the snapshot. React
+  still reads the snapshot in every render, when it subscribes and before a
+  transition commits.
 - A class component now reads its current `this.props`, `this.state`, and
   `this.context` (or the last committed values after unmount) in its `Task`s,
   listeners, and ref callbacks, matching React.

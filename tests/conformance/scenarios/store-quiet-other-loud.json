@@ -1,0 +1,126 @@
+{
+  "about": "A store that is not quiet tells a mounted subscriber, and a component that subscribes later reads only its own hook again: the quiet write stays unseen by the memo Item's quiet hook.",
+  "root": "App",
+  "stores": {
+    "s": 0,
+    "t": 0
+  },
+  "quiet": [
+    "s"
+  ],
+  "components": {
+    "App": {
+      "state": {
+        "show": 1
+      },
+      "events": [
+        [
+          "hide",
+          [
+            [
+              "set",
+              "show",
+              0
+            ]
+          ]
+        ],
+        [
+          "write",
+          [
+            [
+              "store",
+              "s",
+              1
+            ]
+          ]
+        ],
+        [
+          "loud",
+          [
+            [
+              "store",
+              "t",
+              1
+            ]
+          ]
+        ],
+        [
+          "reveal",
+          [
+            [
+              "set",
+              "show",
+              1
+            ]
+          ]
+        ]
+      ],
+      "children": [
+        {
+          "type": "Item",
+          "memo": true
+        },
+        {
+          "type": "Other",
+          "if": [
+            "show",
+            1
+          ]
+        }
+      ]
+    },
+    "Item": {
+      "stores": [
+        [
+          "x",
+          "s",
+          []
+        ],
+        [
+          "y",
+          "t",
+          []
+        ]
+      ]
+    },
+    "Other": {
+      "stores": [
+        [
+          "z",
+          "s",
+          []
+        ]
+      ]
+    }
+  },
+  "steps": [
+    {
+      "event": [
+        "App",
+        "",
+        "hide"
+      ]
+    },
+    {
+      "event": [
+        "App",
+        "",
+        "write"
+      ]
+    },
+    {
+      "event": [
+        "App",
+        "",
+        "loud"
+      ]
+    },
+    {
+      "event": [
+        "App",
+        "",
+        "reveal"
+      ]
+    }
+  ]
+}

@@ -60,9 +60,11 @@ let stores, listeners, tear;
 // Rendering to HTML: development React 18 calls a component with a layout
 // effect twice there, so a server has useEffect instead.
 let serving = false;
+// A store in scenario.quiet changes without telling anyone: only notify does.
+const notify = (name) => { for (const listener of [...(listeners.get(name) ?? [])]) listener(); };
 const setStore = (name, v) => {
   stores[name] = v;
-  for (const listener of [...listeners]) listener();
+  if (!scenario.quiet?.includes(name)) notify(name);
 };
 
 // The outside: what an Env result does. It has no component.
@@ -132,6 +134,7 @@ function act(actions, ctx, lane) {
     else if (kind === 'see') setStore(hook, ctx.event(n));
     else if (kind === 'fromref') ctx.set[hook](ctx.refs[n] ?? 0);
     else if (kind === 'store') setStore(hook, n);
+    else if (kind === 'notify') notify(hook);
     else if (kind === 'storefrom') setStore(hook, value(ctx.props, ctx.state, n));
     else if (kind === 'listen') listen(hook, ctx);
     else if (kind === 'unlisten') unlisten(hook, ctx);
@@ -308,11 +311,12 @@ function component(name) {
       const deps = names.map((n) => value(props, state, n));
       const subscribe = (listener) => {
         note({ e: 'P+', c: name, k: __key, id: field, d: deps });
-        listeners.add(listener);
+        if (!listeners.has(store)) listeners.set(store, new Set());
+        listeners.get(store).add(listener);
         act(subscription.setup ?? [], ctx);
         return () => {
           note({ e: 'P-', c: name, k: __key, id: field, d: deps });
-          listeners.delete(listener);
+          listeners.get(store).delete(listener);
           act(subscription.cleanup ?? [], ctx);
         };
       };
@@ -529,7 +533,7 @@ async function run(choices) {
     r.done();
   }
   stores = { ...scenario.stores };
-  listeners = new Set();
+  listeners = new Map();
   added = [];
   listening = new Map();
   world.refs = {};

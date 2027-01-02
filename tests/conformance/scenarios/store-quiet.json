@@ -1,0 +1,31 @@
+{
+  "about": "A store that changes without emitting tells no subscriber: the next render, or an emit, reads the new snapshot.",
+  "root": "App",
+  "stores": {"s": 0},
+  "quiet": ["s"],
+  "components": {
+    "App": {
+      "state": {"n": 0},
+      "events": [
+        ["hush", [["store", "s", 1]]],
+        ["tell", [["notify", "s"]]],
+        ["hush2", [["store", "s", 2]]],
+        ["next", [["add", "n", 1]]]
+      ],
+      "children": [{"type": "Item", "props": [["n", "n"]]}]
+    },
+    "Item": {
+      "stores": [["x", "s", ["n"]]],
+      "effects": [
+        {"id": "l", "kind": "layout", "deps": ["x"]},
+        {"id": "p", "kind": "passive", "deps": ["x"]}
+      ]
+    }
+  },
+  "steps": [
+    {"event": ["App", "", "hush"]},
+    {"event": ["App", "", "tell"]},
+    {"event": ["App", "", "hush2"]},
+    {"event": ["App", "", "next"]}
+  ]
+}
