@@ -150,7 +150,7 @@ LOCAL Commit(walk, lanes, base) ==
                              props |-> new[RootPath].el.props,
                              state |-> new[RootPath].state]]>>
         passives == ops("passive") \o Committer!Setups(new, RootPath, "passive")
-        replay == IF StrictMode THEN Committer!StrictOps(tree, new, walk.recovered) ELSE <<>>
+        replay == IF StrictMode THEN Committer!StrictOps(tree, new, walk.noReplay) ELSE <<>>
         \* React 18 replays at the end of a commit that has no passive effect
         \* to run and deletes nothing, so what the replay updates is urgent.
         atOnce == /\ ReactMajor = 18
@@ -197,7 +197,12 @@ LOCAL DoRender(lanes) ==
            IN IF /\ hwalk.errored
                  /\ Assert(FALSE, "A component that throws is not modelled under Hydrate")
               THEN FALSE
-              ELSE Commit([hwalk EXCEPT !.before = walk.log], {}, State(tree, world, tasks, log))
+              ELSE IF \A p \in walk.hydrateFirst :
+                          p \in DOMAIN hwalk.nodes /\ hwalk.nodes[p].showing # "dehydrated"
+              THEN Commit([hwalk EXCEPT !.before = walk.log], {}, State(tree, world, tasks, log))
+              ELSE LET cwalk == Renderer!ClientRenderTree(Root, lanes, world, refs, walk.hydrateFirst)
+                   IN Commit([cwalk EXCEPT !.before = walk.log \o hwalk.log],
+                             lanes, State(tree, world, tasks, log))
        ELSE IF walk.abort
        THEN /\ blocked' = [on |-> TRUE, waits |-> walk.waits]
             /\ log' = Log(walk.log)

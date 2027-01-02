@@ -99,7 +99,8 @@ EmptyWalk(world, refs, cut, retry) ==
      before |-> <<>>, mismatch |-> FALSE,
      \* Selective hydration and streaming SSR.
      hydrating |-> FALSE, serverNodes |-> EmptyFn, streaming |-> FALSE,
-     hydrate |-> {}, recovered |-> {}, hydrateFirst |-> {},
+     hydrate |-> {}, recovered |-> {}, noReplay |-> {}, hydrateFirst |-> {},
+     forceClient |-> {},
      \* Below an Activity, and below one that is hidden.
      under |-> FALSE, off |-> FALSE,
      \* What the component being rendered has of its props: see Component.
@@ -584,8 +585,9 @@ Boundary(acc, path, element, forced, lanes, stop) ==
        ELSE IF ~mount /\ old.showing = "dehydrated" THEN
            IF path \notin acc.hydrate /\ ~fresh THEN
                [started EXCEPT !.nodes = Put(@, path, old)]
-           ELSE IF path \notin acc.hydrate /\ old.ssr = "ready" /\ ~old.ssrTried
-                   /\ (ReactMajor >= 19 \/ "sync" \notin lanes) THEN
+           ELSE IF path \notin acc.hydrate /\ path \notin acc.forceClient
+                   /\ old.ssr = "ready"
+                   /\ (ReactMajor >= 19 \/ (~old.ssrTried /\ "sync" \notin lanes)) THEN
                IF ReactMajor >= 19 THEN
                    [started EXCEPT !.nodes = Put(@, path, old),
                                    !.hydrateFirst = @ \cup {path}]
@@ -646,6 +648,7 @@ Boundary(acc, path, element, forced, lanes, stop) ==
                                                 !.serverNodes = acc.serverNodes,
                                                 !.snapshot = acc.snapshot,
                                                 !.recovered = acc.recovered \cup @ \cup nextRecov,
+                                                !.noReplay = acc.noReplay \cup @ \cup {path},
                                                 !.log = acc.log \o @, !.pre = acc.pre \o @]
                          ELSE
                              LET cspare == Children([cprobe EXCEPT !.nodes = acc.nodes,
@@ -662,6 +665,7 @@ Boundary(acc, path, element, forced, lanes, stop) ==
                                             !.err = @ \/ cfirst.err \/ cspare.err,
                                             !.errored = @ \/ cfirst.errored \/ cspare.errored,
                                             !.recovered = @ \cup cfirst.recovered \cup cspare.recovered \cup nextRecov,
+                                            !.noReplay = @ \cup cfirst.noReplay \cup cspare.noReplay \cup {path},
                                             !.log = @ \o cfirst.log \o cspare.log,
                                             !.pre = @ \o cafter]
        ELSE
@@ -718,6 +722,7 @@ Boundary(acc, path, element, forced, lanes, stop) ==
                                  !.err = @ \/ first.err \/ spare.err,
                                  !.errored = @ \/ first.errored \/ spare.errored,
                                  !.recovered = @ \cup first.recovered \cup spare.recovered,
+                                 !.noReplay = @ \cup first.noReplay \cup spare.noReplay,
                                  !.hydrateFirst = @ \cup first.hydrateFirst \cup spare.hydrateFirst,
                                  !.log = @ \o first.log \o spare.log,
                                  !.pre = @ \o after]
@@ -898,6 +903,11 @@ Concealed(nodes) ==
 
 RenderTree(root, lanes, world, refs, cut) ==
     LET walk == Walk(EmptyWalk(world, refs, cut, {}), Root, root, FALSE, lanes, FALSE)
+    IN [walk EXCEPT !.nodes = Concealed(@)]
+
+ClientRenderTree(root, lanes, world, refs, forceClient) ==
+    LET walk == Walk([EmptyWalk(world, refs, NoCut, {}) EXCEPT !.forceClient = forceClient],
+                     Root, root, FALSE, lanes, FALSE)
     IN [walk EXCEPT !.nodes = Concealed(@)]
 
 RetryTree(root, retry, world, refs) ==

@@ -1,0 +1,36 @@
+{
+  "about": "A parent update while a server-rendered Suspense boundary is suspended on the client mounts it via client rendering: React 18 raises onRecoverableError and replays StrictMode effects, while React 19 does neither.",
+  "root": "App",
+  "stores": {"s": 0},
+  "ready": [],
+  "server": {
+    "stores": {"s": 0},
+    "ready": ["a"]
+  },
+  "components": {
+    "App": {
+      "state": {"k": 0},
+      "events": [["bump", [["add", "k", 1]]]],
+      "children": [
+        {
+          "key": "a",
+          "suspense": [{"type": "A", "props": [["k", "k"]]}],
+          "fallback": [{"type": "FB"}]
+        }
+      ]
+    },
+    "A": {
+      "suspends": {"when": ["k", 0], "resource": "a"},
+      "effects": [
+        {"id": "l", "kind": "layout", "deps": ["k"]},
+        {"id": "p", "kind": "passive", "deps": ["k"]}
+      ]
+    },
+    "FB": {
+      "effects": []
+    }
+  },
+  "steps": [
+    {"event": ["App", "", "bump"]}
+  ]
+}
